@@ -1,6 +1,7 @@
 import { samplePosts } from './data/posts.js';
 import { events } from './data/events.js';
-import { getCurrentUser, getCurrentHandle, profileInitials, restoreUserPosts } from './core/store.js';
+import { db, persist, newId, currentMode, ROLE_LABEL, getCurrentUser, getCurrentHandle, profileInitials, restoreUserPosts } from './core/store.js';
+import { initOrganizer, renderOrganizer, syncOrganizerEvents } from './features/organizer.js';
 import { compactImageData, closeAllModals, closeModal, openModal, toast, fitMedia } from './core/dom.js';
 import { renderEvents, openEvent, cvLoaded, startRegistration, finishPaymentDemo } from './features/events.js';
 import { renderPosts, setFeedTab, openPost, renderDetail, getDetailId, getActiveFeedTab, closeMenus, toggleReport, reportPost, addUserPost } from './features/feed.js';
@@ -22,8 +23,31 @@ window.EventArt = {
 
 restoreUserPosts(samplePosts);
 
+function applyRole() {
+  const mode = currentMode();
+  document.getElementById('dummyMode').value = mode;
+  document.querySelectorAll('[data-role-organizer]').forEach(node => { node.hidden = mode !== 'penyelenggara'; });
+  document.querySelectorAll('[data-role-admin]').forEach(node => { node.hidden = !db.adminRole; });
+  const label = document.querySelector('.profile-member');
+  if (label) label.textContent = ROLE_LABEL[mode];
+  const verifyLink = document.querySelector('.profile-footer-action');
+  if (verifyLink) verifyLink.hidden = mode !== 'pengguna';
+}
+
+function setDummyMode(mode) {
+  db.adminRole = mode === 'admin' || mode === 'super_admin' ? mode : null;
+  db.verified = mode === 'penyelenggara';
+  persist();
+  refresh();
+  if (mode !== 'penyelenggara' && location.hash === '#/organizer') navigate('home');
+}
+
 export function refresh() {
   const scrollPosition = window.scrollY;
+  syncOrganizerEvents();
+  renderEvents();
+  applyRole();
+  renderOrganizer();
   renderPosts();
   applySearch();
   renderProfile();
@@ -41,7 +65,12 @@ function fitScreen() {
 }
 
 function openPostModal() { openModal('postModal'); }
-function openVerification() { openModal('verificationModal'); }
+function openVerification() {
+  const mine = db.verifRequests.filter(request => request.mine);
+  if (mine.some(request => request.status === 'ditolak_permanen')) return toast('Pengajuanmu ditolak permanen');
+  if (mine.some(request => request.status === 'menunggu')) return toast('Pengajuanmu masih menunggu ditinjau admin');
+  openModal('verificationModal');
+}
 
 function initialiseForms() {
   const photoInput = document.getElementById('postPhoto');
@@ -97,15 +126,19 @@ function initialiseForms() {
     saveProfileFromForm();
   });
 
-  document.getElementById('verificationForm')?.addEventListener('submit', event => {
+  document.getElementById('verificationForm')?.addEventListener('submit', async event => {
     event.preventDefault();
-    if (!document.getElementById('verificationProof').files.length) {
-      toast('Pilih gambar bukti kegiatan');
-      return;
-    }
+    const form = event.currentTarget;
+    const file = document.getElementById('verificationProof').files[0];
+    const description = document.getElementById('verificationDescription').value.trim();
+    if (!file || !description) return toast('Isi deskripsi dan pilih gambar bukti');
+    const proofImage = await compactImageData(file, 480, 0.6);
+    if (!proofImage) return toast('Gambar bukti tidak bisa dibaca');
+    db.verifRequests.push({ id: newId('v'), mine: true, name: getCurrentUser(), handle: getCurrentHandle(), description, proofImage, status: 'menunggu', ts: Date.now() });
+    persist();
     closeModal('verificationModal');
-    event.currentTarget.reset();
-    toast('Pengajuan verifikasi demo berhasil dikirim');
+    form.reset();
+    toast('Pengajuan terkirim, menunggu ditinjau admin');
   });
 }
 
@@ -175,8 +208,25 @@ function initialiseStaticControls() {
   window.addEventListener('resize', fitScreen);
 }
 
+/** Akun nonaktif tidak bisa melakukan apa pun; hanya berpindah halaman yang dibiarkan. */
+function blockIfDeactivated(event) {
+  if (db.adminRole || !db.deactivated[getCurrentUser()]) return;
+  if (event.target.closest('.dummy-bar, [data-nav], [data-feed-tab], [data-profile-tab], .brand, .modal-close, #desktopThemeToggle, #mobileThemeToggle')) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  toast('Akunmu dinonaktifkan');
+}
+
 function initialise() {
+  document.addEventListener('click', blockIfDeactivated, true);
+  document.addEventListener('submit', blockIfDeactivated, true);
+  syncOrganizerEvents();
   renderEvents();
+  applyRole();
+  initOrganizer();
+  document.getElementById('dummyMode').addEventListener('change', event => setDummyMode(event.target.value));
+  // Tab lain (misalnya area admin) mengubah data: muat ulang supaya tidak saling menimpa.
+  window.addEventListener('storage', () => location.reload());
   renderPosts();
   renderProfile();
   renderTickets();
@@ -188,7 +238,7 @@ function initialise() {
   const initialRoute = location.hash;
   if (/^#\/post\//.test(initialRoute)) handleRoute();
   else {
-    const initialView = initialRoute.match(/^#\/(home|explore|tickets|profile)/)?.[1] || 'home';
+    const initialView = initialRoute.match(/^#\/(home|explore|tickets|profile|organizer)/)?.[1] || 'home';
     navigate(initialView, false);
   }
 }

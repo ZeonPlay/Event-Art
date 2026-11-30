@@ -1,5 +1,6 @@
 import { findEventByTitle } from '../data/events.js';
 import { db, getCurrentUser, persist } from '../core/store.js';
+import { regStatus } from '../core/rules.js';
 import { escapeHtml } from '../core/dom.js';
 
 function fakeQr(seed) {
@@ -25,8 +26,40 @@ function fakeQr(seed) {
   return `<svg class="qr" viewBox="-2 -2 ${size + 4} ${size + 4}" shape-rendering="crispEdges" role="img" aria-label="QR contoh"><rect x="-2" y="-2" width="${size + 4}" height="${size + 4}" fill="#fff"></rect><path d="${cells}" fill="#000"></path></svg>`;
 }
 
+/** Kode tiket 6 karakter tanpa karakter mirip (tanpa O/0, I/1/L). Unik di seluruh pendaftaran. */
+export function generateTicketCode() {
+  const characters = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  let code;
+  do {
+    code = Array.from({ length: 6 }, () => characters[Math.random() * characters.length | 0]).join('');
+  } while (db.regs.some(registration => registration.code === code));
+  return code;
+}
+
+const STATE_LABEL = {
+  menunggu: 'Menunggu persetujuan', valid: 'Disetujui', terpakai: 'Sudah dipakai', hangus: 'Hangus', ditolak: 'Ditolak'
+};
+const STATE_CLASS = { menunggu: 'wait', valid: 'ok', terpakai: 'ok', hangus: 'bad', ditolak: 'bad' };
+
+function ticketState(registration) {
+  const status = regStatus(registration);
+  if (status === 'ditolak') return 'ditolak';
+  if (status !== 'disetujui') return 'menunggu';
+  if (findEventByTitle(registration.event)?.cancelled) return 'hangus';
+  if (registration.checkedInAt) return 'terpakai';
+  return 'valid';
+}
+
 function ticketStatus(registration) {
-  return `<span class="tk-status ${registration.code ? 'ok' : 'wait'}">${registration.code ? 'Disetujui' : 'Menunggu verifikasi'}</span>`;
+  const state = ticketState(registration);
+  return `<span class="tk-status ${STATE_CLASS[state]}">${STATE_LABEL[state]}</span>`;
+}
+
+function stubHtml(registration, state) {
+  if (state === 'ditolak') return '<span>QR tidak tersedia</span>';
+  if (!registration.code) return '<span>QR belum tersedia</span>';
+  const dead = state === 'hangus' || state === 'terpakai' ? ' is-dead' : '';
+  return `<span class="tk-qrwrap${dead}">${fakeQr(registration.code)}</span><code>${escapeHtml(registration.code)}</code>`;
 }
 
 export function renderTickets() {
@@ -41,15 +74,20 @@ export function renderTickets() {
   list.className = 'ticket-list';
   db.regs.forEach(registration => {
     const event = findEventByTitle(registration.event) || {};
+    const state = ticketState(registration);
     const item = document.createElement('div');
     item.className = 'tk-item';
+    const reason = state === 'ditolak' && registration.rejectReason
+      ? `<span>Alasan: ${escapeHtml(registration.rejectReason)}</span>` : '';
+    // Tombol demo hanya untuk acara contoh bawaan; acara buatan Penyelenggara disetujui lewat halaman Penyelenggara.
+    const demoApprovable = state === 'menunggu' && !event.organizer;
     item.innerHTML = `
       <button type="button" class="tk">
         <span class="tk-date"><small>${escapeHtml(event.month || '')}</small><strong>${escapeHtml(event.day || '-')}</strong></span>
-        <span class="tk-info"><strong>${escapeHtml(registration.event)}</strong><span>${escapeHtml(registration.type)}</span><span>${escapeHtml(event.place || '')}</span>${ticketStatus(registration)}</span>
-        <span class="tk-stub">${registration.code ? fakeQr(registration.code) + `<code>${escapeHtml(registration.code)}</code>` : '<span>QR belum tersedia</span>'}</span>
+        <span class="tk-info"><strong>${escapeHtml(registration.event)}</strong><span>${escapeHtml(registration.type)}</span><span>${escapeHtml(event.place || '')}</span>${reason}${ticketStatus(registration)}</span>
+        <span class="tk-stub">${stubHtml(registration, state)}</span>
       </button>
-      ${registration.code ? '' : '<button type="button" class="tk-demo">Demo: setujui</button>'}`;
+      ${demoApprovable ? '<button type="button" class="tk-demo">Demo: setujui</button>' : ''}`;
     item.querySelector('.tk').addEventListener('click', () => openTicket(registration));
     const demoButton = item.querySelector('.tk-demo');
     if (demoButton) demoButton.addEventListener('click', () => approveDemo(registration.event, registration.type));
@@ -59,26 +97,41 @@ export function renderTickets() {
 }
 
 export function approveDemo(eventName, typeName) {
-  const registration = db.regs.find(item => item.event === eventName && item.type === typeName);
-  if (!registration || registration.code) return;
-  const characters = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-  registration.code = Array.from({ length: 6 }, () => characters[Math.random() * characters.length | 0]).join('');
+  const registration = db.regs.find(item =>
+    item.event === eventName && item.type === typeName && regStatus(item) === 'menunggu_approval'
+  );
+  if (!registration) return;
+  registration.status = 'disetujui';
+  registration.code = generateTicketCode();
   persist();
   window.EventArt.refresh();
 }
 
 export function openTicket(registration) {
   const event = findEventByTitle(registration.event) || {};
+  const state = ticketState(registration);
   document.getElementById('ticketModal')?.remove();
   const backdrop = document.createElement('div');
   backdrop.id = 'ticketModal';
   backdrop.className = 'modal-backdrop open';
+  let visual;
+  if (state === 'ditolak') {
+    visual = `<div class="tk-wait">Pendaftaran ditolak${registration.rejectReason ? `<br>Alasan: ${escapeHtml(registration.rejectReason)}` : ''}</div>`;
+  } else if (registration.code) {
+    const dead = state === 'hangus' || state === 'terpakai' ? ' is-dead' : '';
+    const note = state === 'hangus' ? 'Tiket hangus dan tidak bisa dipakai'
+      : state === 'terpakai' ? 'Tiket sudah dipakai untuk cek-in'
+      : 'QR contoh, belum bisa di-scan';
+    visual = `<span class="tk-qrwrap${dead}">${fakeQr(registration.code)}</span><code>${escapeHtml(registration.code)}</code><p class="tk-note">${note}</p>`;
+  } else {
+    visual = '<div class="tk-wait">QR muncul setelah pendaftaran disetujui</div>';
+  }
   backdrop.innerHTML = `
     <div class="modal tk-full" role="dialog" aria-modal="true" aria-label="Detail tiket">
       <button type="button" class="tk-close" aria-label="Tutup">✕</button>
       <h3>${escapeHtml(registration.event)}</h3><p>${escapeHtml(registration.type)}</p>
-      ${registration.code ? `${fakeQr(registration.code)}<code>${escapeHtml(registration.code)}</code><p class="tk-note">QR contoh, belum bisa di-scan</p>` : '<div class="tk-wait">QR muncul setelah pendaftaran disetujui</div>'}
-      <dl><dt>Nama</dt><dd>${escapeHtml(getCurrentUser())}</dd><dt>Tanggal</dt><dd>${escapeHtml(event.date || '-')}</dd><dt>Tempat</dt><dd>${escapeHtml(event.place || '-')}</dd><dt>Status</dt><dd>${ticketStatus(registration)}</dd></dl>
+      ${visual}
+      <dl><dt>Nama</dt><dd>${escapeHtml(registration.displayName || getCurrentUser())}</dd><dt>Tanggal</dt><dd>${escapeHtml(event.date || '-')}</dd><dt>Tempat</dt><dd>${escapeHtml(event.place || '-')}</dd><dt>Status</dt><dd>${ticketStatus(registration)}</dd></dl>
     </div>`;
   backdrop.querySelector('.tk-close').addEventListener('click', () => backdrop.remove());
   document.body.append(backdrop);

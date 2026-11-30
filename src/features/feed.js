@@ -1,8 +1,8 @@
 import { samplePosts, seededComments, seededHandles, seededCommentMinutesAgo, baseLikes } from '../data/posts.js';
 import { events } from '../data/events.js';
 import { inlineEventCard, openEvent } from './events.js';
-import { db, getCurrentUser, getCurrentHandle, persist } from '../core/store.js';
-import { escapeHtml, icon, actionIcon, createElement, toast } from '../core/dom.js';
+import { db, getCurrentUser, getCurrentHandle, persist, newId } from '../core/store.js';
+import { escapeHtml, icon, actionIcon, createElement, toast, askReason } from '../core/dom.js';
 
 let activeFeedTab = 'for-you';
 let detailId = null;
@@ -13,7 +13,7 @@ let mainDraft = '';
 export function getActiveFeedTab() { return activeFeedTab; }
 
 function moreMenu() {
-  return `<button class="more-btn" type="button" aria-label="Opsi postingan" aria-haspopup="menu" aria-expanded="false" onclick="window.EventArt.toggleReport(this)"><svg class="material-icon"><use href="#mi-more"></use></svg></button><div class="report-menu" role="menu"><button type="button" role="menuitem" onclick="window.EventArt.reportPost()">${icon('report')}Laporkan postingan</button></div>`;
+  return `<button class="more-btn" type="button" aria-label="Opsi postingan" aria-haspopup="menu" aria-expanded="false" onclick="window.EventArt.toggleReport(this)"><svg class="material-icon"><use href="#mi-more"></use></svg></button><div class="report-menu" role="menu"><button type="button" role="menuitem" onclick="window.EventArt.reportPost(this)">${icon('report')}Laporkan postingan</button></div>`;
 }
 
 export function postCard(post) {
@@ -147,9 +147,21 @@ export function decoratePost(postElement) {
 export function renderPosts() {
   const feedRoot = document.getElementById('homePostPreview');
   if (!feedRoot) return;
-  let posts = [...samplePosts];
-  if (activeFeedTab === 'latest') posts.sort((a, b) => (a.minutes || 0) - (b.minutes || 0));
-  feedRoot.innerHTML = posts.map((post, index) => postCard(post) + (index === 0 ? inlineEventCard('otaku') : '')).join('');
+  const age = ts => Math.max(0, (Date.now() - ts) / 60000);
+  const items = samplePosts.map(post => ({
+    id: post.id,
+    // Postingan buatan pengguna: umur dihitung dari timestamp di id-nya.
+    minutes: /^user-\d+$/.test(post.id) ? age(Number(post.id.slice(5))) : (post.minutes || 0),
+    html: () => postCard(post)
+  }));
+  items.splice(1, 0, { id: 'event-otaku', minutes: items[0]?.minutes || 0, html: () => inlineEventCard('otaku') });
+  // Acara buatan Penyelenggara masuk beranda, terbaru di atas.
+  const own = db.myEvents.filter(mine => !mine.deleted).reverse().map(mine => ({
+    id: 'event-' + mine.id, minutes: age(mine.createdAt), html: () => inlineEventCard(mine.id)
+  }));
+  const feed = [...own, ...items];
+  if (activeFeedTab === 'latest') feed.sort((a, b) => a.minutes - b.minutes);
+  feedRoot.innerHTML = feed.filter(item => !db.hiddenPosts[item.id]).map(item => item.html()).join('');
   feedRoot.querySelectorAll('.post').forEach(decoratePost);
 }
 
@@ -166,7 +178,8 @@ export function setFeedTab(tab) {
 }
 
 export function cardFor(id) {
-  if (id.startsWith('event-')) return events[id.slice(6)] ? inlineEventCard(id.slice(6)) : null;
+  if (db.hiddenPosts[id]) return null;
+  if (id.startsWith('event-')) return events[id.slice(6)] && !events[id.slice(6)].deleted ? inlineEventCard(id.slice(6)) : null;
   const post = samplePosts.find(item => item.id === id);
   return post ? postCard(post) : null;
 }
@@ -358,7 +371,16 @@ export function toggleReport(button) {
   }
 }
 
-export function reportPost() {
+export async function reportPost(button) {
+  const post = button?.closest('.post');
   closeMenus();
-  toast('Laporan demo diterima untuk ditinjau admin');
+  if (!post) return;
+  const postId = post.dataset.postId;
+  const author = postAuthor(post);
+  const excerpt = (post.querySelector('.post-copy')?.textContent || '').trim().slice(0, 140);
+  const reason = await askReason({ title: 'Laporkan postingan', confirmLabel: 'Laporkan' });
+  if (!reason) return;
+  db.reports.push({ id: newId('rp'), postId, author, excerpt, reason, status: 'baru', ts: Date.now() });
+  persist();
+  toast('Laporan terkirim untuk ditinjau admin');
 }

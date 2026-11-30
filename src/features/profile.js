@@ -43,7 +43,7 @@ export function renderProfileContent() {
   const content = document.getElementById('profileContent');
   if (!content) return;
   content.innerHTML = '';
-  const ownPosts = [...db.posts].sort((a, b) => (b.minutes || 0) - (a.minutes || 0));
+  const ownPosts = db.posts.filter(post => !db.hiddenPosts[post.id]).sort((a, b) => (b.minutes || 0) - (a.minutes || 0));
 
   if (activeProfileTab === 'posts') {
     if (!ownPosts.length) {

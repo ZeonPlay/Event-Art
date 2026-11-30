@@ -41,7 +41,7 @@ export function closeAllModals() {
   document.querySelectorAll('.modal-backdrop.open').forEach(modal => modal.classList.remove('open'));
 }
 
-export function compactImageData(file) {
+export function compactImageData(file, maxSide = 1280, quality = 0.78) {
   return new Promise(resolve => {
     const reader = new FileReader();
     reader.onerror = () => resolve('');
@@ -49,7 +49,6 @@ export function compactImageData(file) {
       const image = new Image();
       image.onerror = () => resolve('');
       image.onload = () => {
-        const maxSide = 1280;
         const scale = Math.min(1, maxSide / Math.max(image.naturalWidth, image.naturalHeight));
         const canvas = document.createElement('canvas');
         canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
@@ -57,12 +56,37 @@ export function compactImageData(file) {
         const context = canvas.getContext('2d');
         if (!context) return resolve('');
         context.drawImage(image, 0, 0, canvas.width, canvas.height);
-        const webp = canvas.toDataURL('image/webp', 0.78);
-        resolve(webp.startsWith('data:image/webp') ? webp : canvas.toDataURL('image/jpeg', 0.78));
+        const webp = canvas.toDataURL('image/webp', quality);
+        resolve(webp.startsWith('data:image/webp') ? webp : canvas.toDataURL('image/jpeg', quality));
       };
       image.src = String(reader.result);
     };
     reader.readAsDataURL(file);
+  });
+}
+
+/** Dialog alasan (wajib). Mengembalikan teks alasan, atau null kalau dibatalkan. */
+export function askReason({ title, confirmLabel = 'Kirim', placeholder = 'Tulis alasan' } = {}) {
+  return new Promise(resolve => {
+    const backdrop = document.createElement('div');
+    backdrop.className = 'modal-backdrop open';
+    backdrop.innerHTML = `<form class="modal" role="dialog" aria-modal="true" aria-label="${escapeHtml(title)}"><div class="modal-head"><h3>${escapeHtml(title)}</h3></div><div class="modal-body"><div class="field"><label for="reasonText">Alasan (wajib)</label><textarea id="reasonText" required maxlength="300" placeholder="${escapeHtml(placeholder)}"></textarea></div><div class="form-actions"><button class="button-secondary" type="button" data-cancel>Batal</button><button class="button-primary" type="submit">${escapeHtml(confirmLabel)}</button></div></div></form>`;
+    const onKey = event => { if (event.key === 'Escape') finish(null); };
+    const finish = value => {
+      document.removeEventListener('keydown', onKey);
+      backdrop.remove();
+      resolve(value);
+    };
+    backdrop.querySelector('form').addEventListener('submit', event => {
+      event.preventDefault();
+      const value = backdrop.querySelector('textarea').value.trim();
+      if (value) finish(value);
+    });
+    backdrop.querySelector('[data-cancel]').addEventListener('click', () => finish(null));
+    backdrop.addEventListener('click', event => { if (event.target === backdrop) finish(null); });
+    document.addEventListener('keydown', onKey);
+    document.body.append(backdrop);
+    backdrop.querySelector('textarea').focus();
   });
 }
 

@@ -1,14 +1,17 @@
 import { applySearch } from './search.js';
 import { renderProfile } from './profile.js';
 import { resetPostDetail, openPost } from './feed.js';
+import { renderOrganizer } from './organizer.js';
+import { currentMode } from '../core/store.js';
 
-const allowedViews = ['home', 'explore', 'tickets', 'profile'];
+const allowedViews = ['home', 'explore', 'tickets', 'profile', 'organizer'];
 const pageTitles = {
-  home: 'Beranda', explore: 'Jelajahi acara', tickets: 'Tiket saya', profile: 'Profil'
+  home: 'Beranda', explore: 'Jelajahi acara', tickets: 'Tiket saya', profile: 'Profil', organizer: 'Penyelenggara'
 };
 
 export function navigate(view, updateHistory = true) {
   if (!allowedViews.includes(view)) view = 'home';
+  if (view === 'organizer' && currentMode() !== 'penyelenggara') view = 'home';
   resetPostDetail();
   document.querySelectorAll('[data-view-panel]').forEach(panel => {
     panel.hidden = panel.dataset.viewPanel !== view;
@@ -19,6 +22,7 @@ export function navigate(view, updateHistory = true) {
   if (updateHistory && location.hash !== `#/${view}`) history.pushState({ view }, '', `#/${view}`);
   document.title = `EventArt — ${pageTitles[view]}`;
   if (view === 'profile') renderProfile();
+  if (view === 'organizer') renderOrganizer();
   applySearch();
   if (view === 'explore') window.scrollTo({ top: 0, behavior: 'instant' });
 }
@@ -29,7 +33,7 @@ export function handleRoute() {
     openPost(postMatch[1], false);
     return;
   }
-  const viewMatch = location.hash.match(/^#\/(home|explore|tickets|profile)/);
+  const viewMatch = location.hash.match(/^#\/(home|explore|tickets|profile|organizer)/);
   navigate(viewMatch?.[1] || 'home', false);
 }
 

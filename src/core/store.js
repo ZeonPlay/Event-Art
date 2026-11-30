@@ -10,9 +10,26 @@ const DEFAULT_PROFILE = {
   bio: 'Suka datang ke acara kreatif, mengoleksi zine, dan mengabadikan momen lewat foto.'
 };
 
+export const ROLE_LABEL = {
+  pengguna: 'Pengguna',
+  penyelenggara: 'Penyelenggara',
+  admin: 'Admin',
+  super_admin: 'Super Admin'
+};
+
 const emptyDb = () => ({
   liked: {}, saved: {}, followed: {}, blocked: {}, comments: {},
-  commentLiked: {}, posts: [], regs: [], profile: { ...DEFAULT_PROFILE }
+  commentLiked: {}, posts: [], regs: [], profile: { ...DEFAULT_PROFILE },
+  // Khusus dummy: peran dipilih lewat tombol. Di versi nyata, peran dibaca dari tabel user_roles.
+  verified: false,      // akun Penyelenggara (sudah diverifikasi admin)
+  adminRole: null,      // null | 'admin' | 'super_admin' (mode dummy)
+  myEvents: [],         // acara yang dibuat Penyelenggara
+  verifRequests: [],    // pengajuan verifikasi Penyelenggara
+  reports: [],          // laporan postingan
+  hiddenPosts: {},      // postId -> { reason, ts, by }
+  deactivated: {},      // nama akun -> { reason, ts, by }
+  admins: [],           // admin yang ditambahkan Super Admin
+  modLog: []            // log moderasi
 });
 
 function loadDb() {
@@ -28,9 +45,21 @@ function loadDb() {
     base.commentLiked = stored.commentLiked || stored.cliked || {};
     delete base.cliked;
 
-    for (const key of ['liked', 'saved', 'followed', 'blocked', 'comments', 'posts', 'regs']) {
-      if (base[key] == null) base[key] = emptyDb()[key];
+    const defaults = emptyDb();
+    for (const key of Object.keys(defaults)) {
+      if (key === 'profile' || key === 'adminRole' || key === 'verified') continue;
+      const wantsArray = Array.isArray(defaults[key]);
+      if (base[key] == null || typeof base[key] !== 'object' || Array.isArray(base[key]) !== wantsArray) {
+        base[key] = defaults[key];
+      }
     }
+    base.verified = base.verified === true;
+    if (base.adminRole !== 'admin' && base.adminRole !== 'super_admin') base.adminRole = null;
+
+    // Pendaftaran lama belum punya id; beri id supaya bisa dirujuk Penyelenggara.
+    base.regs.forEach((registration, index) => {
+      if (registration && !registration.id) registration.id = 'r' + Date.now().toString(36) + index;
+    });
   } catch (error) {
     console.warn('[EventArt] Data demo tidak bisa dibaca dari localStorage:', error);
   }
@@ -40,6 +69,8 @@ function loadDb() {
 export const db = loadDb();
 export const getCurrentUser = () => db.profile.name;
 export const getCurrentHandle = () => '@' + db.profile.handle;
+export const currentMode = () => db.adminRole || (db.verified ? 'penyelenggara' : 'pengguna');
+export const newId = prefix => prefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
 export function persist() {
   try {
@@ -48,6 +79,11 @@ export function persist() {
     console.warn('[EventArt] Data demo tidak bisa disimpan:', error);
     window.EventArt?.toast('Browser ini tidak bisa menyimpan data demo');
   }
+}
+
+/** Setiap tindakan admin wajib punya alasan dan dicatat di sini. */
+export function logModeration({ actor, action, target, reason }) {
+  db.modLog.push({ id: newId('lg'), ts: Date.now(), actor, action, target, reason });
 }
 
 export function profileInitials(name) {

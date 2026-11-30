@@ -1,116 +1,64 @@
-# EventArt — struktur modular (versi dummy)
+# EventArt (versi dummy)
 
-Versi ini memecah implementasi satu `script.js` dan satu `styles.css` menjadi modul berdasarkan tanggung jawab. Tidak ada framework atau proses build: browser menjalankan JavaScript ES Modules secara native.
+Media sosial untuk acara. Ini baru tampilan: HTML, CSS, dan JavaScript ES Modules tanpa framework atau build. Belum ada backend, login, atau database yang tersambung.
 
-Catatan keputusan pembersihan, kompatibilitas data lama, dan status pemeriksaan tersedia di [`docs/REFACTOR-AUDIT.md`](docs/REFACTOR-AUDIT.md).
+## Dokumen
 
-## Menjalankan secara lokal
+1. [Spesifikasi produk](docs/EventArt_Spesifikasi.md)
+2. [Desain logika](docs/DESAIN-LOGIKA.md)
+3. [Rancangan database MariaDB](docs/eventart_v1.sql) (belum diuji)
+4. [Catatan audit refactor](docs/REFACTOR-AUDIT.md) (catatan lama, sebelum fitur peran)
 
-Jalankan perintah dari folder proyek:
+## Menjalankan
 
 ```bash
 python -m http.server 8000
 ```
 
-Buka `http://localhost:8000` di browser. Jangan membuka `index.html` langsung melalui `file://`, karena browser membatasi pemuatan ES Modules dari file lokal.
+Buka `http://localhost:8000`. Area admin ada di `http://localhost:8000/admin/`. Jangan membuka `index.html` lewat `file://`.
 
-## Struktur folder
+## Mode dummy
+
+Peran dipilih lewat tombol "Khusus dummy": Pengguna, Penyelenggara, Admin, Super Admin. Siapa pun bisa memilih peran apa saja, jadi **jangan dipublikasikan sebagai aplikasi sungguhan**.
+
+Alur uji:
+
+1. Pengguna: Profil, ajukan verifikasi penyelenggara.
+2. Super Admin: area admin, setujui pengajuan.
+3. Penyelenggara: buat acara.
+4. Pengguna: daftar ke acara.
+5. Penyelenggara: setujui pendaftar, lalu cek-in dengan kode tiket.
+6. Laporkan postingan, tangani di area admin.
+
+## Struktur
 
 ```text
-EventArt/
-├── index.html
-├── README.md
-├── docs/
-│   └── REFACTOR-AUDIT.md
-├── styles/
-│   ├── main.css
-│   ├── tokens.css
-│   ├── base.css
-│   ├── layout.css
-│   ├── feed.css
-│   ├── discovery.css
-│   ├── empty-states.css
-│   ├── overlays.css
-│   ├── responsive.css
-│   ├── event-media.css
-│   ├── feed-interactions.css
-│   ├── layout-refinements.css
-│   ├── tickets.css
-│   └── profile.css
-└── src/
-    ├── app.js
-    ├── core/
-    │   ├── dom.js
-    │   └── store.js
-    ├── data/
-    │   ├── events.js
-    │   └── posts.js
-    └── features/
-        ├── events.js
-        ├── feed.js
-        ├── navigation.js
-        ├── profile.js
-        ├── search.js
-        └── tickets.js
+index.html          aplikasi pengguna dan penyelenggara
+admin/index.html    area admin
+src/app.js          titik masuk aplikasi
+src/admin.js        area admin
+src/core/           dom.js, store.js (localStorage), rules.js (kuota dan batas daftar)
+src/data/           acara dan postingan contoh
+src/features/       events, feed, navigation, organizer, profile, search, tickets
+styles/             main.css mengimpor file lain; roles.css untuk penyelenggara dan admin
+docs/               spesifikasi dan rancangan
 ```
 
-### JavaScript
+## Data
 
-| File | Tanggung jawab |
-|---|---|
-| `src/app.js` | Titik masuk aplikasi, memasang event handler, menghubungkan modul, dan melakukan render awal. |
-| `src/data/events.js` | Data dummy acara dan pencarian acara berdasarkan judul. |
-| `src/data/posts.js` | Data dummy postingan, komentar awal, handle, dan jumlah like awal. |
-| `src/core/store.js` | Bentuk data pengguna, membaca/menulis `localStorage`, serta migrasi data lama. |
-| `src/core/dom.js` | Utility DOM, escaping HTML, ikon, modal, toast, dan kompresi gambar. |
-| `src/features/events.js` | Kartu acara, detail acara, carousel, alur pendaftaran, dan bukti pembayaran demo. |
-| `src/features/feed.js` | Feed, kartu postingan, like/simpan/follow/blokir, detail postingan, dan komentar. |
-| `src/features/profile.js` | Header profil, tab konten, edit/bagikan profil, dan daftar akun yang diblokir. |
-| `src/features/tickets.js` | Daftar tiket, modal tiket, QR simulasi, dan persetujuan demo. |
-| `src/features/search.js` | Pencarian feed/acara, filter kategori, dan filter tab Mengikuti. |
-| `src/features/navigation.js` | Navigasi halaman, routing hash, riwayat browser, dan tema. |
+Semua data tersimpan di `localStorage` browser (key `eventart-demo-v7`). Acara dan postingan contoh masih ada, gambarnya memakai URL Unsplash.
 
-### CSS
+## Belum ada atau belum sesuai spesifikasi
 
-`styles/main.css` adalah satu-satunya stylesheet yang perlu ditautkan dari HTML. File tersebut mengimpor file CSS lainnya dalam urutan yang disengaja. Urutan import penting karena beberapa aturan responsif/refinement menimpa aturan dasar komponen.
+1. Login dan mode tamu.
+2. Halaman pengaturan.
+3. Edit acara (termasuk kunci 48 jam).
+4. Scan QR; QR di tiket hanya gambar contoh.
+5. Batas unggah bukti 1 jam. Tempat baru ditahan setelah bukti dikirim, padahal seharusnya sejak menekan Daftar.
+6. Status menunggu_bayar, kedaluwarsa, dibatalkan, dan diblokir; peserta belum bisa membatalkan.
+7. Aplikasi masih memuat data contoh, belum kosong.
+8. "Tambah admin" hanya mencatat nama dan email.
 
-| File | Tanggung jawab |
-|---|---|
-| `tokens.css` | Sumber tunggal warna, tipografi, dan ukuran layout untuk tema gelap/terang. |
-| `base.css` | Reset, elemen dasar, dan fokus aksesibilitas. |
-| `layout.css` | Kolom utama, sidebar, header, dan rail kanan. |
-| `feed.css` | Feed, composer, kartu postingan, dan tab feed. |
-| `discovery.css` | Kartu penemuan acara, kategori, dan area pencarian kanan. |
-| `empty-states.css` | Tampilan kosong tiket. |
-| `overlays.css` | Tombol, field formulir, modal, toast, dan QRIS dummy. |
-| `responsive.css` | Aturan breakpoint dan perangkat sentuh. |
-| `event-media.css` | Poster dan carousel acara. |
-| `feed-interactions.css` | Ikon aksi feed dan interaksi komentar. |
-| `layout-refinements.css` | Penyesuaian ukuran layar, rail kanan, dan tinggi media. |
-| `tickets.css` | Tampilan kartu dan detail tiket. |
-| `profile.css` | Semua bagian halaman profil. |
+## Catatan kode
 
-## Data dan perilaku yang masih dummy
-
-- Katalog acara dan postingan awal berasal dari `src/data/`.
-- Profil, postingan buatan pengguna, like, simpan, mengikuti, blokir, komentar, dan pendaftaran disimpan di `localStorage` browser.
-- Pendaftaran, upload bukti, QRIS, QR tiket, dan persetujuan tiket hanya simulasi. Tidak ada pembayaran, validasi admin, atau QR yang bisa dipindai.
-- Pengajuan verifikasi penyelenggara hanya menampilkan konfirmasi demo; belum dikirim ke server.
-- URL gambar contoh masih menggunakan Unsplash.
-
-`src/core/store.js` menjaga bentuk data lokal. Untuk backend kelak, ganti lapisan ini dengan pemanggilan API dan pertahankan fungsi fitur/UI sebagai konsumen data. Jangan memindahkan kode DOM (`document`, `window`, `localStorage`) ke backend Node.js. Buat modul server tersendiri untuk validasi, autentikasi, dan akses database.
-
-## Kompatibilitas data lama
-
-Key penyimpanan lama `eventart-demo-v7` dipertahankan agar data demo di browser tidak langsung terbuang. Properti komentar yang sebelumnya salah eja sebagai `cliked` dibaca saat migrasi dan dinormalisasi menjadi `commentLiked` pada penyimpanan berikutnya.
-
-## Menambah data dummy
-
-- Tambah acara di `src/data/events.js` dengan properti `title`, `category`, `filters`, `date`, `place`, `image`, `description`, `tags`, dan `types`.
-- Tambah postingan awal di `src/data/posts.js`.
-- Tambah komentar awal di `seededComments` pada `src/data/posts.js` menggunakan key ID postingan.
-- Jika menambah kategori, pastikan tombol filter pada `index.html` memakai nilai yang sama dengan `events[id].filters`.
-
-## Catatan arsitektur
-
-`window.EventArt` diinisialisasi pada `src/app.js` sebagai jembatan kecil untuk atribut aksi `onclick` yang masih ada pada HTML dan template. Implementasi fungsi sebenarnya tetap berada di modul masing-masing. Hindari menambah logika bisnis ke objek ini; saat refactor lanjutan, atribut inline bisa diganti dengan event delegation tanpa mengubah fungsi fiturnya.
+`window.EventArt` (di `src/app.js`) menjembatani atribut `onclick` pada HTML dan template. Jangan menaruh logika bisnis di sana.

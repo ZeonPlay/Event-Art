@@ -48,6 +48,7 @@
   .post-copy { font-size: 15px; }
   .event-grid { grid-template-columns: 1fr; }
   .event-cover { aspect-ratio: 1.65; }
+}
 
 
 /* Penyesuaian pointer sentuh, iOS, dan browser WebKit. */
