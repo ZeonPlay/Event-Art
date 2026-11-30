@@ -459,3 +459,89 @@ document.getElementById('postForm').addEventListener('submit', () => {
 function route() { const m = location.hash.match(/^#\/post\/([\w-]+)/); if (m) openPost(m[1], false); }
 addEventListener('popstate', route);
 refresh(); route();
+
+/* Skala tampilan mengikuti ukuran monitor */
+function fitScreen() {
+  const z = innerWidth < 1280 ? 1 : Math.max(1, Math.min(innerWidth / 1366, innerHeight / 700));
+  document.documentElement.style.setProperty('--z', z.toFixed(3));
+}
+addEventListener('resize', fitScreen);
+fitScreen();
+
+/* === Tiket saya: kartu mendatar + popup QR === */
+function fakeQr(seed) {
+  // Gambar contoh, BUKAN QR asli
+  const n = 21;
+  let h = [...seed].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7), cells = '';
+  const finder = (x, y) => [[0, 0], [n - 7, 0], [0, n - 7]].find(([a, b]) => x >= a - 1 && x <= a + 7 && y >= b - 1 && y <= b + 7);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    h = (Math.imul(h, 1103515245) + 12345) >>> 0;
+    const f = finder(x, y);
+    let on = (h >>> 16) & 1;
+    if (f) { const d = Math.max(Math.abs(x - f[0] - 3), Math.abs(y - f[1] - 3)); on = d <= 3 && d !== 2; }
+    if (on) cells += `M${x} ${y}h1v1h-1z`;
+  }
+  return `<svg class="qr" viewBox="-2 -2 ${n + 4} ${n + 4}" shape-rendering="crispEdges" role="img" aria-label="QR contoh"><rect x="-2" y="-2" width="${n + 4}" height="${n + 4}" fill="#fff"/><path d="${cells}" fill="#000"/></svg>`;
+}
+
+function ticketEvent(r) { return Object.values(events).find(e => e.title === r.event) || {}; }
+function ticketStatus(r) { return `<span class="tk-status ${r.code ? 'ok' : 'wait'}">${r.code ? 'Disetujui' : 'Menunggu verifikasi'}</span>`; }
+
+function renderTickets() {
+  const panel = document.querySelector('[data-view-panel="tickets"]');
+  panel.querySelector('.ticket-list')?.remove();
+  const empty = panel.querySelector('.ticket-empty');
+  if (empty) empty.hidden = db.regs.length > 0;
+  if (!db.regs.length) return;
+
+  const list = document.createElement('div');
+  list.className = 'ticket-list';
+  db.regs.forEach(r => {
+    const e = ticketEvent(r);
+    const item = document.createElement('div');
+    item.className = 'tk-item';
+    item.innerHTML = `
+      <button type="button" class="tk">
+        <span class="tk-date"><small>${e.month || ''}</small><strong>${e.day || '-'}</strong></span>
+        <span class="tk-info">
+          <strong>${escapeHtml(r.event)}</strong>
+          <span>${escapeHtml(r.type)}</span>
+          <span>${escapeHtml(e.place || '')}</span>
+          ${ticketStatus(r)}
+        </span>
+        <span class="tk-stub">${r.code ? fakeQr(r.code) + `<code>${escapeHtml(r.code)}</code>` : '<span>QR belum tersedia</span>'}</span>
+      </button>
+      ${r.code ? '' : '<button type="button" class="tk-demo">Demo: setujui</button>'}`;
+    item.querySelector('.tk').onclick = () => openTicket(r);
+    const demo = item.querySelector('.tk-demo');
+    if (demo) demo.onclick = () => approveDemo(r.event, r.type);
+    list.append(item);
+  });
+  panel.append(list);
+}
+
+function openTicket(r) {
+  const e = ticketEvent(r);
+  document.getElementById('ticketModal')?.remove();
+  const back = document.createElement('div');
+  back.id = 'ticketModal';
+  back.className = 'modal-backdrop open';
+  back.innerHTML = `
+    <div class="modal tk-full" role="dialog" aria-modal="true" aria-label="Detail tiket">
+      <button type="button" class="tk-close" aria-label="Tutup">✕</button>
+      <h3>${escapeHtml(r.event)}</h3>
+      <p>${escapeHtml(r.type)}</p>
+      ${r.code
+        ? `${fakeQr(r.code)}<code>${escapeHtml(r.code)}</code><p class="tk-note">QR contoh, belum bisa di-scan</p>`
+        : '<div class="tk-wait">QR muncul setelah pendaftaran disetujui</div>'}
+      <dl>
+        <dt>Nama</dt><dd>${escapeHtml(ME)}</dd>
+        <dt>Tanggal</dt><dd>${escapeHtml(e.date || '-')}</dd>
+        <dt>Tempat</dt><dd>${escapeHtml(e.place || '-')}</dd>
+        <dt>Status</dt><dd>${ticketStatus(r)}</dd>
+      </dl>
+    </div>`;
+  back.onclick = ev => { if (ev.target === back || ev.target.closest('.tk-close')) back.remove(); };
+  document.body.append(back);
+  back.querySelector('.tk-close').focus();
+}
