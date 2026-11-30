@@ -1,0 +1,38 @@
+/* === Skala mengikuti ukuran monitor (nilai --z diisi script.js) === */
+:root { --z: 1; }
+html { zoom: var(--z); }
+.app-shell, .main-lane { min-height: calc(100vh / var(--z)); }
+.left-rail, .right-rail { height: calc(100vh / var(--z)); }
+.modal { max-height: min(calc(90vh / var(--z)), 780px); }
+
+/* Desktop: tiga kolom melar mengisi layar */
+@media (min-width: 1280px) {
+  .app-shell { width: min(100%, 1560px); grid-template-columns: minmax(0,224fr) minmax(0,640fr) minmax(0,292fr); }
+  .main-inner { max-width: none; }
+}
+
+/* Gambar tidak lebih tinggi dari layar */
+.post .post-media img { max-height: calc(65vh / var(--z)); width: auto; }
+.post .post-media.is-empty { width: min(382px, calc(100% - 48px), max(240px, calc(48vh / var(--z)))); }
+.cv-track { max-height: calc(62vh / var(--z)); }
+
+/* Perbaikan tampilan */
+.event-mini .date-ticket { display: flex; align-self: start; text-align: center; }
+
+@media (max-width: 1160px) { .topic-item { flex-direction: column; align-items: flex-start; gap: 0; } }
+.left-rail { overflow-y: auto; }
+@media (max-height: 500px) { .left-rail { padding-top: 10px; } .left-rail .brand { margin-bottom: 10px; } }
+
+/* === Kotak dan tanda "bisa diklik" di kolom kanan === */
+.right-rail .right-block { border: 1px solid var(--line); border-radius: 14px; padding: 12px 0 4px; margin-bottom: 16px; }
+.right-rail .right-title { padding: 0 14px; margin-bottom: 4px; }
+.right-rail .topic-list { gap: 0; }
+.right-rail .event-mini,
+.right-rail .topic-item { width: 100%; padding: 10px 14px; cursor: pointer; }
+.right-rail .topic-item { flex-direction: row; align-items: center; justify-content: space-between; min-height: 42px; }
+.right-rail .topic-item small { display: none; }
+.right-rail .event-mini { grid-template-columns: 42px minmax(0,1fr) auto; }
+.right-rail .event-mini::after,
+.right-rail .topic-item::after { content: "›"; align-self: center; color: var(--muted); font-size: 20px; line-height: 1; }
+.right-rail .event-mini:hover,
+.right-rail .topic-item:hover { background: var(--surface-soft); }

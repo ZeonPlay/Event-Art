@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles/main.css">
 </head>
 <body>
   <!-- Embedded Material SVG symbols. Shapes follow Google's Material Icons / Symbols vocabulary. -->
@@ -33,38 +33,42 @@
     <symbol id="mi-block" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zM4 12c0-4.42 3.58-8 8-8 1.85 0 3.55.63 4.9 1.69L5.69 16.9A7.902 7.902 0 0 1 4 12zm8 8c-1.85 0-3.55-.63-4.9-1.69L18.31 7.1A7.902 7.902 0 0 1 20 12c0 4.42-3.58 8-8 8z"/></symbol>
     <symbol id="mi-report" viewBox="0 0 24 24"><path d="M12 2 1 21h22L12 2zm1 15h-2v-2h2v2zm0-4h-2V9h2v4z"/></symbol>
     <symbol id="mi-tune" viewBox="0 0 24 24"><path d="M3 17v2h6v-2H3zm0-12v2h10V5H3zm14 16v-2h4v-2h-4v-2h-2v6h2zm-6-10v2H3v2h8v2h2V11h-2zm8-6V3h-2v6h2V7h2V5z"/></symbol>
+    <symbol id="mi-edit" viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zm17.71-10.04a1 1 0 0 0 0-1.41l-2.51-2.51a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 2-1.66z"/></symbol>
+    <symbol id="mi-share" viewBox="0 0 24 24"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7a3.2 3.2 0 0 0 0-1.39l7.05-4.11A3 3 0 1 0 15 5c0 .23.03.46.08.68L8.03 9.79a3 3 0 1 0 0 4.42l7.12 4.16c-.05.2-.08.41-.08.63a2.93 2.93 0 1 0 2.93-2.92z"/></symbol>
+    <symbol id="mi-grid" viewBox="0 0 24 24"><path d="M3 3h8v8H3V3zm10 0h8v8h-8V3zM3 13h8v8H3v-8zm10 0h8v8h-8v-8z"/></symbol>
+    <symbol id="mi-bookmark" viewBox="0 0 24 24"><path d="M17 3H7c-1.1 0-2 .9-2 2v16l7-3 7 3V5c0-1.1-.9-2-2-2zm0 15-5-2.18L7 18V5h10v13z"/></symbol>
   </svg>
 
   <div class="app-shell">
     <aside class="left-rail">
-      <a class="brand" href="#/home" onclick="navigate('home');return false" aria-label="EventArt beranda">
+      <a class="brand" href="#/home" onclick="window.EventArt.navigate('home');return false" aria-label="EventArt beranda">
         <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#3155d9"/><path d="M16 6l2.6 7.4L26 16l-7.400 2.600L16 26l-2.600-7.400L6 16l7.400-2.600z" fill="#fff"/><circle cx="24" cy="8" r="3" fill="#ff7b57"/></svg><span class="brand-word">event<span>art</span></span>
       </a>
       <nav class="nav-list" aria-label="Navigasi utama">
-        <button class="nav-item active" data-nav="home" onclick="navigate('home')"><svg class="material-icon"><use href="#mi-home"/></svg><span>Beranda</span></button>
-        <button class="nav-item" data-nav="explore" onclick="navigate('explore')"><svg class="material-icon"><use href="#mi-explore"/></svg><span>Jelajahi</span></button>
-        <button class="nav-item" data-nav="tickets" onclick="navigate('tickets')"><svg class="material-icon"><use href="#mi-ticket"/></svg><span>Tiket saya</span></button>
+        <button class="nav-item active" data-nav="home" onclick="window.EventArt.navigate('home')"><svg class="material-icon"><use href="#mi-home"/></svg><span>Beranda</span></button>
+        <button class="nav-item" data-nav="explore" onclick="window.EventArt.navigate('explore')"><svg class="material-icon"><use href="#mi-explore"/></svg><span>Jelajahi</span></button>
+        <button class="nav-item" data-nav="tickets" onclick="window.EventArt.navigate('tickets')"><svg class="material-icon"><use href="#mi-ticket"/></svg><span>Tiket saya</span></button>
       </nav>
       <div class="rail-spacer"></div>
       <button class="nav-item" id="desktopThemeToggle" aria-label="Ganti tema"><svg class="material-icon" id="desktopThemeIcon"><use href="#mi-sun"/></svg><span>Ganti tema</span></button>
-      <button class="profile-chip" aria-label="Buka profil saya" data-nav="profile" onclick="navigate('profile')">
-        <span class="avatar a4">AS</span><span><strong>Ara Saturn</strong><small>@ara.saturn</small></span>
+      <button class="profile-chip" aria-label="Buka profil saya" data-nav="profile" onclick="window.EventArt.navigate('profile')">
+        <span class="avatar a4" data-user-initials>AS</span><span><strong data-user-name>Ara Saturn</strong><small data-user-handle>@ara.saturn</small></span>
       </button>
     </aside>
 
     <main class="main-lane">
       <div class="mobile-head">
-        <a class="brand" href="#/home" onclick="navigate('home');return false"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#3155d9"/><path d="M16 6l2.6 7.4L26 16l-7.400 2.600L16 26l-2.600-7.400L6 16l7.400-2.600z" fill="#fff"/><circle cx="24" cy="8" r="3" fill="#ff7b57"/></svg><span class="brand-word">event<span>art</span></span></a>
+        <a class="brand" href="#/home" onclick="window.EventArt.navigate('home');return false"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#3155d9"/><path d="M16 6l2.6 7.4L26 16l-7.400 2.600L16 26l-2.600-7.400L6 16l7.400-2.600z" fill="#fff"/><circle cx="24" cy="8" r="3" fill="#ff7b57"/></svg><span class="brand-word">event<span>art</span></span></a>
         <div class="mobile-head-actions"><button class="icon-action" id="mobileSearchToggle" aria-label="Cari"><svg class="material-icon"><use href="#mi-search"/></svg></button><button class="icon-action" id="mobileThemeToggle" aria-label="Ganti tema"><svg class="material-icon" id="mobileThemeIcon"><use href="#mi-sun"/></svg></button></div>
       </div>
       <div class="main-inner">
         <section class="page-view" data-view-panel="home">
           <div class="feed-tabs" role="tablist" aria-label="Urutan beranda">
-            <button class="feed-tab active" role="tab" aria-selected="true" data-feed-tab="for-you" onclick="setFeedTab('for-you')">Untukmu</button>
-            <button class="feed-tab" role="tab" aria-selected="false" data-feed-tab="latest" onclick="setFeedTab('latest')">Terbaru</button>
-            <button class="feed-tab" role="tab" aria-selected="false" data-feed-tab="following" onclick="setFeedTab('following')">Mengikuti</button>
+            <button class="feed-tab active" role="tab" aria-selected="true" data-feed-tab="for-you" onclick="window.EventArt.setFeedTab('for-you')">Untukmu</button>
+            <button class="feed-tab" role="tab" aria-selected="false" data-feed-tab="latest" onclick="window.EventArt.setFeedTab('latest')">Terbaru</button>
+            <button class="feed-tab" role="tab" aria-selected="false" data-feed-tab="following" onclick="window.EventArt.setFeedTab('following')">Mengikuti</button>
           </div>
-          <button class="composer" onclick="openPostModal()" aria-label="Buat postingan">
+          <button class="composer" onclick="window.EventArt.openPostModal()" aria-label="Buat postingan">
             <span class="avatar a4">AS</span><span class="composer-open">Apa yang ingin kamu bagikan?</span>
           </button>
           <div class="post-list" id="homePostPreview"></div><p id="feedEmpty" class="muted" style="padding:24px" hidden>Belum ada postingan di sini.</p>
@@ -89,17 +93,42 @@
 
         <section class="page-view" data-view-panel="tickets" hidden>
           <header class="page-heading"><h1>Tiket saya</h1><p>Tiket dari pendaftaran yang sudah disetujui</p></header>
-          <div class="ticket-empty"><div><div class="empty-art"><svg class="material-icon"><use href="#mi-ticket"/></svg></div><h2>Belum ada tiket</h2><p>Tiket akan muncul di sini setelah penyelenggara menyetujui pendaftaranmu.</p><button class="button-primary" onclick="navigate('explore')">Jelajahi acara</button></div></div>
+          <div class="ticket-empty"><div><div class="empty-art"><svg class="material-icon"><use href="#mi-ticket"/></svg></div><h2>Belum ada tiket</h2><p>Tiket akan muncul di sini setelah penyelenggara menyetujui pendaftaranmu.</p><button class="button-primary" onclick="window.EventArt.navigate('explore')">Jelajahi acara</button></div></div>
         </section>
 
-        <section class="page-view" data-view-panel="profile" hidden>
-          <header class="page-heading"><h1>Profil</h1></header>
-          <div class="profile-panel">
-            <div class="profile-header"><span class="avatar a4">AS</span><div><h2>Ara Saturn</h2><p>@ara.saturn · Pengguna</p></div></div>
-            <p class="profile-bio">Suka datang ke acara kreatif, mengoleksi zine, dan mengabadikan momen lewat foto.</p>
-            <div class="profile-stats"><div><strong>3</strong><span>Postingan</span></div><div><strong>0</strong><span>Acara dibuat</span></div><div><strong>0</strong><span>Tiket</span></div></div>
-            <button class="profile-link" onclick="openVerification()">Ajukan verifikasi penyelenggara</button><div id="profileExtras"></div>
+        <section class="page-view profile-view" data-view-panel="profile" hidden>
+          <header class="profile-page-head">
+            <div><h1>Profil</h1><p>Ruang personalmu di EventArt</p></div>
+          </header>
+
+          <div class="profile-cover" aria-label="Sampul profil EventArt"></div>
+
+          <div class="profile-overview">
+            <div class="profile-identity-row">
+              <span class="avatar a4 profile-avatar" id="profileAvatar">AS</span>
+              <div class="profile-identity-actions">
+                <button class="profile-action profile-action-primary" type="button" onclick="window.EventArt.openProfileEdit()"><svg class="material-icon small-icon"><use href="#mi-edit"/></svg>Edit profil</button>
+                <button class="profile-action" type="button" onclick="window.EventArt.shareProfile()" aria-label="Bagikan profil"><svg class="material-icon small-icon"><use href="#mi-share"/></svg><span>Bagikan</span></button>
+              </div>
+            </div>
+            <div class="profile-name-line"><h2 id="profileName">Ara Saturn</h2><span class="profile-member">Anggota</span></div>
+            <p class="profile-handle" id="profileHandle">@ara.saturn</p>
+            <p class="profile-bio" id="profileBio">Suka datang ke acara kreatif, mengoleksi zine, dan mengabadikan momen lewat foto.</p>
+            <div class="profile-stats" aria-label="Statistik profil">
+              <div class="profile-stat"><strong id="profilePostCount">0</strong><span>Postingan</span></div>
+              <button class="profile-stat" type="button" onclick="window.EventArt.navigate('tickets')"><strong id="profileTicketCount">0</strong><span>Pendaftaran</span></button>
+              <div class="profile-stat"><strong id="profileFollowingCount">0</strong><span>Mengikuti</span></div>
+            </div>
           </div>
+
+          <div class="profile-tabs" role="tablist" aria-label="Konten profil">
+            <button class="profile-tab active" type="button" role="tab" aria-selected="true" data-profile-tab="posts" onclick="window.EventArt.setProfileTab('posts')"><svg class="material-icon"><use href="#mi-grid"/></svg><span>Postingan</span></button>
+            <button class="profile-tab" type="button" role="tab" aria-selected="false" data-profile-tab="media" onclick="window.EventArt.setProfileTab('media')"><svg class="material-icon"><use href="#mi-photo"/></svg><span>Media</span></button>
+            <button class="profile-tab" type="button" role="tab" aria-selected="false" data-profile-tab="saved" onclick="window.EventArt.setProfileTab('saved')"><svg class="material-icon"><use href="#mi-bookmark"/></svg><span>Tersimpan</span></button>
+          </div>
+          <div id="profileContent" class="profile-content" aria-live="polite"></div>
+          <div id="profileExtras" class="profile-extras"></div>
+          <div class="profile-footer-action"><button class="profile-link" type="button" onclick="window.EventArt.openVerification()">Ajukan verifikasi penyelenggara</button></div>
         </section>
       </div>
     </main>
@@ -110,16 +139,16 @@
         <input id="globalSearch" type="search" placeholder="Cari acara atau postingan" autocomplete="off" aria-label="Cari acara atau postingan">
       </form>
       <section class="right-block">
-        <div class="right-title"><h3>Acara mendatang</h3><button onclick="navigate('explore')">Lihat semua</button></div>
+        <div class="right-title"><h3>Acara mendatang</h3><button onclick="window.EventArt.navigate('explore')">Lihat semua</button></div>
         <div id="upcomingEvents"></div>
       </section>
       <section class="right-block">
         <div class="right-title"><h3>Jelajahi kategori</h3></div>
         <div class="topic-list">
-          <button class="topic-item" onclick="browseCategory('musik')"><span>Musik</span><small>Temukan gigs dan konser</small></button>
-          <button class="topic-item" onclick="browseCategory('pop')"><span>Pop culture</span><small>Cosplay, komik, dan anime</small></button>
-          <button class="topic-item" onclick="browseCategory('seni')"><span>Seni dan ilustrasi</span><small>Karya dan pameran</small></button>
-          <button class="topic-item" onclick="browseCategory('pasar')"><span>Pasar kreatif</span><small>Zine, print, dan tenant</small></button>
+          <button class="topic-item" onclick="window.EventArt.browseCategory('musik')"><span>Musik</span><small>Temukan gigs dan konser</small></button>
+          <button class="topic-item" onclick="window.EventArt.browseCategory('pop')"><span>Pop culture</span><small>Cosplay, komik, dan anime</small></button>
+          <button class="topic-item" onclick="window.EventArt.browseCategory('seni')"><span>Seni dan ilustrasi</span><small>Karya dan pameran</small></button>
+          <button class="topic-item" onclick="window.EventArt.browseCategory('pasar')"><span>Pasar kreatif</span><small>Zine, print, dan tenant</small></button>
         </div>
       </section>
       <div class="right-footnote">Tentang EventArt · Panduan komunitas · Privasi<br>© 2026 EventArt</div>
@@ -127,18 +156,19 @@
   </div>
 
   <nav class="mobile-bottom" aria-label="Navigasi mobile">
-    <button class="active" data-nav="home" onclick="navigate('home')"><svg class="material-icon"><use href="#mi-home"/></svg><span>Beranda</span></button>
-    <button data-nav="explore" onclick="navigate('explore')"><svg class="material-icon"><use href="#mi-explore"/></svg><span>Jelajahi</span></button>
-    <button data-nav="tickets" onclick="navigate('tickets')"><svg class="material-icon"><use href="#mi-ticket"/></svg><span>Tiket</span></button>
-    <button data-nav="profile" onclick="navigate('profile')"><svg class="material-icon"><use href="#mi-person"/></svg><span>Profil</span></button>
+    <button class="active" data-nav="home" onclick="window.EventArt.navigate('home')"><svg class="material-icon"><use href="#mi-home"/></svg><span>Beranda</span></button>
+    <button data-nav="explore" onclick="window.EventArt.navigate('explore')"><svg class="material-icon"><use href="#mi-explore"/></svg><span>Jelajahi</span></button>
+    <button data-nav="tickets" onclick="window.EventArt.navigate('tickets')"><svg class="material-icon"><use href="#mi-ticket"/></svg><span>Tiket</span></button>
+    <button data-nav="profile" onclick="window.EventArt.navigate('profile')"><svg class="material-icon"><use href="#mi-person"/></svg><span>Profil</span></button>
   </nav>
 
-  <div class="modal-backdrop" id="eventModal" onclick="backdropClose(event,'eventModal')"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="eventTitle"><div id="eventModalContent"></div></div></div>
-  <div class="modal-backdrop" id="registerModal" onclick="backdropClose(event,'registerModal')"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="registerTitle"><div class="modal-head"><h3 id="registerTitle">Pendaftaran kegiatan</h3><button class="modal-close" onclick="closeModal('registerModal')" aria-label="Tutup"><svg class="material-icon"><use href="#mi-close"/></svg></button></div><div class="modal-body" id="registerContent"></div></div></div>
-  <div class="modal-backdrop" id="postModal" onclick="backdropClose(event,'postModal')"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="postTitle"><div class="modal-head"><h3 id="postTitle">Bagikan sesuatu</h3><button class="modal-close" onclick="closeModal('postModal')" aria-label="Tutup"><svg class="material-icon"><use href="#mi-close"/></svg></button></div><form class="modal-body" id="postForm"><div style="display:flex;align-items:center;gap:10px;margin-bottom:15px"><span class="avatar a4">AS</span><div><strong style="font-size:14px;display:block">Ara Saturn</strong><small style="color:var(--muted);font-size:13px">Postingan publik</small></div></div><div class="field"><label for="postText">Apa yang ingin kamu bagikan?</label><textarea id="postText" placeholder="Cerita, karya, atau momen hari ini..." required></textarea></div><div class="field"><label for="postPhoto">Foto (opsional)</label><input id="postPhoto" type="file" accept="image/*"></div><img id="postPreview" class="preview-image" alt="Pratinjau foto"><button class="button-primary" type="submit" style="width:100%">Terbitkan postingan</button></form></div></div>
-  <div class="modal-backdrop" id="verificationModal" onclick="backdropClose(event,'verificationModal')"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="verificationTitle"><div class="modal-head"><h3 id="verificationTitle">Pengajuan penyelenggara</h3><button class="modal-close" onclick="closeModal('verificationModal')" aria-label="Tutup"><svg class="material-icon"><use href="#mi-close"/></svg></button></div><form class="modal-body" id="verificationForm"><p style="color:var(--muted);font-size:13px;margin:0 0 14px">Kirim bukti bahwa kamu berkegiatan di bidang yang relevan. Admin akan meninjau pengajuan ini.</p><div class="field"><label for="verificationDescription">Deskripsi kegiatan atau tautan media sosial</label><textarea id="verificationDescription" required placeholder="Ceritakan kegiatanmu atau tempel tautan portofolio / media sosial"></textarea></div><div class="field"><label for="verificationProof">Gambar bukti kegiatan</label><input id="verificationProof" type="file" accept="image/*" required></div><button class="button-primary" type="submit" style="width:100%">Kirim pengajuan demo</button></form></div></div>
+  <div class="modal-backdrop" id="eventModal"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="eventTitle"><div id="eventModalContent"></div></div></div>
+  <div class="modal-backdrop" id="registerModal"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="registerTitle"><div class="modal-head"><h3 id="registerTitle">Pendaftaran kegiatan</h3><button class="modal-close" onclick="window.EventArt.closeModal('registerModal')" aria-label="Tutup"><svg class="material-icon"><use href="#mi-close"/></svg></button></div><div class="modal-body" id="registerContent"></div></div></div>
+  <div class="modal-backdrop" id="postModal"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="postTitle"><div class="modal-head"><h3 id="postTitle">Bagikan sesuatu</h3><button class="modal-close" onclick="window.EventArt.closeModal('postModal')" aria-label="Tutup"><svg class="material-icon"><use href="#mi-close"/></svg></button></div><form class="modal-body" id="postForm"><div style="display:flex;align-items:center;gap:10px;margin-bottom:15px"><span class="avatar a4" data-user-initials>AS</span><div><strong data-user-name style="font-size:14px;display:block">Ara Saturn</strong><small style="color:var(--muted);font-size:13px">Postingan publik</small></div></div><div class="field"><label for="postText">Apa yang ingin kamu bagikan?</label><textarea id="postText" placeholder="Cerita, karya, atau momen hari ini..." required></textarea></div><div class="field"><label for="postPhoto">Foto (opsional)</label><input id="postPhoto" type="file" accept="image/*"></div><img id="postPreview" class="preview-image" alt="Pratinjau foto"><button class="button-primary" type="submit" style="width:100%">Terbitkan postingan</button></form></div></div>
+  <div class="modal-backdrop" id="verificationModal"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="verificationTitle"><div class="modal-head"><h3 id="verificationTitle">Pengajuan penyelenggara</h3><button class="modal-close" onclick="window.EventArt.closeModal('verificationModal')" aria-label="Tutup"><svg class="material-icon"><use href="#mi-close"/></svg></button></div><form class="modal-body" id="verificationForm"><p style="color:var(--muted);font-size:13px;margin:0 0 14px">Kirim bukti bahwa kamu berkegiatan di bidang yang relevan. Admin akan meninjau pengajuan ini.</p><div class="field"><label for="verificationDescription">Deskripsi kegiatan atau tautan media sosial</label><textarea id="verificationDescription" required placeholder="Ceritakan kegiatanmu atau tempel tautan portofolio / media sosial"></textarea></div><div class="field"><label for="verificationProof">Gambar bukti kegiatan</label><input id="verificationProof" type="file" accept="image/*" required></div><button class="button-primary" type="submit" style="width:100%">Kirim pengajuan demo</button></form></div></div>
+  <div class="modal-backdrop" id="profileEditModal"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="profileEditTitle"><div class="modal-head"><h3 id="profileEditTitle">Edit profil</h3><button class="modal-close" type="button" onclick="window.EventArt.closeModal('profileEditModal')" aria-label="Tutup"><svg class="material-icon"><use href="#mi-close"/></svg></button></div><form class="modal-body" id="profileEditForm"><div class="field"><label for="editProfileName">Nama</label><input id="editProfileName" type="text" maxlength="40" required></div><div class="field"><label for="editProfileHandle">Username</label><input id="editProfileHandle" type="text" maxlength="24" required pattern="[A-Za-z0-9._]{3,24}" autocomplete="off"><small class="profile-field-hint">3–24 karakter: huruf, angka, titik, atau garis bawah.</small></div><div class="field"><label for="editProfileBio">Bio</label><textarea id="editProfileBio" maxlength="160" placeholder="Ceritakan sedikit tentang dirimu"></textarea><small class="profile-field-hint">Maksimal 160 karakter.</small></div><div class="form-actions"><button class="button-secondary" type="button" onclick="window.EventArt.closeModal('profileEditModal')">Batal</button><button class="button-primary" type="submit">Simpan perubahan</button></div></form></div></div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="script.js"></script>
+  <script type="module" src="src/app.js"></script>
 </body>
 </html>

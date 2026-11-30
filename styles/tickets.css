@@ -1,0 +1,34 @@
+/* === Tiket saya === */
+.ticket-list { display: grid; grid-template-columns: minmax(0,1fr); gap: 14px; padding: 16px 20px 40px; }
+.tk { display: grid; grid-template-columns: 52px minmax(0,1fr) 128px; width: 100%; padding: 0; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--ink); text-align: left; cursor: pointer; }
+.tk:hover { border-color: var(--brand); }
+.tk-date { display: flex; flex-direction: column; align-items: center; padding: 16px 0 0 12px; }
+.tk-date small { font-size: 12px; color: var(--muted); font-weight: 600; }
+.tk-date strong { font-size: 24px; line-height: 1.2; }
+.tk-info { display: flex; flex-direction: column; gap: 3px; padding: 16px 14px; min-width: 0; font-size: 13px; color: var(--muted); }
+.tk-info > strong { font-size: 16px; color: var(--ink); }
+.tk-status { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; color: var(--ink); font-size: 13px; }
+.tk-info .tk-status { margin-top: auto; padding-top: 8px; }
+.tk-status::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--success); }
+.tk-status.wait::before { background: var(--highlight); }
+.tk-stub { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 12px; border-left: 2px dashed var(--line); text-align: center; font-size: 12px; color: var(--muted); }
+.tk-stub .qr { width: 84px; height: 84px; border-radius: 4px; }
+.tk-demo { display: block; margin: 4px 0 0 auto; padding: 4px; border: 0; background: transparent; color: var(--muted); font-size: 12px; text-decoration: underline; cursor: pointer; }
+.modal.tk-full { position: relative; width: min(360px, 100%); padding: 28px 24px 22px; text-align: center; }
+.tk-full h3 { margin: 0 24px 2px; font-size: 18px; }
+.tk-full p { margin: 0; color: var(--muted); font-size: 14px; }
+.tk-full .qr { display: block; width: min(220px, 100%); height: auto; margin: 18px auto 10px; border-radius: 8px; }
+.tk-full code { font-size: 22px; font-weight: 700; letter-spacing: 3px; }
+.tk-full p.tk-note { font-size: 12px; }
+.tk-wait { margin: 18px 0; padding: 48px 16px; border: 2px dashed var(--line); border-radius: 12px; color: var(--muted); font-size: 14px; }
+.tk-full dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; margin: 18px 0 0; padding-top: 16px; border-top: 2px dashed var(--line); font-size: 14px; text-align: left; }
+.tk-full dt { color: var(--muted); }
+.tk-full dd { margin: 0; text-align: right; }
+.tk-full dd .tk-status { margin: 0; }
+.tk-close { position: absolute; top: 10px; right: 10px; width: 36px; height: 36px; border: 0; border-radius: 50%; background: transparent; color: var(--muted); font-size: 16px; cursor: pointer; }
+@media (max-width: 680px) {
+  .ticket-list { padding: 16px; }
+  .tk { grid-template-columns: 52px minmax(0,1fr); }
+  .tk-stub { grid-column: 1 / -1; flex-direction: row; justify-content: space-between; border-left: 0; border-top: 2px dashed var(--line); padding: 10px 16px; }
+  .tk-stub .qr { width: 48px; height: 48px; order: 2; }
+}
