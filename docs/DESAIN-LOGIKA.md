@@ -4,40 +4,14 @@ Tanda: [S] sepakat di spesifikasi, [D] dari dokumen lama, [U] usulan yang BELUM 
 
 ## 1. Relasi
 
-```mermaid
-erDiagram
-  users ||--o{ user_roles : punya
-  roles ||--o{ user_roles : dipakai
-  users ||--o{ verifikasi_penyelenggara : mengajukan
-  users ||--o{ events : membuat
-  kategori ||--o{ events : mengelompokkan
-  events ||--o{ jenis_pendaftaran : menyediakan
-  jenis_pendaftaran ||--o{ event_fields : berisi
-  event_fields ||--o{ event_field_opsi : pilihan
-  jenis_pendaftaran ||--o{ pendaftaran : menerima
-  users ||--o{ pendaftaran : mendaftar
-  pendaftaran ||--o{ pendaftaran_jawaban : menjawab
-  pendaftaran_jawaban ||--o{ pendaftaran_jawaban_opsi : memilih
-  pendaftaran ||--o{ bukti_bayar : mengunggah
-  pendaftaran ||--o| tiket : menghasilkan
-  users ||--o{ postingan : menulis
-  events |o--o{ postingan : dipromosikan
-  postingan ||--o{ postingan_media : berfoto
-  users ||--o{ laporan : melapor
-  users ||--o{ log_moderasi : bertindak
-  postingan ||--o{ suka : disukai
-  postingan ||--o{ simpan : disimpan
-  postingan ||--o{ komentar : dikomentari
-  users ||--o{ komentar : menulis_komentar
-  komentar |o--o{ komentar : dibalas
-```
+Diagram relasi lengkap, daftar kunci asing, dan penjelasan normalisasi ada di [DATABASE.md](DATABASE.md). Skema: [database/skema.sql](../database/skema.sql).
 
 ## 2. Alur dan aturan
 
 ### Terbitkan acara (satu transaksi)
 1. Hanya penyelenggara aktif. [S]
-2. Simpan events, jenis_pendaftaran, dan isian formulir.
-3. Buat satu postingan dengan event_id, supaya acara muncul di beranda dan bisa disukai/disimpan. [S]
+2. Simpan acara, jenis_pendaftaran, pertanyaan, dan opsi_pertanyaan.
+3. Buat satu postingan dengan acara_id, supaya acara muncul di beranda dan bisa disukai/disimpan. [S]
 
 ### Daftar (satu transaksi)
 1. Kunci baris jenis_pendaftaran (`SELECT ... FOR UPDATE`).
@@ -58,11 +32,11 @@ erDiagram
 
 Pendaftaran gratis ditutup 24 jam sebelum acara mulai. [S]
 
-Kedaluwarsa bisa diperiksa server setiap kali data pendaftaran dibaca atau kuota dihitung, tanpa penjadwal. [U]
+Kedaluwarsa diperiksa server setiap kali data pendaftaran dibaca atau kuota dihitung, tanpa penjadwal. [S]
 
 ### Cek-in
 1. Hanya pemilik acara. [S]
-2. `UPDATE tiket SET status='terpakai', ... WHERE kode=? AND status='valid'`, dibatasi ke acara tersebut. Satu baris berubah = sah.
+2. `UPDATE tiket SET cekin_pada=..., cekin_oleh=... WHERE kode=? AND cekin_pada IS NULL` (status tiket dihitung, tidak disimpan), dibatasi ke acara tersebut. Satu baris berubah = sah.
 3. Nol baris: baca tiketnya untuk menentukan "sudah dipakai", "hangus", atau "tidak dikenal". [U]
 
 ### Batalkan acara
@@ -82,11 +56,17 @@ Setiap tindakan admin dan baris log_moderasi disimpan dalam satu transaksi; alas
 ## 3. Aturan yang harus dijaga server (tidak dijamin SQL)
 Kuota, hak peran, kepemilikan acara, perpindahan status, batas waktu, blokir daftar ulang, dan larangan admin mengurus diri sendiri.
 
-## 4. Yang perlu kamu putuskan
-| No | Pertanyaan | Usulan [U] |
-|---|---|---|
-| 1 | Isian "pilihan" boleh lebih dari satu? | Tidak, satu pilihan |
-| 2 | Follow, bagikan, blokir, dan suka komentar masuk Versi 1? | Ya, karena sudah ada di tampilan |
-| 3 | Postingan dari akun nonaktif tetap tampil? | Disembunyikan |
+## 4. Keputusan (2 Desember 2026)
 
-Catatan: rancangan ini tidak memakai kolom "cara masuk pengunjung" dari spesifikasi bagian 11, karena bisa dihitung dari ada tidaknya jenis_pendaftaran (bagian 6 aturan 2).
+Semua usulan [U] di dokumen ini dan di spesifikasi dipakai apa adanya. Keputusan yang sebelumnya terbuka:
+
+| No | Pertanyaan | Keputusan |
+|---|---|---|
+| 1 | Isian "pilihan" boleh lebih dari satu? | Tidak, satu pilihan (untuk ya/tidak pakai checkbox) |
+| 2 | Follow, bagikan, blokir, dan suka komentar masuk Versi 1? | Ya |
+| 3 | Postingan dari akun nonaktif tetap tampil? | Disembunyikan (termasuk komentarnya) |
+| 4 | Akun "EventArt Official"? | Belum dibuat |
+
+Tambahan teknis: satu akun satu peran (kolom `pengguna.peran`); pendaftaran berbayar wajib punya gambar QRIS dari penyelenggara; status tiket hangus/terpakai dihitung dari data lain.
+
+Belum dibuat di Versi 1: tindakan admin "hard tolak" pendaftaran (status `diblokir` sudah ada di skema, tetapi belum ada tombolnya), dan admin menyetujui pendaftar yang terlambat (Versi 1.5).

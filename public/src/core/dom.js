@@ -38,7 +38,7 @@ export function closeModal(id) {
   document.getElementById(id)?.classList.remove('open');
 }
 export function closeAllModals() {
-  document.querySelectorAll('.modal-backdrop.open').forEach(modal => modal.classList.remove('open'));
+  document.querySelectorAll('.modal-backdrop.open:not([data-persistent])').forEach(modal => modal.classList.remove('open'));
 }
 
 export function compactImageData(file, maxSide = 1280, quality = 0.78) {
@@ -95,4 +95,44 @@ export function fitMedia(image) {
   const ratio = Math.min(16 / 9, Math.max(3 / 4, image.naturalWidth / image.naturalHeight));
   image.style.aspectRatio = String(ratio);
   image.style.width = Math.round(510 * ratio) + 'px';
+}
+
+/** Baca berkas apa adanya sebagai data URL (untuk PDF atau berkas non-gambar). */
+export function readFileData(file) {
+  return new Promise(resolve => {
+    const reader = new FileReader();
+    reader.onerror = () => resolve('');
+    reader.onload = () => resolve(String(reader.result));
+    reader.readAsDataURL(file);
+  });
+}
+
+/** Dialog konfirmasi sederhana. Mengembalikan true/false. */
+export function confirmDialog({ title, message, confirmLabel = 'Ya', danger = false }) {
+  return new Promise(resolve => {
+    const backdrop = document.createElement('div');
+    backdrop.className = 'modal-backdrop open';
+    backdrop.innerHTML = `<div class="modal" role="alertdialog" aria-modal="true" aria-label="${escapeHtml(title)}"><div class="modal-head"><h3>${escapeHtml(title)}</h3></div><div class="modal-body"><p class="form-intro">${escapeHtml(message)}</p><div class="form-actions"><button class="button-secondary" type="button" data-no>Batal</button><button class="${danger ? 'button-danger' : 'button-primary'}" type="button" data-yes>${escapeHtml(confirmLabel)}</button></div></div></div>`;
+    const finish = value => { document.removeEventListener('keydown', onKey); backdrop.remove(); resolve(value); };
+    const onKey = event => { if (event.key === 'Escape') finish(false); };
+    backdrop.querySelector('[data-no]').addEventListener('click', () => finish(false));
+    backdrop.querySelector('[data-yes]').addEventListener('click', () => finish(true));
+    backdrop.addEventListener('click', event => { if (event.target === backdrop) finish(false); });
+    document.addEventListener('keydown', onKey);
+    document.body.append(backdrop);
+    backdrop.querySelector('[data-yes]').focus();
+  });
+}
+
+/** Jalankan aksi async dengan tombol dinonaktifkan; error API ditampilkan sebagai toast. */
+export async function withBusy(button, action) {
+  if (button) button.disabled = true;
+  try {
+    return await action();
+  } catch (error) {
+    if (!['BELUM_MASUK', 'GANTI_SANDI', 'NONAKTIF'].includes(error.kode)) toast(error.message || 'Terjadi kesalahan');
+    return undefined;
+  } finally {
+    if (button) button.disabled = false;
+  }
 }

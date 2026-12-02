@@ -13,7 +13,7 @@ Instruksi untuk asisten/developer:
 1. File ini menggantikan EventArt_Spesifikasi_final.md dan eventart_revisi.txt.
 2. Kerjakan hanya **Versi 1**.
 3. Jangan mengarang aturan. Jika belum tertulis, tanyakan.
-4. Status: tampilan dummy sedang dibuat (lihat ../README.md), rancangan database ada di eventart_v1.sql dan DESAIN-LOGIKA.md, backend belum ada.
+4. Status: Versi 1 sudah berjalan dengan Node.js dan MariaDB (lihat ../README.md). Database dijelaskan di DATABASE.md, skemanya di ../database/skema.sql.
 
 ## 1. Apa itu EventArt
 
@@ -64,7 +64,7 @@ Versi 1 harus membuktikan satu alur: lihat acara, daftar lomba, bayar, disetujui
 
 **Versi 1.5**
 
-1. Follow, bagikan, blokir antarpengguna (sudah ada di tampilan dummy; masuk V1 atau tidak belum diputuskan), batas posting harian, tandai acara di postingan.
+1. Follow, bagikan, blokir antarpengguna (sudah ada di tampilan dummy; masuk V1. Jadi ini bisa di implementasikan), tandai acara di postingan.
 2. Panitia (cek-in).
 3. Batas waktu persetujuan, peringatan otomatis, pembekuan akun.
 4. Email SMTP.
@@ -203,18 +203,17 @@ Daftar status ini [S], ditambah `dibatalkan` [U].
 ## 11. Acuan developer
 
 - Database MariaDB. Gambar disimpan sebagai file; database menyimpan path. [D]
-- Palet warna: #e3c0d3, #95818d, #576066, #2c514c, #122932. [D] Tampilan dummy saat ini belum memakai palet ini.
-- Rancangan tabel: eventart_v1.sql. [U]
+- Palet warna: Mengikuti desain warna palet desain dummy
+- Rancangan tabel: ../database/skema.sql (bahasa Indonesia, 3NF), dijelaskan di DATABASE.md. Hanya tabel untuk fitur yang memang ada di website. [S]
 - Aturan data: satu pengguna maksimal satu pendaftaran aktif per jenis; sisa kuota dihitung, bukan disimpan; pengecekan kuota memakai transaksi. [U]
 
 ## 12. Belum diputuskan
 
-1. Teknologi website. Node pernah disebut.
-2. Follow, bagikan, blokir, dan suka komentar masuk Versi 1 atau tetap 1.5.
-3. Postingan lama milik akun nonaktif tetap tampil atau disembunyikan.
-4. Tipe "pilihan" satu atau banyak (lihat 6.9).
-5. Admin boleh menolak biasa pada kasus terlambat atau tidak (Versi 1.5).
+1. ~~Teknologi website~~: Node.js (Express) + MariaDB. [S]
+2. ~~Postingan lama milik akun nonaktif~~: disembunyikan. [S]
+3. ~~Tipe "pilihan" satu atau banyak~~: satu. [S]
+4. Admin boleh menolak biasa pada kasus terlambat atau tidak (Versi 1.5).
 6. Nilai pasti "6 jam", dihitung dari mulai acara atau jadwal lomba (Versi 1.5).
 7. Angka batas posting harian (Versi 1.5).
-8. Akun "EventArt Official" jadi dibuat atau tidak.
+8. ~~Akun "EventArt Official"~~: belum dibuat. [S]
 9. Sebelum dibuka untuk umum: pembayaran asli dan refund, kepatuhan UU PDP (UU 27/2022), syarat layanan, hosting, backup, keamanan unggahan, moderator.

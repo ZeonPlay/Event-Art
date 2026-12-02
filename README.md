@@ -1,64 +1,93 @@
-# EventArt (versi dummy)
+# EventArt
 
-Media sosial untuk acara. Ini baru tampilan: HTML, CSS, dan JavaScript ES Modules tanpa framework atau build. Belum ada backend, login, atau database yang tersambung.
+Media sosial untuk acara: temukan acara, daftar lomba atau stan, bayar lewat QRIS (diperiksa manual oleh penyelenggara), dapat tiket QR, lalu cek-in.
+
+- Backend: Node.js (Express 5) + MariaDB, tanpa ORM (SQL murni).
+- Frontend: HTML, CSS, dan JavaScript ES Modules tanpa build, sama dengan desain dummy sebelumnya.
 
 ## Dokumen
 
 1. [Spesifikasi produk](docs/EventArt_Spesifikasi.md)
 2. [Desain logika](docs/DESAIN-LOGIKA.md)
-3. [Rancangan database MariaDB](docs/eventart_v1.sql) (belum diuji)
-4. [Catatan audit refactor](docs/REFACTOR-AUDIT.md) (catatan lama, sebelum fitur peran)
+3. [Penjelasan database](docs/DATABASE.md): tabel, relasi, kunci asing, dan normalisasi
+4. [Skema SQL](database/skema.sql) dan [data awal](database/seed.sql)
 
-## Menjalankan
+## Menjalankan di Arch Linux
+
+### 1. Pasang dan nyalakan MariaDB (sekali saja)
 
 ```bash
-python -m http.server 8000
+sudo pacman -S mariadb nodejs npm
+sudo mariadb-install-db --user=mysql --basedir=/usr --datadir=/var/lib/mysql   # hanya kalau belum pernah
+sudo systemctl enable --now mariadb
 ```
 
-Buka `http://localhost:8000`. Area admin ada di `http://localhost:8000/admin/`. Jangan membuka `index.html` lewat `file://`.
+### 2. Buat database dan akun database
 
-## Mode dummy
+Ganti `SANDI_KUAT` dengan kata sandi milikmu:
 
-Peran dipilih lewat tombol "Khusus dummy": Pengguna, Penyelenggara, Admin, Super Admin. Siapa pun bisa memilih peran apa saja, jadi **jangan dipublikasikan sebagai aplikasi sungguhan**.
+```bash
+sudo mariadb -e "
+CREATE DATABASE eventart CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER 'eventart'@'localhost' IDENTIFIED BY 'SANDI_KUAT';
+GRANT ALL PRIVILEGES ON eventart.* TO 'eventart'@'localhost';"
+```
 
-Alur uji:
+### 3. Atur konfigurasi
 
-1. Pengguna: Profil, ajukan verifikasi penyelenggara.
-2. Super Admin: area admin, setujui pengajuan.
-3. Penyelenggara: buat acara.
-4. Pengguna: daftar ke acara.
-5. Penyelenggara: setujui pendaftar, lalu cek-in dengan kode tiket.
-6. Laporkan postingan, tangani di area admin.
+```bash
+cp .env.example .env
+# lalu isi DB_PASSWORD di .env dengan SANDI_KUAT tadi
+```
+
+### 4. Pasang paket, buat tabel, buat Super Admin
+
+```bash
+npm install
+npm run db:siapkan
+npm run super-admin -- --nama "Zeon" --username zeon --email email@kamu.com
+```
+
+Kata sandi sementara Super Admin hanya dicetak sekali dan wajib diganti saat login pertama.
+
+Opsional, untuk uji coba: `npm run db:contoh` mengisi 8 akun contoh (kata sandi `contoh123`), 4 acara, dan beberapa postingan. Jangan dipakai di database sungguhan.
+
+### 5. Jalankan
+
+```bash
+npm start        # atau: npm run dev (otomatis restart saat file berubah)
+```
+
+Buka `http://localhost:3000`. Area admin ada di `http://localhost:3000/admin/`.
+
+`npm run db:siapkan` **menghapus semua data**. Kalau database sudah berisi akun, perintah ini menolak berjalan kecuali ditambah `-- --ya`.
 
 ## Struktur
 
 ```text
-index.html          aplikasi pengguna dan penyelenggara
-admin/index.html    area admin
-src/app.js          titik masuk aplikasi
-src/admin.js        area admin
-src/core/           dom.js, store.js (localStorage), rules.js (kuota dan batas daftar)
-src/data/           acara dan postingan contoh
-src/features/       events, feed, navigation, organizer, profile, search, tickets
-styles/             main.css mengimpor file lain; roles.css untuk penyelenggara dan admin
-docs/               spesifikasi dan rancangan
+server/
+  index.js          titik masuk Express, file statis, penanganan error
+  db.js             pool koneksi MariaDB dan helper transaksi
+  auth.js           sesi (cookie + tabel sesi), cek login dan peran
+  sandi.js          hash kata sandi (scrypt)
+  aturan.js         aturan bisnis: kuota, kedaluwarsa, batas tutup, kode tiket
+  berkas.js         simpan unggahan (cek isi berkas), publik vs privat
+  kueri.js          potongan SQL bersama (postingan, acara)
+  rute/             akun, postingan, acara, pendaftaran, admin, berkas
+database/           skema.sql, seed.sql
+scripts/            siapkan-db, super-admin, data-contoh
+public/             frontend (index.html, admin/, src/, styles/)
+uploads/            berkas unggahan (dibuat otomatis, tidak masuk git)
 ```
 
-## Data
+## Keamanan yang sudah ada
 
-Semua data tersimpan di `localStorage` browser (key `eventart-demo-v7`). Acara dan postingan contoh masih ada, gambarnya memakai URL Unsplash.
+- Kata sandi di-hash dengan scrypt; token sesi hanya disimpan sebagai hash.
+- Cookie `HttpOnly` dan `SameSite=Lax`; permintaan yang mengubah data wajib JSON dari situs yang sama (perlindungan CSRF).
+- Batas percobaan login dan daftar per IP.
+- Jenis unggahan dicek dari isi berkas, bukan dari nama berkas. Bukti bayar, bukti verifikasi, dan berkas jawaban hanya bisa dibuka pemiliknya, penyelenggara acaranya, atau admin (khusus bukti verifikasi).
+- Semua query memakai parameter (`?`), bukan penggabungan string.
 
-## Belum ada atau belum sesuai spesifikasi
+## Sebelum dibuka untuk umum
 
-1. Login dan mode tamu.
-2. Halaman pengaturan.
-3. Edit acara (termasuk kunci 48 jam).
-4. Scan QR; QR di tiket hanya gambar contoh.
-5. Batas unggah bukti 1 jam. Tempat baru ditahan setelah bukti dikirim, padahal seharusnya sejak menekan Daftar.
-6. Status menunggu_bayar, kedaluwarsa, dibatalkan, dan diblokir; peserta belum bisa membatalkan.
-7. Aplikasi masih memuat data contoh, belum kosong.
-8. "Tambah admin" hanya mencatat nama dan email.
-
-## Catatan kode
-
-`window.EventArt` (di `src/app.js`) menjembatani atribut `onclick` pada HTML dan template. Jangan menaruh logika bisnis di sana.
+Sesuai spesifikasi, ini masih Versi 1. Yang belum ada: verifikasi email, lupa kata sandi, email SMTP, dan pembayaran otomatis. Untuk dipasang di server sungguhan, pakai HTTPS lewat reverse proxy (nginx atau Caddy), lalu set `COOKIE_SECURE=1` dan `TRUST_PROXY=1` di `.env`. Kamera untuk scan QR juga hanya jalan di HTTPS atau `localhost`.

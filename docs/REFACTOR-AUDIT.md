@@ -1,5 +1,7 @@
 # Catatan audit refactor EventArt
 
+> Catatan lama dari masa tampilan dummy (sebelum backend Node.js + MariaDB). Bagian tentang localStorage sudah tidak berlaku.
+
 Dokumen ini mencatat keputusan pemisahan dan pembersihan saat memecah implementasi satu HTML/CSS/JS menjadi modul.
 
 ## Ruang lingkup
