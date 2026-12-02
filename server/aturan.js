@@ -22,6 +22,26 @@ export function lokalKeUtc(tanggal, jam, zona) {
   return hasil;
 }
 
+/**
+ * Jam kegiatan satu jenis pendaftaran (mis. lomba mulai 13.00), dalam tanggal dan zona waktu acara.
+ * Format "HH:MM"; kosong berarti tidak diatur. Jam selesai opsional, tapi harus setelah jam mulai.
+ */
+export function bacaJadwal(mulai, selesai, nama) {
+  const baca = (nilai, label) => {
+    if (nilai == null || nilai === '') return null;
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(String(nilai))) throw galat(400, `${label} "${nama}" tidak valid`);
+    return String(nilai);
+  };
+  const jamMulai = baca(mulai, 'Jam mulai');
+  const jamSelesai = baca(selesai, 'Jam selesai');
+  if (jamSelesai && !jamMulai) throw galat(400, `Isi jam mulai "${nama}" dulu`);
+  if (jamSelesai && jamSelesai <= jamMulai) throw galat(400, `Jam selesai "${nama}" harus setelah jam mulai`);
+  return { jam_mulai: jamMulai, jam_selesai: jamSelesai };
+}
+
+/** Kolom TIME dari MariaDB ("13:00:00") -> "13:00". */
+export const jamPendek = nilai => (nilai ? String(nilai).slice(0, 5) : null);
+
 /** Jumlah tempat yang sedang ditahan pada satu jenis pendaftaran (SQL). */
 export const SQL_TERISI = `(SELECT COUNT(*) FROM pendaftaran x
   WHERE x.jenis_pendaftaran_id = j.id AND x.penanda_aktif = 1)`;

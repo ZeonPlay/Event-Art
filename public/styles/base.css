@@ -2,7 +2,7 @@
 html { min-width: 320px; scroll-behavior: smooth; }
 body {
   margin: 0; min-height: 100vh; background: var(--bg); color: var(--ink);
-  font: 16px/1.55 var(--font); transition: background-color .18s ease, color .18s ease;
+  font: 16px/1.55 var(--font);
 }
 button, input, textarea, select { font: inherit; }
 button { cursor: pointer; }
@@ -17,9 +17,23 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .small-icon { width: 18px; height: 18px; }
 
 
+/* Popup terbuka (modal, foto, QR): halaman di belakangnya dikunci, tidak bisa di-scroll.
+   scrollbar-gutter menjaga tata letak tidak bergeser saat scrollbar disembunyikan. */
+html { scrollbar-gutter: stable; }
+html:has(.modal-backdrop.open), html:has(.lightbox), html:has(.qr-zoom) { overflow: hidden; }
+/* Gestur di latar popup (geser, cubit) tidak diteruskan ke halaman. Isi popup tetap bisa di-scroll. */
+.modal-backdrop, .lightbox, .qr-zoom { touch-action: none; overscroll-behavior: contain; }
+.modal-backdrop .modal { touch-action: pan-x pan-y; overscroll-behavior: contain; }
+
 /* Skala desktop diatur oleh fitScreen() dari app.js. */
 html { zoom: var(--z); }
 .app-shell, .main-lane { min-height: calc(100vh / var(--z)); }
 .left-rail, .right-rail { height: calc(100vh / var(--z)); }
 .modal { max-height: min(calc(90vh / var(--z)), 780px); }
 body { -webkit-text-size-adjust: 100%; }
+
+/* Teks untuk pembaca layar saja */
+.visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Ganti tema seketika (lihat toggleTheme di navigation.js) */
+.theme-switching, .theme-switching *, .theme-switching *::before, .theme-switching *::after { transition: none !important; animation: none !important; }

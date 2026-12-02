@@ -7,7 +7,7 @@ import { simpanDataUrl, urlBerkas } from '../berkas.js';
 import { KOLOM_ACARA, GABUNG_ACARA, petaAcara } from '../kueri.js';
 import {
   lokalKeUtc, SQL_TERISI, SQL_STATUS_TIKET, alasanTutup, waktuTutup,
-  terbitkanTiket, JAM_KUNCI_EDIT
+  terbitkanTiket, JAM_KUNCI_EDIT, bacaJadwal, jamPendek
 } from '../aturan.js';
 
 const r = Router();
@@ -51,7 +51,7 @@ async function ambilAcara(id) {
 
 async function jenisAcara(conn, acaraId) {
   const jenis = await conn.query(
-    `SELECT j.id, j.nama, j.harga, j.kuota, j.tutup_jam_sebelum, j.qris_path, j.ditutup, ${SQL_TERISI} AS terisi
+    `SELECT j.id, j.nama, j.harga, j.kuota, j.tutup_jam_sebelum, j.jam_mulai, j.jam_selesai, j.qris_path, j.ditutup, ${SQL_TERISI} AS terisi
        FROM jenis_pendaftaran j WHERE j.acara_id = ? ORDER BY j.id`, [acaraId]);
   if (!jenis.length) return [];
   const pertanyaan = await conn.query(
@@ -64,6 +64,8 @@ async function jenisAcara(conn, acaraId) {
   return jenis.map(j => ({
     ...j,
     ditutup: !!j.ditutup,
+    jam_mulai: jamPendek(j.jam_mulai),
+    jam_selesai: jamPendek(j.jam_selesai),
     qris: urlBerkas(j.qris_path),
     qris_path: undefined,
     pertanyaan: pertanyaan.filter(q => q.jenis_pendaftaran_id === j.id).map(q => ({
@@ -146,6 +148,7 @@ function bacaJenis(daftar) {
         throw galat(400, 'Batas tutup pendaftaran berbayar 1–720 jam');
       }
     }
+    Object.assign(hasil, bacaJadwal(j.jam_mulai, j.jam_selesai, hasil.nama));
     hasil.qris = hasil.harga !== null ? j.qris || null : null;
     if (hasil.harga !== null && !hasil.qris) throw galat(400, `Gambar QRIS wajib untuk "${hasil.nama}" (berbayar)`);
 
@@ -186,8 +189,8 @@ r.post('/acara', wajibLogin, wajibPeran('penyelenggara'), async (req, res) => {
       [req.pengguna.id, dasar.kategori_id, kotaId, dasar.judul, dasar.deskripsi, poster, dasar.tempat, dasar.mulai, dasar.zona, refund]);
     for (const j of jenis) {
       const baris = await conn.query(
-        'INSERT INTO jenis_pendaftaran (acara_id, nama, harga, kuota, tutup_jam_sebelum, qris_path) VALUES (?, ?, ?, ?, ?, ?)',
-        [acara.insertId, j.nama, j.harga, j.kuota, j.tutup_jam_sebelum, j.qris]);
+        'INSERT INTO jenis_pendaftaran (acara_id, nama, harga, kuota, tutup_jam_sebelum, jam_mulai, jam_selesai, qris_path) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        [acara.insertId, j.nama, j.harga, j.kuota, j.tutup_jam_sebelum, j.jam_mulai, j.jam_selesai, j.qris]);
       for (const [i, q] of j.pertanyaan.entries()) {
         const tanya = await conn.query(
           'INSERT INTO pertanyaan (jenis_pendaftaran_id, label, tipe, wajib, urutan) VALUES (?, ?, ?, ?, ?)',
@@ -315,12 +318,18 @@ r.get('/acara/:id/pendaftar', wajibLogin, wajibPeran('penyelenggara'), async (re
 
 r.patch('/jenis/:id', wajibLogin, wajibPeran('penyelenggara'), async (req, res) => {
   const jenis = await satu(
-    `SELECT j.id, a.penyelenggara_id, a.dibatalkan_pada FROM jenis_pendaftaran j JOIN acara a ON a.id = j.acara_id
+    `SELECT j.id, j.nama, a.penyelenggara_id, a.dibatalkan_pada FROM jenis_pendaftaran j JOIN acara a ON a.id = j.acara_id
       WHERE j.id = ? AND a.dihapus_pada IS NULL`, [idDari(req.params.id)]);
   if (!jenis) throw galat(404, 'Jenis pendaftaran tidak ditemukan');
   if (jenis.penyelenggara_id !== req.pengguna.id) throw galat(403, 'Ini bukan acaramu');
   if (jenis.dibatalkan_pada) throw galat(400, 'Acara sudah dibatalkan');
-  await query('UPDATE jenis_pendaftaran SET ditutup = ? WHERE id = ?', [!!req.body.ditutup, jenis.id]);
+  // Satu rute untuk dua tombol: Tutup/Buka pendaftaran dan Ubah jam kegiatan.
+  if ('jam_mulai' in req.body) {
+    const jadwal = bacaJadwal(req.body.jam_mulai, req.body.jam_selesai, jenis.nama);
+    await query('UPDATE jenis_pendaftaran SET jam_mulai = ?, jam_selesai = ? WHERE id = ?', [jadwal.jam_mulai, jadwal.jam_selesai, jenis.id]);
+  } else {
+    await query('UPDATE jenis_pendaftaran SET ditutup = ? WHERE id = ?', [!!req.body.ditutup, jenis.id]);
+  }
   res.json({ ok: true });
 });
 

@@ -29,7 +29,6 @@ export async function muatKategori() {
 }
 
 export const currentMode = () => sesi.pengguna?.peran || 'tamu';
-export const sudahMasuk = () => !!sesi.pengguna;
 export const adalahSaya = id => !!sesi.pengguna && sesi.pengguna.id === id;
 export const adalahAdmin = () => ['admin', 'super_admin'].includes(currentMode());
 

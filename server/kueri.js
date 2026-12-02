@@ -1,10 +1,22 @@
 /** Potongan SQL dan pemetaan baris yang dipakai beberapa rute. */
 import { urlBerkas } from './berkas.js';
 
+/**
+ * Catat tindakan admin di log_moderasi. Sasaran: tepat satu dari
+ * { pengguna }, { pengajuan }, { laporan } (CHECK ck_log_satu_sasaran).
+ */
+export async function catat(conn, adminId, tindakan, sasaran, alasan) {
+  await conn.query(
+    `INSERT INTO log_moderasi (admin_id, tindakan, sasaran_pengguna_id, sasaran_pengajuan_id, sasaran_laporan_id, alasan)
+     VALUES (?, ?, ?, ?, ?, ?)`,
+    [adminId, tindakan, sasaran.pengguna ?? null, sasaran.pengajuan ?? null, sasaran.laporan ?? null, alasan]);
+}
+
 export const penulis = (row, awalan = 'penulis_') => ({
   id: row[awalan + 'id'],
   nama: row[awalan + 'nama'],
   username: row[awalan + 'username'],
+  peran: row[awalan + 'peran'],
   terverifikasi: row[awalan + 'peran'] === 'penyelenggara'
 });
 

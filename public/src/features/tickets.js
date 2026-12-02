@@ -1,8 +1,8 @@
 /** Halaman "Tiket saya": semua pendaftaran akun ini beserta tiketnya. */
 import { api } from '../core/api.js';
 import { sesi } from '../core/store.js';
-import { escapeHtml, toast } from '../core/dom.js';
-import { formatAcara, rupiah, tanggalJam } from '../core/waktu.js';
+import { escapeHtml, toast, icon } from '../core/dom.js';
+import { formatAcara, rupiah, tanggalJam, rentangJam } from '../core/waktu.js';
 
 /** Label dan warna status, digabung dari status pendaftaran dan status tiket. */
 function keadaan(item) {
@@ -22,12 +22,19 @@ const statusHtml = item => {
   return `<span class="tk-status ${tone}">${escapeHtml(label)}</span>`;
 };
 
-const qrImg = kode => `<img class="qr" src="/api/tiket/${encodeURIComponent(kode)}/qr.svg" alt="QR tiket ${escapeHtml(kode)}">`;
+const qrSrc = kode => `/api/tiket/${encodeURIComponent(kode)}/qr.svg`;
+const qrImg = kode => `<img class="qr" src="${qrSrc(kode)}" alt="QR tiket ${escapeHtml(kode)}">`;
+
+/** QR yang bisa diketuk untuk diperbesar. Di dalam tombol tiket dipakai span (tombol tidak boleh bersarang). */
+function qrZoomable(item, tag = 'button') {
+  const dead = item.tiket.status !== 'valid' ? ' is-dead' : '';
+  const attrs = tag === 'button' ? 'type="button"' : 'role="button" tabindex="-1"';
+  return `<${tag} ${attrs} class="tk-qrwrap${dead}" data-tk="zoom" data-id="${item.id}" aria-label="Perbesar QR tiket">${qrImg(item.tiket.kode)}<span class="tk-zoom-hint">${icon('zoom-in', 'material-icon')}</span></${tag}>`;
+}
 
 function stubHtml(item) {
   if (!item.tiket) return '<span>QR belum tersedia</span>';
-  const dead = item.tiket.status !== 'valid' ? ' is-dead' : '';
-  return `<span class="tk-qrwrap${dead}">${qrImg(item.tiket.kode)}</span><code>${escapeHtml(item.tiket.kode)}</code>`;
+  return `${qrZoomable(item, 'span')}<code>${escapeHtml(item.tiket.kode)}</code>`;
 }
 
 let items = [];
@@ -67,7 +74,7 @@ export async function renderTickets() {
     row.innerHTML = `
       <button type="button" class="tk" data-tk="buka" data-id="${item.id}">
         <span class="tk-date"><small>${waktu.month}</small><strong>${waktu.day}</strong></span>
-        <span class="tk-info"><strong>${escapeHtml(item.acara.judul)}</strong><span>${escapeHtml(item.jenis)}</span><span>${escapeHtml(item.acara.tempat)}, ${escapeHtml(item.acara.kota)}</span>${extra.join('')}${statusHtml(item)}</span>
+        <span class="tk-info"><strong>${escapeHtml(item.acara.judul)}</strong><span>${escapeHtml(item.jenis)}${item.jam_mulai ? ` · ${escapeHtml(rentangJam(item.jam_mulai, item.jam_selesai, item.acara.zona_waktu))}` : ''}</span><span>${escapeHtml(item.acara.tempat)}, ${escapeHtml(item.acara.kota)}</span>${extra.join('')}${statusHtml(item)}</span>
         <span class="tk-stub">${stubHtml(item)}</span>
       </button>`;
     list.append(row);
@@ -80,7 +87,44 @@ function onTicketClick(event) {
   const target = event.target.closest('[data-tk]');
   if (!target) return;
   const item = items.find(entry => entry.id === Number(target.dataset.id));
-  if (item) openTicket(item);
+  if (!item) return;
+  if (target.dataset.tk === 'zoom') { event.stopPropagation(); return openQrZoom(item); }
+  openTicket(item);
+}
+
+/** QR layar penuh berlatar putih: mudah dipindai dari layar HP. Ketuk di mana saja atau Esc untuk menutup. */
+export function openQrZoom(item) {
+  if (!item.tiket) return;
+  document.getElementById('qrZoom')?.remove();
+  const opener = document.activeElement;
+  const dead = item.tiket.status !== 'valid';
+  const overlay = document.createElement('div');
+  overlay.id = 'qrZoom';
+  overlay.className = 'qr-zoom';
+  overlay.setAttribute('role', 'dialog');
+  overlay.setAttribute('aria-modal', 'true');
+  overlay.setAttribute('aria-label', 'QR tiket diperbesar');
+  overlay.innerHTML = `
+    <button type="button" class="qr-zoom-close" aria-label="Tutup">${icon('close', 'material-icon')}</button>
+    <div class="qr-zoom-card${dead ? ' is-dead' : ''}">
+      <strong>${escapeHtml(item.acara.judul)}</strong>
+      <span>${escapeHtml(item.nama_tampil)} · ${escapeHtml(item.jenis)}</span>
+      <img src="${qrSrc(item.tiket.kode)}" alt="QR tiket ${escapeHtml(item.tiket.kode)}">
+      <code>${escapeHtml(item.tiket.kode)}</code>
+      ${dead ? `<em>${item.tiket.status === 'hangus' ? 'Tiket hangus' : 'Tiket sudah dipakai'}</em>` : ''}
+    </div>
+    <p class="qr-zoom-hint">Naikkan kecerahan layar agar QR mudah dipindai. Ketuk di mana saja untuk menutup.</p>`;
+  const close = () => {
+    overlay.remove();
+    document.removeEventListener('keydown', onKey, true);
+    opener?.focus?.({ preventScroll: true });
+  };
+  // Esc hanya menutup zoom, modal tiket di belakangnya tetap terbuka.
+  const onKey = event => { if (event.key === 'Escape') { event.stopImmediatePropagation(); close(); } };
+  overlay.addEventListener('click', close);
+  document.addEventListener('keydown', onKey, true);
+  document.body.append(overlay);
+  overlay.querySelector('.qr-zoom-close').focus();
 }
 
 export function openTicket(item) {
@@ -91,11 +135,10 @@ export function openTicket(item) {
   backdrop.className = 'modal-backdrop open';
   let visual;
   if (item.tiket) {
-    const dead = item.tiket.status !== 'valid' ? ' is-dead' : '';
     const note = item.tiket.status === 'hangus' ? 'Tiket hangus dan tidak bisa dipakai'
       : item.tiket.status === 'terpakai' ? `Sudah dipakai untuk cek-in ${tanggalJam(item.tiket.cekin_pada)}`
       : 'Tunjukkan QR ini ke penyelenggara saat cek-in';
-    visual = `<span class="tk-qrwrap${dead}">${qrImg(item.tiket.kode)}</span><code>${escapeHtml(item.tiket.kode)}</code><p class="tk-note">${note}</p>`;
+    visual = `${qrZoomable(item)}<code>${escapeHtml(item.tiket.kode)}</code><p class="tk-note">${note}</p>`;
   } else if (item.status === 'ditolak') {
     visual = `<div class="tk-wait">Pendaftaran ditolak${item.alasan_penolakan ? `<br>Alasan: ${escapeHtml(item.alasan_penolakan)}` : ''}</div>`;
   } else {
@@ -103,12 +146,13 @@ export function openTicket(item) {
   }
   backdrop.innerHTML = `
     <div class="modal tk-full" role="dialog" aria-modal="true" aria-label="Detail tiket">
-      <button type="button" class="tk-close" aria-label="Tutup">✕</button>
+      <button type="button" class="tk-close" aria-label="Tutup">${icon('close', 'material-icon')}</button>
       <h3>${escapeHtml(item.acara.judul)}</h3><p>${escapeHtml(item.jenis)}</p>
       ${visual}
-      <dl><dt>Nama</dt><dd>${escapeHtml(item.nama_tampil)}</dd><dt>Tanggal</dt><dd>${escapeHtml(waktu.full)}</dd><dt>Tempat</dt><dd>${escapeHtml(item.acara.tempat)}, ${escapeHtml(item.acara.kota)}</dd>${item.harga ? `<dt>Biaya</dt><dd>${rupiah(item.harga)}</dd>` : ''}<dt>Status</dt><dd>${statusHtml(item)}</dd></dl>
+      <dl><dt>Nama</dt><dd>${escapeHtml(item.nama_tampil)}</dd><dt>Tanggal</dt><dd>${escapeHtml(waktu.full)}</dd>${item.jam_mulai ? `<dt>Jam kegiatan</dt><dd>${escapeHtml(rentangJam(item.jam_mulai, item.jam_selesai, item.acara.zona_waktu))}</dd>` : ''}<dt>Tempat</dt><dd>${escapeHtml(item.acara.tempat)}, ${escapeHtml(item.acara.kota)}</dd>${item.harga ? `<dt>Biaya</dt><dd>${rupiah(item.harga)}</dd>` : ''}<dt>Status</dt><dd>${statusHtml(item)}</dd></dl>
     </div>`;
   backdrop.querySelector('.tk-close').addEventListener('click', () => backdrop.remove());
+  backdrop.querySelector('[data-tk="zoom"]')?.addEventListener('click', () => openQrZoom(item));
   backdrop.addEventListener('click', event => { if (event.target === backdrop) backdrop.remove(); });
   document.body.append(backdrop);
   backdrop.querySelector('.tk-close').focus();

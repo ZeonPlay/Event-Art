@@ -4,15 +4,15 @@ export function escapeHtml(value) {
   })[character]);
 }
 
-export const icon = name => `<svg class="material-icon small-icon" aria-hidden="true"><use href="#mi-${name}"></use></svg>`;
+/** Alamat sprite ikon (public/assets/ikon.svg), benar dari halaman mana pun. */
+export const IKON = new URL('../../assets/ikon.svg', import.meta.url).pathname;
+export const LOGO = new URL('../../assets/logo.svg', import.meta.url).pathname;
 
-const SVG_PATHS = {
-  heart: 'M12 21s-8-4.9-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 6.100-8 11-8 11z',
-  chat: 'M4 4h16v13H9l-5 4z',
-  share: 'M12 15V3m0 0L8 7m4-4 4 4M5 12v8h14v-8',
-  mark: 'M6 3h12v18l-6-4-6 4z'
-};
-export const actionIcon = name => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${SVG_PATHS[name] || ''}"></path></svg>`;
+/** Ikon Material terisi dari sprite. */
+export const icon = (name, className = 'material-icon small-icon') =>
+  `<svg class="${className}" aria-hidden="true"><use href="${IKON}#mi-${name}"></use></svg>`;
+/** Ikon garis untuk aksi postingan (suka, komentar, bagikan, simpan). */
+export const actionIcon = name => `<svg viewBox="0 0 24 24" aria-hidden="true"><use href="${IKON}#act-${name}"></use></svg>`;
 
 export function createElement(tag, className = '', html = '') {
   const element = document.createElement(tag);
@@ -66,11 +66,11 @@ export function compactImageData(file, maxSide = 1280, quality = 0.78) {
 }
 
 /** Dialog alasan (wajib). Mengembalikan teks alasan, atau null kalau dibatalkan. */
-export function askReason({ title, confirmLabel = 'Kirim', placeholder = 'Tulis alasan' } = {}) {
+export function askReason({ title, confirmLabel = 'Kirim', placeholder = 'Tulis alasan', danger = false } = {}) {
   return new Promise(resolve => {
     const backdrop = document.createElement('div');
     backdrop.className = 'modal-backdrop open';
-    backdrop.innerHTML = `<form class="modal" role="dialog" aria-modal="true" aria-label="${escapeHtml(title)}"><div class="modal-head"><h3>${escapeHtml(title)}</h3></div><div class="modal-body"><div class="field"><label for="reasonText">Alasan (wajib)</label><textarea id="reasonText" required maxlength="300" placeholder="${escapeHtml(placeholder)}"></textarea></div><div class="form-actions"><button class="button-secondary" type="button" data-cancel>Batal</button><button class="button-primary" type="submit">${escapeHtml(confirmLabel)}</button></div></div></form>`;
+    backdrop.innerHTML = `<form class="modal" role="dialog" aria-modal="true" aria-label="${escapeHtml(title)}"><div class="modal-head"><h3>${escapeHtml(title)}</h3></div><div class="modal-body"><div class="field"><label for="reasonText">Alasan (wajib)</label><textarea id="reasonText" required maxlength="300" placeholder="${escapeHtml(placeholder)}"></textarea></div><div class="form-actions"><button class="button-secondary" type="button" data-cancel>Batal</button><button class="${danger ? 'button-danger' : 'button-primary'}" type="submit">${escapeHtml(confirmLabel)}</button></div></div></form>`;
     const onKey = event => { if (event.key === 'Escape') finish(null); };
     const finish = value => {
       document.removeEventListener('keydown', onKey);
@@ -90,12 +90,19 @@ export function askReason({ title, confirmLabel = 'Kirim', placeholder = 'Tulis 
   });
 }
 
+/** Rasio foto yang sudah pernah dimuat, supaya render berikutnya langsung berukuran benar (tanpa lompatan). */
+const rasioMedia = new Map();
+const gayaMedia = ratio => `aspect-ratio:${ratio};width:${Math.round(510 * ratio)}px`;
+
 export function fitMedia(image) {
   if (!image?.naturalWidth || !image?.naturalHeight) return;
   const ratio = Math.min(16 / 9, Math.max(3 / 4, image.naturalWidth / image.naturalHeight));
-  image.style.aspectRatio = String(ratio);
-  image.style.width = Math.round(510 * ratio) + 'px';
+  rasioMedia.set(image.getAttribute('src'), ratio);
+  image.style.cssText += ';' + gayaMedia(ratio);
 }
+
+/** Atribut style untuk <img> postingan kalau rasionya sudah diketahui. */
+export const mediaStyle = src => rasioMedia.has(src) ? ` style="${gayaMedia(rasioMedia.get(src))}"` : '';
 
 /** Baca berkas apa adanya sebagai data URL (untuk PDF atau berkas non-gambar). */
 export function readFileData(file) {
@@ -124,15 +131,17 @@ export function confirmDialog({ title, message, confirmLabel = 'Ya', danger = fa
   });
 }
 
-/** Jalankan aksi async dengan tombol dinonaktifkan; error API ditampilkan sebagai toast. */
-export async function withBusy(button, action) {
-  if (button) button.disabled = true;
-  try {
-    return await action();
-  } catch (error) {
-    if (!['BELUM_MASUK', 'GANTI_SANDI', 'NONAKTIF'].includes(error.kode)) toast(error.message || 'Terjadi kesalahan');
-    return undefined;
-  } finally {
-    if (button) button.disabled = false;
-  }
+/**
+ * Centang peran: penyelenggara terverifikasi, admin, dan super admin.
+ * Warnanya sengaja di luar palet tema (biru) supaya langsung terlihat.
+ */
+const LENCANA = {
+  penyelenggara: 'Penyelenggara terverifikasi',
+  admin: 'Admin EventArt',
+  super_admin: 'Super Admin EventArt'
+};
+export function lencana(peran) {
+  const judul = LENCANA[peran];
+  if (!judul) return '';
+  return `<span class="lencana is-${peran}" title="${judul}" role="img" aria-label="${judul}"><svg aria-hidden="true"><use href="${IKON}#lencana"></use></svg></span>`;
 }

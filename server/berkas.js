@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, writeFile, unlink } from 'node:fs/promises';
 import { randomBytes } from 'node:crypto';
 import path from 'node:path';
 import { galat } from './galat.js';
@@ -39,6 +39,14 @@ export async function simpanDataUrl(dataUrl, { folder, privat = false, awalan = 
   await mkdir(path.dirname(tujuan), { recursive: true });
   await writeFile(tujuan, isi);
   return relatif;
+}
+
+/** Hapus berkas unggahan dari disk. Berkas yang sudah tidak ada diabaikan. */
+export async function hapusBerkas(relatif) {
+  if (!relatif) return;
+  const tujuan = path.resolve(FOLDER_UNGGAHAN, relatif);
+  if (!tujuan.startsWith(FOLDER_UNGGAHAN + path.sep)) return;   // jaga-jaga: hanya di dalam folder unggahan
+  await unlink(tujuan).catch(error => { if (error.code !== 'ENOENT') console.error('Gagal menghapus berkas', relatif, error.message); });
 }
 
 /** Path di database -> URL untuk browser. */

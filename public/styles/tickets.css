@@ -13,7 +13,6 @@
 .tk-status.wait::before { background: var(--highlight); }
 .tk-stub { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 12px; border-left: 2px dashed var(--line); text-align: center; font-size: 12px; color: var(--muted); }
 .tk-stub .qr { width: 84px; height: 84px; border-radius: 4px; }
-.tk-demo { display: block; margin: 4px 0 0 auto; padding: 4px; border: 0; background: transparent; color: var(--muted); font-size: 12px; text-decoration: underline; cursor: pointer; }
 .modal.tk-full { position: relative; width: min(360px, 100%); padding: 28px 24px 22px; text-align: center; }
 .tk-full h3 { margin: 0 24px 2px; font-size: 18px; }
 .tk-full p { margin: 0; color: var(--muted); font-size: 14px; }
@@ -25,10 +24,54 @@
 .tk-full dt { color: var(--muted); }
 .tk-full dd { margin: 0; text-align: right; }
 .tk-full dd .tk-status { margin: 0; }
-.tk-close { position: absolute; top: 10px; right: 10px; width: 36px; height: 36px; border: 0; border-radius: 50%; background: transparent; color: var(--muted); font-size: 16px; cursor: pointer; }
+.tk-close { position: absolute; top: 10px; right: 10px; width: 36px; height: 36px; display: grid; place-items: center; border: 0; border-radius: 50%; background: transparent; color: var(--muted); cursor: pointer; }
+.tk-close:hover { background: var(--surface-soft); color: var(--ink); }
+.tk-close .material-icon { width: 20px; height: 20px; }
 @media (max-width: 680px) {
   .ticket-list { padding: 16px; }
   .tk { grid-template-columns: 52px minmax(0,1fr); }
   .tk-stub { grid-column: 1 / -1; flex-direction: row; justify-content: space-between; border-left: 0; border-top: 2px dashed var(--line); padding: 10px 16px; }
-  .tk-stub .qr { width: 48px; height: 48px; order: 2; }
+  .tk-stub .qr { width: 48px; height: 48px; }
+  .tk-stub .tk-qrwrap { order: 2; }
 }
+
+/* QR yang bisa diketuk untuk diperbesar */
+.tk-qrwrap[data-tk="zoom"] { position: relative; padding: 0; border: 0; background: transparent; cursor: zoom-in; }
+.tk-full .tk-qrwrap[data-tk="zoom"] { display: block; width: min(220px, 100%); margin: 18px auto 10px; border-radius: 8px; }
+.tk-full .tk-qrwrap[data-tk="zoom"] .qr { margin: 0; }
+.tk-full .tk-qrwrap[data-tk="zoom"]:focus-visible { outline: 2px solid var(--brand); outline-offset: 3px; }
+.tk-zoom-hint {
+  position: absolute; right: -6px; bottom: -6px; width: 28px; height: 28px; display: grid; place-items: center;
+  border-radius: 50%; background: var(--brand-solid); color: #fff; box-shadow: 0 0 0 3px var(--surface);
+  transition: transform .15s ease;
+}
+.tk-zoom-hint .material-icon { width: 16px; height: 16px; }
+.tk-stub .tk-zoom-hint { width: 22px; height: 22px; right: -5px; bottom: -5px; }
+.tk-stub .tk-zoom-hint .material-icon { width: 13px; height: 13px; }
+.tk-qrwrap[data-tk="zoom"]:hover .tk-zoom-hint { transform: scale(1.12); }
+.tk-qrwrap.is-dead .tk-zoom-hint { display: none; }
+
+/* Tampilan QR layar penuh: latar putih agar kamera pemindai mudah membaca */
+.qr-zoom {
+  position: fixed; inset: 0; z-index: 90; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+  padding: 24px; background: rgba(8, 10, 12, .92); cursor: zoom-out; animation: qr-zoom-in .18s ease-out;
+}
+.qr-zoom-card {
+  display: grid; justify-items: center; gap: 4px; width: min(440px, 100%, calc(100dvh - 210px));
+  min-width: min(280px, 100%); padding: 20px 20px 18px; border-radius: 20px; background: #fff; color: #111820; text-align: center;
+}
+.qr-zoom-card strong { font-size: 16px; line-height: 1.3; }
+.qr-zoom-card span { color: #59616b; font-size: 13px; }
+.qr-zoom-card img { display: block; width: 100%; aspect-ratio: 1; margin: 8px 0 4px; image-rendering: pixelated; }
+.qr-zoom-card code { font-size: 28px; font-weight: 700; letter-spacing: 5px; }
+.qr-zoom-card em { color: #c92a2a; font-size: 14px; font-style: normal; font-weight: 600; }
+.qr-zoom-card.is-dead img { opacity: .3; }
+.qr-zoom-hint { max-width: 320px; margin: 0; color: rgba(255, 255, 255, .7); font-size: 13px; text-align: center; }
+.qr-zoom-close {
+  position: absolute; top: 14px; right: 14px; width: 44px; height: 44px; border: 0; border-radius: 50%;
+  display: grid; place-items: center; background: rgba(255, 255, 255, .12); color: #fff; cursor: pointer;
+}
+.qr-zoom-close .material-icon { width: 22px; height: 22px; }
+.qr-zoom-close:hover { background: rgba(255, 255, 255, .22); }
+@keyframes qr-zoom-in { from { opacity: 0; transform: scale(.96); } }
+@media (prefers-reduced-motion: reduce) { .qr-zoom { animation: none; } }

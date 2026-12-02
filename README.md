@@ -76,7 +76,7 @@ server/
   rute/             akun, postingan, acara, pendaftaran, admin, berkas
 database/           skema.sql, seed.sql
 scripts/            siapkan-db, super-admin, data-contoh
-public/             frontend (index.html, admin/, src/, styles/)
+public/             frontend (index.html, admin/, src/, styles/, assets/ = ikon.svg + logo.svg)
 uploads/            berkas unggahan (dibuat otomatis, tidak masuk git)
 ```
 

@@ -5,20 +5,15 @@
 import { Router } from 'express';
 import { query, transaksi } from '../db.js';
 import { galat, teks, idDari } from '../galat.js';
-import { wajibLogin, wajibPeran, hashSandi, sandiAcak } from '../auth.js';
+import { wajibLogin, wajibPeran } from '../auth.js';
 import { urlBerkas } from '../berkas.js';
+import { catat } from '../kueri.js';
 
 const r = Router();
 r.use('/admin', wajibLogin, wajibPeran('admin', 'super_admin'));
 
 const alasanDari = body => teks(body.alasan, { label: 'Alasan', maks: 300 });
 
-async function catat(conn, adminId, tindakan, sasaran, alasan) {
-  await conn.query(
-    `INSERT INTO log_moderasi (admin_id, tindakan, sasaran_pengguna_id, sasaran_pengajuan_id, sasaran_laporan_id, alasan)
-     VALUES (?, ?, ?, ?, ?, ?)`,
-    [adminId, tindakan, sasaran.pengguna ?? null, sasaran.pengajuan ?? null, sasaran.laporan ?? null, alasan]);
-}
 
 /* ---------- Verifikasi Penyelenggara ---------- */
 
@@ -66,11 +61,14 @@ r.get('/admin/laporan', async (req, res) => {
             COALESCE(p.isi, a.judul) AS cuplikan, p.disembunyikan_pada
        FROM laporan l
        JOIN pengguna pl ON pl.id = l.pelapor_id
-       JOIN postingan p ON p.id = l.postingan_id
-       JOIN pengguna u ON u.id = p.pengguna_id
+       LEFT JOIN postingan p ON p.id = l.postingan_id
+       LEFT JOIN pengguna u ON u.id = p.pengguna_id
        LEFT JOIN acara a ON a.id = p.acara_id
       ORDER BY l.status = 'baru' DESC, l.dibuat_pada DESC LIMIT 200`);
-  res.json({ laporan: rows.map(l => ({ ...l, cuplikan: String(l.cuplikan || '').slice(0, 200), disembunyikan: !!l.disembunyikan_pada })) });
+  res.json({ laporan: rows.map(l => ({
+    ...l, cuplikan: String(l.cuplikan || '').slice(0, 200), disembunyikan: !!l.disembunyikan_pada,
+    postingan_dihapus: l.postingan_id === null
+  })) });
 });
 
 r.post('/admin/laporan/:id', async (req, res) => {
@@ -79,13 +77,14 @@ r.post('/admin/laporan/:id', async (req, res) => {
   const alasan = alasanDari(req.body);
   await transaksi(async conn => {
     const [l] = await conn.query(
-      `SELECT l.*, p.pengguna_id AS penulis_id FROM laporan l JOIN postingan p ON p.id = l.postingan_id
+      `SELECT l.*, p.pengguna_id AS penulis_id FROM laporan l LEFT JOIN postingan p ON p.id = l.postingan_id
         WHERE l.id = ? FOR UPDATE`, [idDari(req.params.id)]);
     if (!l) throw galat(404, 'Laporan tidak ditemukan');
     if (l.penulis_id === req.pengguna.id || l.pelapor_id === req.pengguna.id) {
       throw galat(403, 'Tidak boleh menangani laporan yang menyangkut dirimu sendiri');
     }
     if (l.status !== 'baru') throw galat(409, 'Laporan ini sudah ditangani');
+    if (l.postingan_id === null && tindakan === 'sembunyikan') throw galat(409, 'Postingan ini sudah dihapus');
     if (tindakan === 'sembunyikan') {
       await conn.query('UPDATE postingan SET disembunyikan_pada = UTC_TIMESTAMP() WHERE id = ?', [l.postingan_id]);
       // Semua laporan baru untuk postingan yang sama ikut selesai.
@@ -147,36 +146,45 @@ r.get('/admin/log', async (req, res) => {
   res.json({ log: rows });
 });
 
-/* ---------- Tambah admin (Super Admin saja) ---------- */
+/* ---------- Admin (Super Admin saja) ---------- */
 
 r.get('/admin/admin', wajibPeran('super_admin'), async (req, res) => {
   const rows = await query("SELECT id, nama, username, email, peran, aktif FROM pengguna WHERE peran IN ('admin','super_admin') ORDER BY peran DESC, nama");
   res.json({ admin: rows.map(p => ({ ...p, aktif: !!p.aktif })) });
 });
 
-r.post('/admin/admin', wajibPeran('super_admin'), async (req, res) => {
-  const nama = teks(req.body.nama, { label: 'Nama', maks: 60 });
-  const email = teks(req.body.email, { label: 'Email', maks: 120 }).toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw galat(400, 'Format email tidak valid');
-  const username = String(req.body.username || '').trim().toLowerCase();
-  if (!/^[a-z0-9._]{3,24}$/.test(username)) throw galat(400, 'Username harus 3–24 karakter: huruf kecil, angka, titik, atau garis bawah');
+/**
+ * Jadikan admin: Super Admin menaikkan akun pengguna biasa yang sudah ada.
+ * Penyelenggara tidak bisa, karena satu akun hanya punya satu peran dan
+ * acara yang sedang dikelolanya akan terbengkalai.
+ */
+r.post('/admin/admin/:id', wajibPeran('super_admin'), async (req, res) => {
   const alasan = alasanDari(req.body);
-  // Admin baru mendapat kata sandi sementara yang wajib diganti saat login pertama.
-  const sandi = sandiAcak();
-  const hash = await hashSandi(sandi);
   await transaksi(async conn => {
-    let baru;
-    try {
-      baru = await conn.query(
-        "INSERT INTO pengguna (nama, username, email, kata_sandi_hash, peran, wajib_ganti_sandi) VALUES (?, ?, ?, ?, 'admin', TRUE)",
-        [nama, username, email, hash]);
-    } catch (error) {
-      if (error.errno === 1062) throw galat(409, 'Username atau email sudah dipakai akun lain');
-      throw error;
-    }
-    await catat(conn, req.pengguna.id, 'admin_ditambahkan', { pengguna: baru.insertId }, alasan);
+    const [p] = await conn.query('SELECT id, peran, aktif FROM pengguna WHERE id = ? FOR UPDATE', [idDari(req.params.id)]);
+    if (!p) throw galat(404, 'Akun tidak ditemukan');
+    if (p.id === req.pengguna.id) throw galat(403, 'Tidak boleh mengubah peran akun sendiri');
+    if (!p.aktif) throw galat(409, 'Aktifkan akun ini dulu sebelum dijadikan admin');
+    if (p.peran === 'admin' || p.peran === 'super_admin') throw galat(409, 'Akun ini sudah admin');
+    if (p.peran === 'penyelenggara') throw galat(409, 'Penyelenggara tidak bisa dijadikan admin karena acaranya perlu tetap dikelola');
+    await conn.query("UPDATE pengguna SET peran = 'admin' WHERE id = ?", [p.id]);
+    await catat(conn, req.pengguna.id, 'admin_ditambahkan', { pengguna: p.id }, alasan);
   });
-  res.status(201).json({ ok: true, kata_sandi_sementara: sandi });
+  res.json({ ok: true });
+});
+
+/** Cabut admin: akun kembali menjadi pengguna biasa. */
+r.post('/admin/admin/:id/cabut', wajibPeran('super_admin'), async (req, res) => {
+  const alasan = alasanDari(req.body);
+  await transaksi(async conn => {
+    const [p] = await conn.query('SELECT id, peran FROM pengguna WHERE id = ? FOR UPDATE', [idDari(req.params.id)]);
+    if (!p) throw galat(404, 'Akun tidak ditemukan');
+    if (p.id === req.pengguna.id) throw galat(403, 'Tidak boleh mengubah peran akun sendiri');
+    if (p.peran !== 'admin') throw galat(409, p.peran === 'super_admin' ? 'Peran Super Admin tidak bisa dicabut' : 'Akun ini bukan admin');
+    await conn.query("UPDATE pengguna SET peran = 'pengguna' WHERE id = ?", [p.id]);
+    await catat(conn, req.pengguna.id, 'admin_dicabut', { pengguna: p.id }, alasan);
+  });
+  res.json({ ok: true });
 });
 
 export default r;

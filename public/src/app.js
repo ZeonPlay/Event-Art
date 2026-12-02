@@ -3,8 +3,8 @@ import { sesi, muatSesi, muatKategori, currentMode, adalahAdmin } from './core/s
 import { compactImageData, closeAllModals, closeModal, openModal, toast, fitMedia, escapeHtml } from './core/dom.js';
 import { initOrganizer, renderOrganizer } from './features/organizer.js';
 import { loadEvents, openEvent, cvLoaded, startRegistration } from './features/events.js';
-import { renderPosts, setFeedTab, openPost, renderDetail, getDetailId, getActiveFeedTab, closeMenus, toggleReport, reportPost } from './features/feed.js';
-import { renderProfile, setProfileTab, openProfileEdit, saveProfileFromForm, shareProfile, syncAccountChrome } from './features/profile.js';
+import { renderPosts, setFeedTab, syncFeedTabs, openPost, renderDetail, getDetailId, getActiveFeedTab, closeMenus, toggleReport, reportPost } from './features/feed.js';
+import { renderProfile, setProfileTab, openProfileEdit, saveProfileFromForm, shareProfile, syncAccountChrome, initialiseProfileEditor } from './features/profile.js';
 import { renderTickets } from './features/tickets.js';
 import { applySearch, browseCategory, setActiveFilter } from './features/search.js';
 import { navigate, handleRoute, toggleTheme, syncThemeIcons } from './features/navigation.js';
@@ -44,7 +44,7 @@ export async function refresh() {
   if (view === 'organizer') tasks.push(renderOrganizer());
   if (getDetailId()) tasks.push(renderDetail());
   await Promise.all(tasks);
-  window.scrollTo(0, scrollPosition);
+  window.scrollTo({ top: scrollPosition, behavior: 'instant' });
 }
 window.EventArt.refresh = refresh;
 
@@ -62,6 +62,7 @@ function openPostModal() {
     select.insertAdjacentHTML('beforeend', sesi.kategori.map(k => `<option value="${escapeHtml(k.kode)}">${escapeHtml(k.nama)}</option>`).join(''));
   }
   openModal('postModal');
+  document.getElementById('postForm')?.dispatchEvent(new Event('composer:open'));
 }
 
 async function openVerification() {
@@ -82,37 +83,71 @@ async function openVerification() {
   openModal('verificationModal');
 }
 
-function initialiseForms() {
-  const photoInput = document.getElementById('postPhoto');
+/* ---------- Postingan baru ---------- */
+const BATAS_POSTINGAN = 2000;
+
+function initialiseComposer() {
+  const form = document.getElementById('postForm');
+  if (!form) return;
+  const text = document.getElementById('postText');
+  const photo = document.getElementById('postPhoto');
+  const media = document.getElementById('postMedia');
   const preview = document.getElementById('postPreview');
-  photoInput?.addEventListener('change', event => {
-    const file = event.target.files?.[0];
-    if (!file) {
-      preview.style.display = 'none';
-      return;
-    }
+  const topic = document.getElementById('postTopic');
+  const topicChip = document.getElementById('postTopicChip');
+  const count = document.getElementById('postCount');
+  const submit = form.querySelector('.pc-submit');
+
+  const sync = () => {
+    text.style.height = 'auto';
+    text.style.height = text.scrollHeight + 'px';
+    const panjang = text.value.length;
+    const sisa = BATAS_POSTINGAN - panjang;
+    count.style.setProperty('--p', Math.min(1, panjang / BATAS_POSTINGAN).toFixed(3));
+    count.dataset.state = !panjang ? 'idle' : sisa <= 0 ? 'full' : sisa <= 100 ? 'warn' : 'ok';
+    count.textContent = sisa <= 100 ? String(sisa) : '';
+    count.setAttribute('aria-label', `${sisa} karakter tersisa`);
+    submit.disabled = !text.value.trim();
+  };
+  const clearPhoto = () => {
+    photo.value = '';
+    if (preview.src.startsWith('blob:')) URL.revokeObjectURL(preview.src);
+    preview.removeAttribute('src');
+    media.hidden = true;
+  };
+  const syncTopic = () => topicChip.classList.toggle('is-set', !!topic.value);
+
+  text.addEventListener('input', sync);
+  text.addEventListener('keydown', event => {
+    if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) form.requestSubmit();
+  });
+  photo.addEventListener('change', () => {
+    const file = photo.files?.[0];
+    if (!file) return clearPhoto();
     if (preview.src.startsWith('blob:')) URL.revokeObjectURL(preview.src);
     preview.src = URL.createObjectURL(file);
-    preview.style.display = 'block';
+    media.hidden = false;
+    text.focus();
   });
+  document.getElementById('postPhotoRemove').addEventListener('click', clearPhoto);
+  topic.addEventListener('change', syncTopic);
+  // Dipanggil saat modal dibuka: ukur ulang teks (draf tetap tersimpan sampai diterbitkan).
+  form.addEventListener('composer:open', () => { sync(); syncTopic(); setTimeout(() => text.focus(), 0); });
 
-  document.getElementById('postForm')?.addEventListener('submit', async event => {
+  form.addEventListener('submit', async event => {
     event.preventDefault();
-    const form = event.currentTarget;
-    const text = document.getElementById('postText').value.trim();
-    const file = photoInput?.files?.[0];
-    const submitButton = form.querySelector('button[type="submit"]');
-    if (!text) return;
-    submitButton.disabled = true;
-    submitButton.textContent = 'Mengunggah…';
+    const isi = text.value.trim();
+    if (!isi || submit.disabled) return;
+    const file = photo.files?.[0];
+    submit.disabled = true;
+    submit.textContent = 'Mengirim…';
     try {
       const gambar = file ? await compactImageData(file) : null;
       if (file && !gambar) throw new Error('Foto tidak bisa dibaca');
-      await kirim('/postingan', { isi: text, gambar, topik: document.getElementById('postTopic')?.value || null });
+      await kirim('/postingan', { isi, gambar, topik: topic.value || null });
       form.reset();
-      if (preview.src.startsWith('blob:')) URL.revokeObjectURL(preview.src);
-      preview.removeAttribute('src');
-      preview.style.display = 'none';
+      clearPhoto();
+      syncTopic();
       closeModal('postModal');
       setFeedTab('latest');
       navigate('home');
@@ -120,15 +155,17 @@ function initialiseForms() {
     } catch (error) {
       toast(error.message || 'Postingan belum bisa dibuat');
     } finally {
-      submitButton.disabled = false;
-      submitButton.textContent = 'Terbitkan postingan';
+      submit.textContent = 'Posting';
+      sync();
     }
   });
+  sync();
+}
 
-  document.getElementById('profileEditForm')?.addEventListener('submit', event => {
-    event.preventDefault();
-    saveProfileFromForm();
-  });
+function initialiseForms() {
+  initialiseComposer();
+
+  initialiseProfileEditor();
 
   document.getElementById('verificationForm')?.addEventListener('submit', async event => {
     event.preventDefault();
@@ -162,7 +199,7 @@ function initialiseSearch() {
     event.preventDefault();
     const query = globalSearch.value.toLowerCase().trim();
     applySearch();
-    const anyEvent = query && document.querySelector('#exploreEventGrid .event-card:not([hidden])');
+    const anyEvent = query && document.querySelector('#exploreEventGrid .xp-card:not([hidden])');
     navigate(anyEvent ? 'explore' : 'home');
   });
   globalSearch?.addEventListener('input', () => {
@@ -231,6 +268,7 @@ async function initialise() {
   }
   applyRole();
   if (sesi.pengguna?.wajib_ganti_sandi) handleSessionError({ kode: 'GANTI_SANDI' });
+  syncFeedTabs();
   handleRoute();
   await Promise.all([loadEvents(), renderPosts()]);
 }

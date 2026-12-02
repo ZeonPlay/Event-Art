@@ -1,13 +1,14 @@
 /** Beranda, kartu postingan, detail postingan, komentar, suka, simpan, ikuti, blokir, laporan. */
 import { api, kirim, hapus } from '../core/api.js';
-import { sesi, adalahSaya, profileInitials, avatarClass } from '../core/store.js';
-import { escapeHtml, icon, actionIcon, createElement, toast, askReason, confirmDialog } from '../core/dom.js';
+import { sesi, adalahSaya, adalahAdmin, profileInitials, avatarClass } from '../core/store.js';
+import { escapeHtml, icon, lencana, actionIcon, createElement, toast, askReason, confirmDialog, mediaStyle } from '../core/dom.js';
 import { relatif } from '../core/waktu.js';
 import { inlineEventCard } from './events.js';
 import { requireLogin } from './auth.js';
 
 const TAB_API = { 'for-you': 'untukmu', latest: 'terbaru', following: 'mengikuti' };
-let activeFeedTab = 'for-you';
+// Tab terakhir disimpan per tab browser, supaya tetap sama setelah refresh.
+let activeFeedTab = (() => { try { const t = sessionStorage.getItem('eventart-tab-beranda'); return TAB_API[t] ? t : 'for-you'; } catch { return 'for-you'; } })();
 let feedQuery = '';
 let feedPage = 0;
 let feedMore = false;
@@ -24,22 +25,29 @@ export const rememberPosts = posts => posts.forEach(post => postIndex.set(post.i
 
 export function getActiveFeedTab() { return activeFeedTab; }
 
+/** Penulis, admin, dan super admin boleh menghapus. Postingan acara dihapus lewat Hapus acara. */
+const bisaHapusPostingan = post => !post.acara && (adalahSaya(post.penulis.id) || adalahAdmin());
+
 function moreMenu(post) {
-  if (adalahSaya(post.penulis.id)) return '';
-  const items = [
-    `<button type="button" role="menuitem" onclick="window.EventArt.reportPost(this)">${icon('report')}Laporkan postingan</button>`,
-    `<button type="button" role="menuitem" data-block>${icon('block')}Blokir akun</button>`
-  ];
-  return `<button class="more-btn" type="button" aria-label="Opsi postingan" aria-haspopup="menu" aria-expanded="false" onclick="window.EventArt.toggleReport(this)"><svg class="material-icon"><use href="#mi-more"></use></svg></button><div class="report-menu" role="menu">${items.join('')}</div>`;
+  const items = [];
+  if (!adalahSaya(post.penulis.id)) {
+    items.push(
+      `<button type="button" role="menuitem" onclick="window.EventArt.reportPost(this)">${icon('report')}Laporkan postingan</button>`,
+      `<button type="button" role="menuitem" data-block>${icon('block')}Blokir akun</button>`
+    );
+  }
+  if (bisaHapusPostingan(post)) items.push(`<button type="button" role="menuitem" class="is-danger" data-delete-post>${icon('delete')}Hapus postingan</button>`);
+  if (!items.length) return '';
+  return `<button class="more-btn" type="button" aria-label="Opsi postingan" aria-haspopup="menu" aria-expanded="false" onclick="window.EventArt.toggleReport(this)">${icon('more', 'material-icon')}</button><div class="report-menu" role="menu">${items.join('')}</div>`;
 }
 
 export function postCard(post) {
   if (post.acara) return inlineEventCard(post, moreMenu(post));
   const author = post.penulis;
   const image = post.gambar
-    ? `<div class="post-media" data-fallback="${escapeHtml(post.topik || 'Foto')}"><img src="${escapeHtml(post.gambar)}" alt="Foto dari ${escapeHtml(author.nama)}" loading="lazy" onload="window.EventArt.fitMedia(this)" onerror="this.parentElement.classList.add('is-empty');this.remove()"></div>`
+    ? `<div class="post-media" data-fallback="${escapeHtml(post.topik || 'Foto')}"><img src="${escapeHtml(post.gambar)}" alt="Foto dari ${escapeHtml(author.nama)}" loading="lazy"${mediaStyle(post.gambar)} onload="window.EventArt.fitMedia(this)" onerror="this.parentElement.classList.add('is-empty');this.remove()"></div>`
     : '';
-  const verification = author.terverifikasi ? `<span class="verified" title="Penyelenggara terverifikasi">${icon('check-circle')}</span>` : '';
+  const verification = lencana(author.peran);
   // Pecah per hashtag dulu, baru escape tiap bagian.
   const paragraph = String(post.isi ?? '')
     .split(/(#\w+)/g)
@@ -64,6 +72,33 @@ async function toggleFollow(post) {
   postIndex.forEach(item => { if (item.penulis.id === author) item.mengikuti_penulis = !following; });
   redecorateAll();
   toast(following ? 'Berhenti mengikuti' : 'Mengikuti ' + post.penulis.nama);
+}
+
+/** Hapus permanen. Penulis cukup konfirmasi; admin wajib memberi alasan (masuk log moderasi). */
+async function deletePost(post) {
+  closeMenus();
+  const own = adalahSaya(post.penulis.id);
+  let body = {};
+  if (own) {
+    const ok = await confirmDialog({
+      title: 'Hapus postingan',
+      message: 'Postingan ini beserta foto, komentar, dan sukanya akan dihapus permanen. Tindakan ini tidak bisa dibatalkan.',
+      confirmLabel: 'Hapus', danger: true
+    });
+    if (!ok) return;
+  } else {
+    const alasan = await askReason({ title: `Hapus postingan @${post.penulis.username}`, confirmLabel: 'Hapus permanen', placeholder: 'Alasan penghapusan (dicatat di log moderasi)', danger: true });
+    if (!alasan) return;
+    body = { alasan };
+  }
+  try {
+    await hapus(`/postingan/${post.id}`, body);
+  } catch (error) { return toast(error.message); }
+  postIndex.delete(post.id);
+  document.querySelectorAll(`[data-post-id="${post.id}"]`).forEach(element => element.remove());
+  toast('Postingan dihapus');
+  if (detailId === post.id) window.EventArt.navigate('home');
+  else window.EventArt.refresh();
 }
 
 async function blockAccount(post) {
@@ -119,6 +154,8 @@ export function decoratePost(postElement) {
   }
   const block = postElement.querySelector('[data-block]');
   if (block) block.onclick = () => blockAccount(post);
+  const remove = postElement.querySelector('[data-delete-post]');
+  if (remove) remove.onclick = () => deletePost(post);
 
   const bar = createElement('div', 's-add s-bar');
   const addAction = (name, label, accessibleName, active, callback) => {
@@ -136,10 +173,10 @@ export function decoratePost(postElement) {
   postElement.append(bar);
 
   postElement.onclick = event => {
-    if (!detailId && !event.target.closest('button,a,input,.report-menu,.post-media')) openPost(post.id);
+    if (!postElement.closest('.d-post') && !event.target.closest('button,a,input,.report-menu,.post-media,.ev-card')) openPost(post.id);
   };
   const media = postElement.querySelector('.post-media');
-  if (media && !post.acara) media.onclick = () => openPost(post.id);
+  if (media && !post.acara && !postElement.closest('.d-post')) media.onclick = () => openPost(post.id);
 }
 
 function redecorateAll() {
@@ -194,12 +231,19 @@ export async function renderPosts({ append = false } = {}) {
 export function setFeedTab(tab) {
   if (!TAB_API[tab]) return;
   activeFeedTab = tab;
+  try { sessionStorage.setItem('eventart-tab-beranda', tab); } catch { /* abaikan */ }
+  syncFeedTabs();
+  renderPosts();
+}
+
+/** Tandai tombol tab beranda yang aktif. */
+export function syncFeedTabs() {
+  const tab = activeFeedTab;
   document.querySelectorAll('[data-feed-tab]').forEach(button => {
     const selected = button.dataset.feedTab === tab;
     button.classList.toggle('active', selected);
     button.setAttribute('aria-selected', String(selected));
   });
-  renderPosts();
 }
 
 let searchTimer;
@@ -213,6 +257,12 @@ export function setFeedQuery(query) {
 
 /* ---------- Detail postingan ---------- */
 
+const BALASAN_AWAL = 2;      // balasan yang langsung tampil di bawah komentar
+const BALASAN_TAMBAH = 10;   // tambahan setiap kali "Lihat balasan lainnya" diklik
+let detailBuiltFor = null;   // id postingan yang kerangkanya sudah ada di halaman
+let threadShown = new Map(); // id komentar utama -> jumlah balasan yang ditampilkan
+let sorotId = null;          // komentar yang perlu disorot sebentar (mis. balasan baru)
+
 function showPanel(name) {
   document.querySelectorAll('[data-view-panel]').forEach(panel => {
     panel.hidden = panel.dataset.viewPanel !== name;
@@ -221,33 +271,194 @@ function showPanel(name) {
 
 export function resetPostDetail() {
   detailId = null;
+  detailBuiltFor = null;
   replyOpen = null;
   replyDraft = '';
   mainDraft = '';
+  threadShown = new Map();
+  sorotId = null;
 }
 
 export function getDetailId() { return detailId; }
 
 export function openPost(id, push = true) {
   id = Number(id);
+  if (detailId === id && document.querySelector('[data-view-panel="post"]:not([hidden])')) return;
   if (detailId !== id) {
     replyOpen = null;
     replyDraft = '';
     mainDraft = '';
+    threadShown = new Map();
+    sorotId = null;
   }
   detailId = id;
   showPanel('post');
   document.querySelectorAll('[data-nav]').forEach(item => item.classList.remove('active'));
   if (push && location.hash !== '#/post/' + id) history.pushState({}, '', '#/post/' + id);
   document.title = 'EventArt — Postingan';
+  // Langsung ke atas tanpa animasi (html memakai scroll-behavior: smooth).
+  window.scrollTo({ top: 0, behavior: 'instant' });
   renderDetail();
-  window.scrollTo(0, 0);
+}
+
+/** Penampil foto layar penuh. */
+function openLightbox(src, alt) {
+  const box = createElement('div', 'lightbox', `<img src="${escapeHtml(src)}" alt="${escapeHtml(alt)}" draggable="false"><button type="button" class="lightbox-close" aria-label="Tutup">${icon('close', 'material-icon')}</button><p class="lightbox-hint">Cubit, ketuk dua kali, atau scroll untuk memperbesar</p>`);
+  const close = () => { document.removeEventListener('keydown', onKey); box.remove(); };
+  const onKey = event => { if (event.key === 'Escape') close(); };
+  // Klik di luar foto menutup; klik di foto dipakai untuk zoom.
+  box.addEventListener('click', event => { if (!event.target.closest('img')) close(); });
+  document.addEventListener('keydown', onKey);
+  document.body.append(box);
+  zoomGambar(box.querySelector('img'));
+  box.querySelector('.lightbox-close').focus();
+}
+
+/**
+ * Zoom di dalam foto saja (halaman di belakangnya tidak ikut membesar):
+ * cubit dua jari, ketuk/klik dua kali, atau roda mouse. Saat diperbesar, foto bisa digeser.
+ */
+function zoomGambar(img) {
+  const MAKS = 4;
+  let skala = 1, x = 0, y = 0;            // translate (px CSS) dan skala; transform-origin di tengah foto
+  const jari = new Map();                  // pointerId -> posisi terakhir (px layar)
+  let awal = null;
+  let ketukTerakhir = 0;
+  // html memakai zoom: var(--z) di desktop, jadi posisi layar dibagi z agar sama dengan px CSS.
+  const z = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--z')) || 1;
+  /** Titik tengah foto sebelum digeser (px CSS). */
+  const pusat = () => {
+    const kotak = img.getBoundingClientRect();
+    return { x: (kotak.left + kotak.width / 2) / z() - x, y: (kotak.top + kotak.height / 2) / z() - y };
+  };
+  /** Titik layar -> titik di foto (relatif ke tengah, sebelum diskalakan). */
+  const titikFoto = (layarX, layarY, c = pusat()) => ({ x: (layarX / z() - c.x - x) / skala, y: (layarY / z() - c.y - y) / skala });
+
+  const terapkan = (halus = false) => {
+    if (skala <= 1) { skala = 1; x = 0; y = 0; }
+    const batasX = img.offsetWidth * (skala - 1) / 2, batasY = img.offsetHeight * (skala - 1) / 2;
+    x = Math.max(-batasX, Math.min(batasX, x));
+    y = Math.max(-batasY, Math.min(batasY, y));
+    img.style.transition = halus ? 'transform .2s ease' : 'none';
+    img.style.transform = `translate(${x}px, ${y}px) scale(${skala})`;
+    img.closest('.lightbox')?.classList.toggle('is-zoomed', skala > 1);
+  };
+  /** Ubah skala dengan titik layar (layarX, layarY) tetap di tempatnya. */
+  const zoomKe = (target, layarX, layarY) => {
+    const c = pusat();
+    const q = titikFoto(layarX, layarY, c);
+    skala = Math.min(MAKS, Math.max(1, target));
+    x = layarX / z() - c.x - skala * q.x;
+    y = layarY / z() - c.y - skala * q.y;
+  };
+  const daftar = () => [...jari.values()];
+  const mulai = () => {
+    const c = pusat();
+    if (jari.size === 2) {
+      const [a, b] = daftar();
+      const tengah = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+      awal = { c, skala, jarak: Math.hypot(a.x - b.x, a.y - b.y), q: titikFoto(tengah.x, tengah.y, c) };
+    } else if (jari.size === 1) {
+      const [a] = daftar();
+      awal = { x, y, px: a.x, py: a.y };
+    }
+  };
+
+  img.addEventListener('pointerdown', event => {
+    try { img.setPointerCapture(event.pointerId); } catch { /* pointer sudah dilepas */ }
+    jari.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    mulai();
+  });
+  img.addEventListener('pointermove', event => {
+    if (!jari.has(event.pointerId)) return;
+    jari.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (jari.size === 2) {
+      // Cubit: skala mengikuti jarak dua jari, titik di antara jari tetap di bawah jari.
+      const [a, b] = daftar();
+      const tengah = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+      skala = Math.min(MAKS, Math.max(1, awal.skala * Math.hypot(a.x - b.x, a.y - b.y) / awal.jarak));
+      x = tengah.x / z() - awal.c.x - skala * awal.q.x;
+      y = tengah.y / z() - awal.c.y - skala * awal.q.y;
+      terapkan();
+    } else if (jari.size === 1 && skala > 1) {
+      // Geser foto yang sedang diperbesar.
+      const [a] = daftar();
+      x = awal.x + (a.x - awal.px) / z();
+      y = awal.y + (a.y - awal.py) / z();
+      terapkan();
+    }
+  });
+  const lepas = event => {
+    if (!jari.delete(event.pointerId)) return false;
+    if (jari.size) mulai();
+    return true;
+  };
+  img.addEventListener('pointerup', event => {
+    if (!lepas(event) || jari.size) return;
+    // Ketuk dua kali (sentuh atau mouse): bolak-balik 1x <-> 2,5x di titik yang diketuk.
+    const sekarang = Date.now();
+    if (sekarang - ketukTerakhir < 300) {
+      zoomKe(skala > 1 ? 1 : 2.5, event.clientX, event.clientY);
+      terapkan(true);
+      ketukTerakhir = 0;
+    } else ketukTerakhir = sekarang;
+  });
+  img.addEventListener('pointercancel', lepas);
+  img.addEventListener('wheel', event => {
+    event.preventDefault();
+    zoomKe(skala * (event.deltaY < 0 ? 1.2 : 1 / 1.2), event.clientX, event.clientY);
+    terapkan();
+  }, { passive: false });
+}
+
+/** Kerangka detail dibuat sekali per postingan; render berikutnya hanya memperbarui isinya. */
+function buildDetail(box, id) {
+  box.innerHTML = `<div class="d-head"><button type="button" id="dBack" aria-label="Kembali">${icon('arrow-back', 'material-icon')}</button><b>Postingan</b></div><div class="d-post"></div><form id="cForm"><input aria-label="Komentar" placeholder="${sesi.pengguna ? 'Tulis komentar' : 'Masuk untuk berkomentar'}" maxlength="300"><button class="button-primary" type="submit">Kirim</button></form><div id="cList"><p class="muted c-empty">Memuat komentar…</p></div>`;
+  box.querySelector('#dBack').addEventListener('click', () => history.length > 1 ? history.back() : window.EventArt.navigate('home'));
+  const form = box.querySelector('#cForm');
+  const input = form.querySelector('input');
+  input.value = mainDraft;
+  input.addEventListener('input', () => { mainDraft = input.value; });
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    const text = input.value.trim();
+    if (text) addComment(text, null).then(ok => { if (ok) input.value = ''; });
+  });
+  detailBuiltFor = id;
+  const cached = postIndex.get(id);
+  if (cached) showDetailPost(box, cached);
+}
+
+function showDetailPost(box, post) {
+  const slot = box.querySelector('.d-post');
+  // Kartu (dan gambarnya) hanya dibuat sekali, supaya tidak berkedip saat data diperbarui.
+  if (Number(slot.dataset.id) !== post.id) {
+    slot.innerHTML = postCard(post);
+    slot.dataset.id = post.id;
+  }
+  const card = slot.querySelector('.post');
+  decoratePost(card);
+  const media = card.querySelector('.post-media img');
+  if (media) media.parentElement.onclick = event => { event.stopPropagation(); openLightbox(media.currentSrc || media.src, media.alt); };
+}
+
+async function addComment(text, parentId) {
+  if (!requireLogin('Masuk dulu untuk berkomentar.')) return false;
+  let hasil;
+  try {
+    hasil = await kirim(`/postingan/${detailId}/komentar`, { isi: text, induk_id: parentId });
+  } catch (error) { toast(error.message); return false; }
+  if (parentId) { replyOpen = null; replyDraft = ''; } else mainDraft = '';
+  sorotId = hasil?.id ?? null;
+  await renderDetail();
+  return true;
 }
 
 export async function renderDetail() {
   if (!detailId) return;
   const box = document.getElementById('detail');
   const id = detailId;
+  if (detailBuiltFor !== id || !box.querySelector('.d-post')) buildDetail(box, id);
   let data;
   try {
     data = await api('/postingan/' + id);
@@ -257,110 +468,179 @@ export async function renderDetail() {
   }
   if (id !== detailId) return;
   rememberPosts([data.postingan]);
+  showDetailPost(box, data.postingan);
+  renderComments(box.querySelector('#cList'), data.komentar, data.postingan);
+}
 
-  box.innerHTML = `<div class="d-head"><button type="button" id="dBack" aria-label="Kembali">←</button><b>Postingan</b></div>${postCard(data.postingan)}<form id="cForm"><input aria-label="Komentar" placeholder="${sesi.pengguna ? 'Tulis komentar' : 'Masuk untuk berkomentar'}" maxlength="300"><button class="button-primary" type="submit">Kirim</button></form><div id="cList"></div>`;
-  decoratePost(box.querySelector('.post'));
-  box.querySelector('#dBack').addEventListener('click', () => history.length > 1 ? history.back() : window.EventArt.navigate('home'));
+/**
+ * Komentar dua tingkat seperti Instagram/TikTok: komentar utama, lalu semua balasan
+ * di bawahnya dalam satu daftar datar urut waktu. Balasan untuk balasan diberi
+ * tanda @username yang bisa diklik untuk melompat ke komentar yang dibalas.
+ */
+function renderComments(list, comments, post) {
+  const byId = new Map(comments.map(comment => [comment.id, comment]));
+  const rootOf = comment => {
+    let current = comment;
+    const seen = new Set();
+    while (current.induk_id && byId.has(current.induk_id) && !seen.has(current.id)) {
+      seen.add(current.id);
+      current = byId.get(current.induk_id);
+    }
+    return current;
+  };
+  const roots = comments.filter(comment => !comment.induk_id || !byId.has(comment.induk_id));
+  const threads = new Map(roots.map(root => [root.id, []]));
+  comments.forEach(comment => { if (!threads.has(comment.id)) threads.get(rootOf(comment).id)?.push(comment); });
+  threads.forEach(replies => replies.sort((x, y) => new Date(x.dibuat_pada) - new Date(y.dibuat_pada) || x.id - y.id));
 
-  const form = box.querySelector('#cForm');
-  const input = form.querySelector('input');
-  input.value = mainDraft;
-  input.addEventListener('input', () => { mainDraft = input.value; });
+  // Balasan yang baru dikirim atau sedang dibalas harus terlihat.
+  const pastikanTerlihat = targetId => {
+    const target = byId.get(targetId);
+    if (!target || threads.has(targetId)) return;
+    const rootId = rootOf(target).id;
+    const index = threads.get(rootId).findIndex(reply => reply.id === targetId);
+    threadShown.set(rootId, Math.max(threadShown.get(rootId) ?? BALASAN_AWAL, index + 1));
+  };
+  if (sorotId) pastikanTerlihat(sorotId);
+  if (replyOpen) pastikanTerlihat(replyOpen);
 
-  const addComment = async (text, parentId) => {
-    if (!requireLogin('Masuk dulu untuk berkomentar.')) return;
+  const rerender = () => renderComments(list, comments, post);
+  const lompatKe = targetId => {
+    pastikanTerlihat(targetId);
+    sorotId = targetId;
+    rerender();
+  };
+
+  // Penulis komentar, atau pemilik postingan, boleh menghapus.
+  const bisaHapus = comment => adalahSaya(comment.penulis.id) || adalahSaya(post.penulis.id);
+  const hapusKomentar = async (comment, threadSize) => {
+    const ok = await confirmDialog({
+      title: 'Hapus komentar',
+      message: threadSize
+        ? `Komentar ini dan ${threadSize} balasan di bawahnya akan dihapus permanen.`
+        : comments.some(c => c.induk_id === comment.id)
+          ? 'Komentar ini akan dihapus permanen. Balasan untuk komentar ini tetap ada.'
+          : 'Komentar ini akan dihapus permanen.',
+      confirmLabel: 'Hapus',
+      danger: true
+    });
+    if (!ok) return;
     try {
-      await kirim(`/postingan/${id}/komentar`, { isi: text, induk_id: parentId });
+      await hapus(`/komentar/${comment.id}`);
     } catch (error) { return toast(error.message); }
-    if (parentId) { replyOpen = null; replyDraft = ''; } else mainDraft = '';
+    if (replyOpen === comment.id) { replyOpen = null; replyDraft = ''; }
+    toast('Komentar dihapus');
     renderDetail();
   };
-  form.addEventListener('submit', event => {
-    event.preventDefault();
-    const text = input.value.trim();
-    if (text) addComment(text, null);
-  });
 
-  const allComments = data.komentar;
-  const byId = new Map(allComments.map(comment => [comment.id, comment]));
-  const children = {};
-  allComments.forEach(comment => {
-    (children[comment.induk_id && byId.has(comment.induk_id) ? comment.induk_id : ''] ||= []).push(comment);
-  });
-  const countReplies = cid => (children[cid] || []).reduce((sum, reply) => sum + 1 + countReplies(reply.id), 0);
-  const closeReply = () => { replyOpen = null; replyDraft = ''; renderDetail(); };
-  const maxDepth = 2;
-  const list = box.querySelector('#cList');
-
-  const commentRow = (comment, parent, stem, isOpen) => {
+  const commentRow = (comment, { reply = false, parent = null, stem = false } = {}) => {
     const handle = comment.penulis.username;
-    const replyCount = countReplies(comment.id);
-    const row = createElement('div', 'c-row' + (isOpen ? ' is-target' : ''), `<div class="c-av"><a class="avatar small ${avatarClass(comment.penulis.id)}" href="#/u/${escapeHtml(handle)}">${escapeHtml(profileInitials(comment.penulis.nama))}</a>${stem ? '<i class="c-stem"></i>' : ''}</div><div class="c-body"><div class="c-head"><b>${escapeHtml(handle)}</b><span class="c-time">${relatif(comment.dibuat_pada)}</span></div><p>${parent ? `<span class="c-mention">@${escapeHtml(parent.penulis.username)}</span> ` : ''}${escapeHtml(comment.isi)}</p><div class="c-actions"><button type="button" class="c-like${comment.disukai ? ' on' : ''}" aria-label="Suka komentar">${actionIcon('heart')}<span>${comment.jumlah_suka ? comment.jumlah_suka.toLocaleString('id-ID') : ''}</span></button><button type="button" class="c-reply${isOpen ? ' on' : ''}" aria-label="Balas @${escapeHtml(handle)}">${actionIcon('chat')}<span>${replyCount || ''}</span></button></div></div>`);
+    const isOpen = replyOpen === comment.id;
+    const threadSize = reply ? 0 : (threads.get(comment.id)?.length || 0);
+    const mention = parent
+      ? `<button type="button" class="c-mention" data-jump="${parent.id}" title="Lihat komentar @${escapeHtml(parent.penulis.username)}">@${escapeHtml(parent.penulis.username)}</button> `
+      : '';
+    const row = createElement('div', 'c-row' + (reply ? ' is-reply' : '') + (isOpen ? ' is-target' : ''), `<div class="c-av"><a class="avatar small ${avatarClass(comment.penulis.id)}" href="#/u/${escapeHtml(handle)}">${escapeHtml(profileInitials(comment.penulis.nama))}</a>${stem ? '<i class="c-stem"></i>' : ''}</div><div class="c-body"><div class="c-head"><a href="#/u/${escapeHtml(handle)}"><b>${escapeHtml(handle)}</b></a>${lencana(comment.penulis.peran)}<span class="c-time">${relatif(comment.dibuat_pada)}</span></div><p>${mention}${escapeHtml(comment.isi)}</p><div class="c-actions"><button type="button" class="c-like${comment.disukai ? ' on' : ''}" aria-label="Suka komentar" aria-pressed="${comment.disukai}">${actionIcon('heart')}<span>${comment.jumlah_suka ? comment.jumlah_suka.toLocaleString('id-ID') : ''}</span></button><button type="button" class="c-reply${isOpen ? ' on' : ''}" aria-label="Balas @${escapeHtml(handle)}">${actionIcon('chat')}<span>${threadSize || 'Balas'}</span></button>${bisaHapus(comment) ? `<button type="button" class="c-delete" aria-label="Hapus komentar">${actionIcon('trash')}<span>Hapus</span></button>` : ''}</div></div>`);
+    row.dataset.cid = comment.id;
+    if (sorotId === comment.id) row.classList.add('is-flash');
+    row.querySelector('[data-jump]')?.addEventListener('click', () => lompatKe(Number(parent.id)));
     row.querySelector('.c-like').addEventListener('click', async () => {
       if (!requireLogin()) return;
+      const on = comment.disukai;
+      // Langsung perbarui tampilan, baru kirim ke server.
+      comment.disukai = !on;
+      comment.jumlah_suka += on ? -1 : 1;
+      rerender();
       try {
-        await (comment.disukai ? hapus : kirim)(`/komentar/${comment.id}/suka`);
-        renderDetail();
-      } catch (error) { toast(error.message); }
+        await (on ? hapus : kirim)(`/komentar/${comment.id}/suka`);
+      } catch (error) {
+        comment.disukai = on;
+        comment.jumlah_suka += on ? 1 : -1;
+        rerender();
+        toast(error.message);
+      }
     });
+    row.querySelector('.c-delete')?.addEventListener('click', () => hapusKomentar(comment, threadSize));
     row.querySelector('.c-reply').addEventListener('click', () => {
       if (!requireLogin('Masuk dulu untuk membalas.')) return;
       replyOpen = replyOpen === comment.id ? null : comment.id;
       replyDraft = '';
-      renderDetail().then(() => {
-        const replyInput = document.querySelector('.c-field input');
-        replyInput?.focus({ preventScroll: true });
-        replyInput?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-      });
+      rerender();
+      const replyInput = list.querySelector('.c-field input');
+      replyInput?.focus({ preventScroll: true });
+      replyInput?.scrollIntoView({ block: 'center', behavior: 'smooth' });
     });
     return row;
   };
 
   const replyField = comment => {
     const handle = escapeHtml(comment.penulis.username);
-    const node = createElement('div', 'c-node c-field-node', `<div class="c-field"><div class="c-field-row"><span class="c-mention">@${handle}</span><input aria-label="Balasan untuk @${handle}" placeholder="Tulis balasan" maxlength="300"><button type="button" class="button-primary">Kirim</button></div><button type="button" class="c-cancel">Batal</button></div>`);
+    const node = createElement('div', 'c-field-wrap', `<div class="c-field"><div class="c-field-row"><span class="c-mention">@${handle}</span><input aria-label="Balasan untuk @${handle}" placeholder="Tulis balasan" maxlength="300"><button type="button" class="button-primary">Kirim</button></div><button type="button" class="c-cancel">Batal</button></div>`);
     const replyInput = node.querySelector('input');
     const send = () => {
       const text = replyInput.value.trim();
       if (text) addComment(text, comment.id);
     };
+    const close = () => { replyOpen = null; replyDraft = ''; rerender(); };
     replyInput.value = replyDraft;
     replyInput.addEventListener('input', () => { replyDraft = replyInput.value; });
     replyInput.addEventListener('keydown', event => {
       if (event.key === 'Enter') { event.preventDefault(); send(); }
-      else if (event.key === 'Escape') closeReply();
+      else if (event.key === 'Escape') close();
     });
     node.querySelector('.button-primary').addEventListener('click', send);
-    node.querySelector('.c-cancel').addEventListener('click', closeReply);
+    node.querySelector('.c-cancel').addEventListener('click', close);
     return node;
   };
 
-  const renderCommentNode = (comment, depth, host, parent) => {
-    const isOpen = replyOpen === comment.id;
-    const replies = children[comment.id] || [];
-    const canNest = depth < maxDepth;
-    const wrapper = createElement('div', 'c-node');
-    host.append(wrapper);
-    wrapper.append(commentRow(comment, parent, canNest && (isOpen || replies.length), isOpen));
-    if (canNest) {
-      if (!(isOpen || replies.length)) return;
-      const nested = createElement('div', 'c-kids');
-      wrapper.append(nested);
-      if (isOpen) nested.append(replyField(comment));
-      replies.forEach(reply => renderCommentNode(reply, depth + 1, nested, comment));
-    } else {
-      if (isOpen) host.append(replyField(comment));
-      replies.forEach(reply => renderCommentNode(reply, depth, host, comment));
-    }
-  };
-
-  const roots = children[''] || [];
-  if (!roots.length) list.append(createElement('p', 'muted c-empty', 'Belum ada komentar.'));
-  roots.forEach(comment => {
+  const fragment = document.createDocumentFragment();
+  if (!roots.length) fragment.append(createElement('p', 'muted c-empty', 'Belum ada komentar.'));
+  roots.forEach(root => {
+    const replies = threads.get(root.id);
     const thread = createElement('div', 'c-thread');
-    list.append(thread);
-    renderCommentNode(comment, 0, thread, null);
+    const rootOpen = replyOpen === root.id;
+    thread.append(commentRow(root, { stem: replies.length > 0 || rootOpen }));
+
+    if (replies.length || rootOpen) {
+      const shown = Math.min(replies.length, threadShown.get(root.id) ?? BALASAN_AWAL);
+      // Setiap anak .c-replies mendapat "tali" penghubung ke komentar utama (lihat feed.css).
+      const box = createElement('div', 'c-replies');
+      if (rootOpen) box.append(replyField(root));
+      replies.slice(0, shown).forEach(reply => {
+        const parent = byId.get(reply.induk_id);
+        box.append(commentRow(reply, { reply: true, parent: parent && parent.id !== root.id ? parent : null }));
+        if (replyOpen === reply.id) box.append(replyField(reply));
+      });
+      const controls = createElement('div', 'c-more');
+      const sisa = replies.length - shown;
+      if (sisa > 0) {
+        const more = createElement('button', 'c-more-btn', shown ? `Lihat ${sisa} balasan lainnya` : `Lihat ${sisa} balasan`);
+        more.type = 'button';
+        more.addEventListener('click', () => { threadShown.set(root.id, shown + BALASAN_TAMBAH); rerender(); });
+        controls.append(more);
+      }
+      if (shown > 0 && replies.length > BALASAN_AWAL) {
+        const hide = createElement('button', 'c-more-btn', 'Sembunyikan');
+        hide.type = 'button';
+        hide.addEventListener('click', () => {
+          threadShown.set(root.id, 0);
+          rerender();
+          list.querySelector(`[data-cid="${root.id}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        });
+        controls.append(hide);
+      }
+      if (controls.childElementCount) box.append(controls);
+      thread.append(box);
+    }
+    fragment.append(thread);
   });
+  list.replaceChildren(fragment);
+
+  if (sorotId) {
+    const target = list.querySelector(`[data-cid="${sorotId}"]`);
+    sorotId = null;
+    target?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }
 }
 
 /* ---------- Menu dan laporan ---------- */

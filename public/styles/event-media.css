@@ -1,23 +1,13 @@
 /* Poster acara: potret 3:4 */
 .profile-chip.active { background: var(--surface-soft); }
-.event-cover, .event-card .event-cover { height: auto; aspect-ratio: 3 / 4; }
 .cv { position: relative; background: var(--surface-soft); }
 .cv-track { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; aspect-ratio: var(--cv-ratio, 16 / 9); max-height: 62vh; width: 100%; outline-offset: -2px; }
 .cv-track::-webkit-scrollbar { display: none; }
 .cv-slide { position: relative; flex: 0 0 100%; scroll-snap-align: center; scroll-snap-stop: always; }
 .cv-slide img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .cv-slide.ok .event-poster-fallback { display: none; }
-.cv-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 34px; height: 34px; display: grid; place-items: center; border: 0; border-radius: 50%; background: rgba(0,0,0,.55); color: #fff; backdrop-filter: blur(6px); }
-.cv-nav:hover { background: rgba(0,0,0,.75); }
-.cv-nav[hidden] { display: none; }
-.cv-nav.prev { left: 10px; } .cv-nav.next { right: 10px; }
-.cv-nav svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-.cv-dots { position: absolute; left: 0; right: 0; bottom: 10px; display: flex; justify-content: center; gap: 6px; pointer-events: none; }
-.cv-dots i { width: 6px; height: 6px; border-radius: 50%; background: rgba(255,255,255,.5); box-shadow: 0 0 0 1px rgba(0,0,0,.25); }
-.cv-dots i.on { background: #fff; }
 .registration-choice { grid-template-columns: minmax(0,1fr) auto; }
 .registration-choice span { grid-column: 1 / -1; }
 .mobile-bottom button { font-size: 12px; }
-
 
 .event-mini .date-ticket { display: flex; align-self: start; text-align: center; }

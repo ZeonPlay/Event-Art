@@ -1,8 +1,5 @@
 /* === Peran: switcher dummy, Penyelenggara, form acara, area admin === */
 .muted { color: var(--muted); }
-.dummy-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 16px; border-bottom: 1px dashed var(--line); font-size: 13px; color: var(--muted); }
-.dummy-bar select { padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); }
-.dummy-bar button, .dummy-bar a { padding: 0; border: 0; background: transparent; color: var(--brand); font-size: 13px; }
 a.nav-item { text-decoration: none; }
 
 .button-danger { min-height: 39px; padding: 0 14px; border: 1px solid var(--danger); border-radius: 8px; background: transparent; color: var(--danger); font-size: 14px; font-weight: 600; }
@@ -13,54 +10,76 @@ a.nav-item { text-decoration: none; }
 .field-grid { display: grid; grid-template-columns: 1.4fr 1fr .8fr; gap: 10px; }
 .field-grid.two { grid-template-columns: 1fr 1fr; }
 .qris-img { max-width: 220px; max-height: 220px; }
-.poster-own { background: var(--brand-solid); color: #fff; }
 
-.org-toolbar, .org-list, .org-manage { padding: 12px 20px; }
-.org-card, .org-reg { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--line); }
-.org-reg { display: block; }
-.org-card h3 { margin: 0; font-size: 15px; }
-.org-card p { margin: 3px 0 6px; font-size: 13px; }
-.org-badges { display: flex; flex-wrap: wrap; gap: 6px; }
-.org-badge { display: inline-block; padding: 2px 8px; border: 1px solid var(--line); border-radius: 6px; font-size: 12px; }
-.org-badge.ok { color: var(--success); }
-.org-badge.wait { color: var(--highlight); }
-.org-badge.bad { color: var(--danger); }
-.org-empty { padding: 32px 20px; text-align: center; color: var(--muted); }
-.org-back { padding: 0; border: 0; background: transparent; color: var(--brand); }
-.org-tabs { display: flex; flex-wrap: wrap; border-bottom: 1px solid var(--line); margin-bottom: 12px; }
-.org-tab { padding: 10px 14px; border: 0; border-bottom: 3px solid transparent; background: transparent; color: var(--muted); }
-.org-tab.active { color: var(--ink); border-bottom-color: var(--brand); }
-.org-reg-head, .org-type { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
-.org-reg-head small, .org-type small { display: block; }
-.org-type { padding: 10px 0; border-bottom: 1px solid var(--line); }
-.org-answers { list-style: none; margin: 8px 0; padding: 0; font-size: 13px; }
-.org-answers li { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; }
-.org-answers span { color: var(--muted); }
-.org-proof img { max-width: 220px; border-radius: 8px; }
-.org-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 8px; }
-.org-actions small { margin-right: auto; }
-.org-checkin { display: flex; align-items: flex-end; gap: 8px; }
-.org-checkin .field { flex: 1; margin: 0; }
 .org-note { font-size: 13px; }
-.org-result { display: grid; padding: 12px; margin: 10px 0; border: 2px solid var(--line); border-radius: 8px; }
-.org-result.ok { border-color: var(--success); }
-.org-result.warn { border-color: var(--highlight); }
-.org-result.bad { border-color: var(--danger); }
 
-.ce-registration { margin: 18px 0; padding-top: 12px; border-top: 1px solid var(--line); }
-.ce-type { padding: 12px; margin-bottom: 12px; border: 1px solid var(--line); border-radius: 10px; }
-.ce-type-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-.ce-x { border: 0; background: transparent; color: var(--muted); }
-.ce-fee { padding: 10px; margin-bottom: 12px; border: 1px dashed var(--line); border-radius: 8px; }
-.ce-fee-add, .ce-fields { display: grid; justify-items: start; gap: 8px; margin-bottom: 12px; }
-.ce-field { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; }
-.ce-field input:not([type="checkbox"]), .ce-field select { flex: 1; min-width: 130px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); }
+/* ---------- Buat acara: jenis pendaftaran ---------- */
+.ce-registration { margin: 18px 0; padding-top: 14px; border-top: 1px solid var(--line); }
+.ce-registration h4 { margin: 0 0 4px; font-size: 16px; }
+.ce-registration > p { margin: 0 0 12px; font-size: 13px; line-height: 1.5; }
+.ce-type { display: grid; gap: 12px; padding: 14px; margin-bottom: 12px; border: 1px solid var(--line); border-radius: 12px; }
+.ce-type .field { margin-bottom: 0; }
+.ce-type-head, .ce-panel-head, .ce-q-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.ce-type-head strong { font-size: 15px; }
+.ce-x {
+  width: 32px; height: 32px; flex: none; display: grid; place-items: center; margin: -6px -6px -6px 0;
+  border: 0; border-radius: 50%; background: transparent; color: var(--muted); cursor: pointer;
+}
+.ce-x:hover { background: var(--surface-soft); color: var(--danger); }
+.ce-x .material-icon { width: 18px; height: 18px; }
+.ce-help { display: block; color: var(--muted); font-size: 12px; line-height: 1.45; }
+.ce-opt { color: var(--muted); font-weight: 400; }
 
-.admin-shell { max-width: 760px; margin: 0 auto; padding: 16px 0 60px; }
-.admin-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 0 20px; }
-.admin-head a { color: var(--brand); font-size: 14px; }
+/* Panel opsional: jam, biaya, kuota */
+.ce-panel { display: grid; gap: 10px; padding: 12px; border-radius: 10px; background: var(--surface-soft); }
+.ce-panel-head strong { font-size: 13px; }
+.ce-panel .field input { background: var(--bg); }
+.ce-panel .field-grid { gap: 10px; }
+.ce-time-row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: end; gap: 10px; }
+.ce-time-sep { padding-bottom: 11px; color: var(--muted); font-size: 13px; }
+.ce-time-row .field { min-width: 0; }
+.ce-time-row input { min-width: 0; }
+.ce-suffix { display: flex; align-items: center; gap: 8px; }
+.ce-suffix input { flex: 1; min-width: 0; }
+.ce-suffix span { flex: none; color: var(--muted); font-size: 13px; }
+
+/* Tombol tambahan berbentuk chip */
+.ce-addons { display: grid; gap: 6px; }
+.ce-addons > div, .ce-suggest > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.ce-chip {
+  display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 0 12px 0 8px;
+  border: 1px solid var(--line); border-radius: 16px; background: transparent; color: var(--ink);
+  font-size: 13px; font-weight: 600; cursor: pointer; transition: border-color .15s ease, background-color .15s ease;
+}
+.ce-chip:hover { border-color: var(--brand); background: var(--brand-soft); }
+.ce-chip .material-icon { width: 16px; height: 16px; color: var(--brand); }
+
+/* Pertanyaan untuk pendaftar */
+.ce-questions { display: grid; gap: 10px; padding-top: 12px; border-top: 1px dashed var(--line); }
+.ce-section-head strong { display: block; margin-bottom: 2px; font-size: 14px; }
+.ce-q { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; }
+.ce-q-num { color: var(--muted); font-size: 12px; font-weight: 600; }
+.ce-q-row { display: flex; align-items: flex-end; gap: 12px; }
+.ce-q-row .field { flex: 1; min-width: 0; }
+.ce-required { display: inline-flex; align-items: center; gap: 8px; min-height: 42px; flex: none; font-size: 13px; font-weight: 600; cursor: pointer; }
+.ce-required input { width: 18px; height: 18px; margin: 0; accent-color: var(--brand); }
+.ce-q > .ce-help { margin-top: -4px; }
+.ce-suggest { display: grid; gap: 6px; }
+.ce-suggest > span { color: var(--muted); font-size: 12px; font-weight: 600; }
+.ce-add {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 0 14px;
+  border: 1px dashed var(--line); border-radius: 10px; background: transparent; color: var(--brand);
+  font-size: 14px; font-weight: 600; cursor: pointer;
+}
+.ce-add:hover { border-color: var(--brand); background: var(--brand-soft); }
+.ce-add .material-icon { width: 18px; height: 18px; }
 
 @media (max-width: 680px) {
   .field-grid, .field-grid.two { grid-template-columns: 1fr; }
+  .ce-type { padding: 12px; }
+  .ce-q-row { flex-direction: column; align-items: stretch; gap: 8px; }
+  .ce-required { min-height: 32px; }
+  .ce-time-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .ce-time-sep { display: none; }
   .mobile-bottom button { width: auto; flex: 1; }
 }

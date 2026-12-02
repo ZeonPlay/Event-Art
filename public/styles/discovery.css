@@ -10,20 +10,9 @@
 .category-button { flex: 0 0 auto; padding: 7px 0; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--muted); font-size: 14px; }
 .category-button:hover { color: var(--ink); }
 .category-button.selected { color: var(--brand); border-bottom-color: var(--brand); font-weight: 600; }
-.event-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 24px 16px; padding: 8px 20px 30px; }
-.event-card { width: 100%; min-width: 0; padding: 0; border: 0; background: transparent; color: inherit; text-align: left; }
-.event-cover { position: relative; overflow: hidden; height: 172px; border-radius: 11px; background: var(--surface-soft); }
-.event-cover img { width: 100%; height: 100%; object-fit: cover; transition: transform .2s ease; }
-.event-card:hover .event-cover img { transform: scale(1.025); }
 .event-poster-fallback { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; padding: 14px; }
 .event-poster-fallback small { font-size: 12px; font-weight: 600; }
 .event-poster-fallback strong { max-width: 240px; font-size: 30px; line-height: .98; letter-spacing: -1px; }
-.event-info { display: grid; grid-template-columns: 40px minmax(0,1fr); gap: 10px; padding-top: 10px; }
 .date-ticket { width: 40px; height: 47px; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 7px; background: var(--brand-soft); color: var(--brand); }
 .date-ticket small { font-size: 12px; font-weight: 700; line-height: 1; }
 .date-ticket strong { font-size: 17px; line-height: 1.15; }
-.event-info h3 { margin: 0 0 3px; font-size: 15px; font-weight: 600; line-height: 1.3; }
-.event-location { display: block; color: var(--muted); font-size: 13px; line-height: 1.4; }
-.event-status-text { display: block; margin-top: 5px; color: var(--muted); font-size: 13px; }
-.event-status-text.is-registration { color: var(--highlight); }
-.event-empty { display: none; padding: 26px 20px; color: var(--muted); font-size: 14px; }

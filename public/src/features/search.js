@@ -2,14 +2,13 @@
 import { setFeedQuery } from './feed.js';
 
 let activeFilter = 'all';
-export const getActiveFilter = () => activeFilter;
 
 export function applySearch() {
   const searchInput = document.getElementById('globalSearch');
   const query = (searchInput?.value || '').toLowerCase().trim();
   let visibleEvents = 0;
 
-  document.querySelectorAll('#exploreEventGrid .event-card').forEach(card => {
+  document.querySelectorAll('#exploreEventGrid .xp-card').forEach(card => {
     const categoryMatches = activeFilter === 'all' || card.dataset.category === activeFilter;
     const textMatches = !query || (card.dataset.search || '').includes(query);
     card.hidden = !(categoryMatches && textMatches);
@@ -17,7 +16,15 @@ export function applySearch() {
   });
 
   const empty = document.getElementById('eventEmpty');
-  if (empty) empty.style.display = visibleEvents ? 'none' : 'block';
+  const total = document.querySelectorAll('#exploreEventGrid .xp-card').length;
+  if (empty) {
+    empty.hidden = !!visibleEvents;
+    const judul = empty.querySelector('h3'), teks = empty.querySelector('p');
+    if (judul) judul.textContent = total ? 'Tidak ada acara yang cocok' : 'Belum ada acara mendatang';
+    if (teks) teks.textContent = total ? 'Coba kata kunci lain atau pilih kategori Semua.' : 'Acara baru dari penyelenggara akan muncul di sini.';
+  }
+  const count = document.getElementById('exploreCount');
+  if (count) count.textContent = visibleEvents ? `${visibleEvents} acara` : '';
   setFeedQuery(query);
 }
 

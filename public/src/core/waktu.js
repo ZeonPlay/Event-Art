@@ -23,6 +23,14 @@ export function formatAcara(iso, zona) {
   };
 }
 
+/** Versi ringkas untuk kartu acara: { hari: 'Sab', tanggal: '12', bulan: 'Des', teks: 'Sab, 12 Des 2026 · 16.00 WIB' } */
+export function formatAcaraPendek(iso, zona) {
+  const w = lokal(iso, zona);
+  const hari = HARI[w.hari].slice(0, 3);
+  const bulan = BULAN[w.bulan].slice(0, 3);
+  return { hari, tanggal: String(w.tanggal), bulan, teks: `${hari}, ${w.tanggal} ${bulan} ${w.tahun} · ${w.jam}.${w.menit} ${zona}` };
+}
+
 /** Nilai untuk input <input type=date> dan <input type=time> di zona acara. */
 export function nilaiInput(iso, zona) {
   const w = lokal(iso, zona);
@@ -45,5 +53,12 @@ export function relatif(iso, panjang = false) {
 /** Jam:menit di zona browser, mis. untuk waktu cek-in. */
 export const jam = iso => new Date(iso).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
 export const tanggalJam = iso => new Date(iso).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
+
+/** Jam kegiatan dari "13:00" (+ "15:30") -> "13.00–15.30 WIB" atau "Mulai 13.00 WIB". Kosong -> ''. */
+export function rentangJam(mulai, selesai, zona) {
+  if (!mulai) return '';
+  const titik = nilai => nilai.slice(0, 5).replace(':', '.');
+  return selesai ? `${titik(mulai)}–${titik(selesai)} ${zona}` : `Mulai ${titik(mulai)} ${zona}`;
+}
 
 export const rupiah = nilai => 'Rp' + Number(nilai).toLocaleString('id-ID');

@@ -18,7 +18,7 @@ Ada **22 tabel** dalam 5 kelompok.
 | `kategori` | Musik, Seni, Pop culture, Komunitas, Pasar kreatif | Tab Jelajahi, "Jelajahi kategori", formulir Buat acara, label topik postingan |
 | `provinsi`, `kota` | lokasi acara | Isian Provinsi dan Kota di formulir Buat acara |
 | `acara` | acara yang diterbitkan | Jelajahi, detail acara, Penyelenggara → Buat acara, Batalkan, Hapus |
-| `jenis_pendaftaran` | lomba/stan dalam satu acara | Buat acara → Jenis pendaftaran (biaya, kuota, QRIS, batas tutup), tombol Tutup pendaftaran |
+| `jenis_pendaftaran` | lomba/stan dalam satu acara | Buat acara → Jenis pendaftaran (biaya, kuota, jam kegiatan, QRIS, batas tutup), tombol Tutup pendaftaran dan Ubah jam |
 | `pertanyaan` | isian tambahan formulir daftar | Buat acara → Tambah pertanyaan (teks, angka, pilihan, checkbox, file) |
 | `opsi_pertanyaan` | pilihan untuk pertanyaan bertipe "pilihan" | Isian "Pilihan" di Buat acara |
 | **Pendaftaran** | | |
@@ -26,7 +26,7 @@ Ada **22 tabel** dalam 5 kelompok.
 | `jawaban_pendaftaran` | jawaban formulir | Formulir daftar; daftar pendaftar di halaman Penyelenggara |
 | `tiket` | tiket yang terbit setelah disetujui | Tiket saya (kode + QR), Penyelenggara → Cek-in |
 | **Media sosial** | | |
-| `postingan` | postingan beranda, termasuk postingan acara | Beranda, Buat postingan, tab Postingan/Media di Profil |
+| `postingan` | postingan beranda, termasuk postingan acara | Beranda, Buat postingan, tab Postingan/Media di Profil, menu postingan → Hapus |
 | `komentar` | komentar dan balasan | Detail postingan → komentar, Balas |
 | `suka_postingan` | tombol suka postingan | Beranda, detail postingan |
 | `suka_komentar` | tombol suka komentar | Detail postingan |
@@ -107,7 +107,7 @@ PK = kunci primer, FK = kunci asing, UQ = unik.
 | `kata_sandi_hash` | Hasil hash scrypt, bukan kata sandi asli. |
 | `peran` | `pengguna`, `penyelenggara`, `admin`, `super_admin` (empat peran yang sama dengan tombol peran di dummy). Satu akun hanya punya satu peran, jadi cukup satu kolom dan tidak perlu tabel peran. |
 | `aktif` | FALSE = dinonaktifkan admin. |
-| `wajib_ganti_sandi` | TRUE untuk akun admin yang dibuat lewat "Tambah admin" (dan Super Admin pertama), karena masih memakai kata sandi sementara. |
+| `wajib_ganti_sandi` | TRUE untuk Super Admin pertama (dibuat skrip `super-admin`), karena masih memakai kata sandi sementara. Admin lain tidak memakainya karena dinaikkan dari akun yang sudah ada. |
 
 **`sesi`**: login yang sedang aktif. PK `token_hash`, FK `pengguna_id → pengguna`. Browser menyimpan token acak di cookie, sedangkan database hanya menyimpan hash SHA-256-nya.
 
@@ -131,6 +131,7 @@ Siapa admin yang meninjau, kapan, dan alasannya **tidak** disimpan di sini, kare
 - `harga` NULL berarti gratis. Tidak ada kolom `berbayar` karena nilainya bisa disimpulkan dari `harga`.
 - `kuota` NULL berarti tanpa batas.
 - `tutup_jam_sebelum` hanya untuk pendaftaran berbayar; CHECK memastikan kolom ini terisi jika dan hanya jika ada harga.
+- `jam_mulai`, `jam_selesai`: jam kegiatan (mis. lomba 13.00–15.00), opsional. Tipe `TIME` saja karena tanggal dan zona waktunya sudah ada di `acara`; menyimpan tanggal lagi akan menduplikasi `acara.mulai_pada`. CHECK `ck_jenis_jam`: jam selesai hanya boleh diisi bersama jam mulai, dan harus setelahnya.
 - `qris_path`: gambar QRIS dari penyelenggara. `ditutup`: tombol Tutup/Buka pendaftaran.
 - Acara yang tidak punya baris di tabel ini adalah acara **bebas datang**.
 
@@ -159,7 +160,7 @@ Siapa admin yang meninjau, kapan, dan alasannya **tidak** disimpan di sini, kare
 
 ### Kelompok media sosial
 
-**`postingan`**: FK `pengguna_id`, `acara_id` (UQ, NULL untuk postingan biasa), dan `kategori_id` (label topik di bawah postingan). Saat acara diterbitkan, satu postingan acara dibuat otomatis supaya acara muncul di beranda dan bisa disukai, dikomentari, dan disimpan. `disembunyikan_pada` diisi kalau admin menyembunyikan postingan.
+**`postingan`**: FK `pengguna_id`, `acara_id` (UQ, NULL untuk postingan biasa), dan `kategori_id` (label topik di bawah postingan). Saat acara diterbitkan, satu postingan acara dibuat otomatis supaya acara muncul di beranda dan bisa disukai, dikomentari, dan disimpan. `disembunyikan_pada` diisi kalau admin menyembunyikan postingan. Tombol **Hapus postingan** (penulis, admin, atau super admin) menghapus baris secara permanen; komentar, suka, dan simpanannya ikut terhapus lewat CASCADE.
 
 **`komentar`**: FK `postingan_id`, `pengguna_id`, dan `induk_id → komentar` (relasi ke tabel sendiri, untuk tombol Balas).
 
@@ -167,9 +168,9 @@ Siapa admin yang meninjau, kapan, dan alasannya **tidak** disimpan di sini, kare
 
 ### Kelompok moderasi
 
-**`laporan`**: FK `pelapor_id → pengguna`, `postingan_id → postingan`. Status `baru` atau `ditutup`. Apakah postingannya sudah disembunyikan dilihat dari `postingan.disembunyikan_pada`, jadi tidak perlu status ketiga.
+**`laporan`**: FK `pelapor_id → pengguna`, `postingan_id → postingan` (ON DELETE SET NULL: kalau postingan dihapus, laporannya tetap tersimpan sebagai riwayat dan tetap dirujuk `log_moderasi`). Status `baru` atau `ditutup`. Apakah postingannya sudah disembunyikan dilihat dari `postingan.disembunyikan_pada`, jadi tidak perlu status ketiga.
 
-**`log_moderasi`**: catatan setiap tindakan admin, dengan alasan wajib. FK `admin_id → pengguna`. `tindakan` berisi 8 nilai, sesuai tombol di area admin dummy: setujui / tolak / tolak permanen verifikasi, sembunyikan postingan, tutup laporan, nonaktifkan / aktifkan akun, dan tambah admin.
+**`log_moderasi`**: catatan setiap tindakan admin, dengan alasan wajib. FK `admin_id → pengguna`. `tindakan` berisi 10 nilai, sesuai tombol di area admin: setujui / tolak / tolak permanen verifikasi, sembunyikan postingan, hapus postingan (sasarannya penulis postingan, karena postingannya sudah tidak ada), tutup laporan, nonaktifkan / aktifkan akun, serta jadikan / cabut admin. Jadikan admin mengubah `pengguna.peran` akun yang sudah ada menjadi `admin`, dan cabut admin mengembalikannya ke `pengguna`.
 Sasaran tindakan ditunjuk oleh **tepat satu** dari tiga kolom `sasaran_pengguna_id`, `sasaran_pengajuan_id`, atau `sasaran_laporan_id` (dijaga CHECK `ck_log_satu_sasaran`). Cara ini dipilih supaya setiap sasaran tetap punya kunci asing sungguhan, bukan kolom "tipe + id" yang tidak bisa dicek database.
 
 ## 4. Daftar kunci asing (37)
@@ -203,7 +204,7 @@ Sasaran tindakan ditunjuk oleh **tepat satu** dari tiga kolom `sasaran_pengguna_
 | mengikuti.pengikut_id, diikuti_id | pengguna.id | RESTRICT |
 | blokir.pemblokir_id, diblokir_id | pengguna.id | RESTRICT |
 | laporan.pelapor_id | pengguna.id | RESTRICT |
-| laporan.postingan_id | postingan.id | RESTRICT |
+| laporan.postingan_id | postingan.id | SET NULL |
 | log_moderasi.admin_id | pengguna.id | RESTRICT |
 | log_moderasi.sasaran_pengguna_id | pengguna.id | RESTRICT |
 | log_moderasi.sasaran_pengajuan_id | pengajuan_verifikasi.id | RESTRICT |

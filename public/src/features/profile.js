@@ -1,7 +1,7 @@
 /** Profil sendiri (#/profile) dan profil akun lain (#/u/username). */
 import { api, ubah, kirim, hapus } from '../core/api.js';
 import { sesi, ROLE_LABEL, profileInitials, avatarClass, adalahSaya } from '../core/store.js';
-import { escapeHtml, icon, createElement, openModal, closeModal, toast, confirmDialog } from '../core/dom.js';
+import { escapeHtml, icon, lencana, createElement, openModal, closeModal, toast, confirmDialog } from '../core/dom.js';
 import { postCard, decoratePost, rememberPosts, openPost } from './feed.js';
 import { requireLogin, logout, openGantiSandi } from './auth.js';
 
@@ -9,7 +9,6 @@ let activeProfileTab = 'posts';
 let viewedUsername = null;   // null = profil sendiri
 let profileData = null;
 
-export const getViewedUsername = () => viewedUsername;
 export function setViewedProfile(username) {
   const own = !username || username === sesi.pengguna?.username;
   if ((own ? null : username) !== viewedUsername) activeProfileTab = 'posts';
@@ -19,7 +18,10 @@ export function setViewedProfile(username) {
 /** Nama, username, dan inisial di rail kiri dan composer. */
 export function syncAccountChrome() {
   const p = sesi.pengguna;
-  document.querySelectorAll('[data-user-name]').forEach(node => { node.textContent = p ? p.nama : 'Tamu'; });
+  // Nama + centang peran (penyelenggara, admin, super admin)
+  document.querySelectorAll('[data-user-name]').forEach(node => {
+    node.innerHTML = `<span class="chip-name">${escapeHtml(p ? p.nama : 'Tamu')}</span>${p ? lencana(p.peran) : ''}`;
+  });
   document.querySelectorAll('[data-user-handle]').forEach(node => { node.textContent = p ? '@' + p.username : 'Masuk atau daftar'; });
   document.querySelectorAll('[data-user-initials]').forEach(node => {
     node.textContent = p ? profileInitials(p.nama) : '?';
@@ -28,7 +30,7 @@ export function syncAccountChrome() {
 }
 
 function profileEmpty(iconName, title, description) {
-  return createElement('div', 'profile-empty', `<span class="profile-empty-icon"><svg class="material-icon"><use href="#mi-${iconName}"></use></svg></span><h3>${escapeHtml(title)}</h3><p>${escapeHtml(description)}</p>`);
+  return createElement('div', 'profile-empty', `<span class="profile-empty-icon">${icon(iconName, 'material-icon')}</span><h3>${escapeHtml(title)}</h3><p>${escapeHtml(description)}</p>`);
 }
 
 function appendPosts(container, posts, className) {
@@ -174,7 +176,7 @@ export async function renderProfile() {
   const avatar = document.getElementById('profileAvatar');
   avatar.textContent = profileInitials(p.nama);
   avatar.className = `avatar ${avatarClass(p.id)} profile-avatar`;
-  root.querySelector('.profile-member').textContent = ROLE_LABEL[p.peran] + (p.terverifikasi ? ' ✓' : '');
+  root.querySelector('.profile-member').innerHTML = escapeHtml(ROLE_LABEL[p.peran]) + lencana(p.peran);
   root.querySelector('.profile-page-head h1').textContent = own ? 'Profil' : p.nama;
   root.querySelector('.profile-page-head p').textContent = own ? 'Ruang personalmu di EventArt' : '@' + p.username;
 
@@ -238,28 +240,89 @@ async function renderOwnExtras(footer) {
   box.append(section);
 }
 
+/* ---------- Edit profil ---------- */
+const POLA_USERNAME = /^[A-Za-z0-9._]{3,24}$/;
+const HINT_USERNAME = '3–24 karakter: huruf, angka, titik, atau garis bawah';
+const nilaiForm = () => ({
+  nama: document.getElementById('editProfileName').value.trim(),
+  username: document.getElementById('editProfileHandle').value.trim().replace(/^@/, '').toLowerCase(),
+  bio: document.getElementById('editProfileBio').value.trim()
+});
+
+/** Pratinjau kartu profil, penghitung karakter, dan validasi langsung. */
+function syncProfileEditor() {
+  const p = sesi.pengguna;
+  if (!p) return;
+  const v = nilaiForm();
+  const avatar = document.getElementById('pePreviewAvatar');
+  avatar.textContent = profileInitials(v.nama || p.nama);
+  avatar.className = avatar.className.replace(/\ba[1-6]\b/, avatarClass(p.id));
+  document.getElementById('pePreviewName').textContent = v.nama || 'Nama';
+  document.getElementById('pePreviewHandle').textContent = '@' + (v.username || 'username');
+  const bio = document.getElementById('pePreviewBio');
+  bio.textContent = v.bio || 'Belum ada bio';
+  bio.classList.toggle('is-empty', !v.bio);
+
+  document.querySelectorAll('#profileEditForm [data-count-for]').forEach(node => {
+    const input = document.getElementById(node.dataset.countFor);
+    node.textContent = `${input.value.length}/${input.maxLength}`;
+  });
+
+  const handleOk = POLA_USERNAME.test(v.username);
+  const handleField = document.getElementById('editProfileHandle').closest('.pe-field');
+  const hint = document.getElementById('editProfileHandleHint');
+  handleField.classList.toggle('is-invalid', !!v.username && !handleOk);
+  hint.classList.toggle('is-invalid', !!v.username && !handleOk);
+  hint.textContent = v.username && !handleOk
+    ? HINT_USERNAME
+    : v.username !== p.username && handleOk
+      ? `Tautan profilmu akan berubah menjadi #/u/${v.username}`
+      : HINT_USERNAME;
+  document.getElementById('editProfileName').closest('.pe-field').classList.toggle('is-invalid', !v.nama);
+
+  const berubah = v.nama !== p.nama || v.username !== p.username || v.bio !== (p.bio || '');
+  document.querySelector('#profileEditForm .sheet-save').disabled = !berubah || !v.nama || !handleOk;
+}
+
+export function initialiseProfileEditor() {
+  const form = document.getElementById('profileEditForm');
+  if (!form) return;
+  form.addEventListener('input', syncProfileEditor);
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    saveProfileFromForm();
+  });
+}
+
 export function openProfileEdit() {
   const p = sesi.pengguna;
   if (!p) return;
   document.getElementById('editProfileName').value = p.nama;
   document.getElementById('editProfileHandle').value = p.username;
   document.getElementById('editProfileBio').value = p.bio || '';
+  syncProfileEditor();
   openModal('profileEditModal');
+  setTimeout(() => document.getElementById('editProfileName').focus(), 0);
 }
 
 export async function saveProfileFromForm() {
-  const nama = document.getElementById('editProfileName').value.trim();
-  const username = document.getElementById('editProfileHandle').value.trim().replace(/^@/, '').toLowerCase();
-  const bio = document.getElementById('editProfileBio').value.trim();
+  const { nama, username, bio } = nilaiForm();
+  const tombol = document.querySelector('#profileEditForm .sheet-save');
+  if (tombol.disabled) return;
+  tombol.disabled = true;
+  tombol.textContent = 'Menyimpan…';
   try {
     await ubah('/profil', { nama, username, bio });
   } catch (error) {
+    tombol.textContent = 'Simpan';
+    syncProfileEditor();
     return toast(error.message);
   }
+  tombol.textContent = 'Simpan';
   Object.assign(sesi.pengguna, { nama, username, bio });
   closeModal('profileEditModal');
   syncAccountChrome();
-  toast('Profil berhasil diperbarui');
+  toast('Profil diperbarui');
   window.EventArt.refresh();
 }
 

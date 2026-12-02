@@ -133,6 +133,8 @@ CREATE TABLE jenis_pendaftaran (
   harga             INT UNSIGNED NULL,
   kuota             INT UNSIGNED NULL,
   tutup_jam_sebelum SMALLINT UNSIGNED NULL,
+  jam_mulai         TIME         NULL,
+  jam_selesai       TIME         NULL,
   qris_path         VARCHAR(255) NULL,
   ditutup           BOOLEAN      NOT NULL DEFAULT FALSE,
   CONSTRAINT uq_jenis_nama UNIQUE (acara_id, nama),
@@ -140,7 +142,8 @@ CREATE TABLE jenis_pendaftaran (
   CONSTRAINT ck_jenis_harga CHECK (harga IS NULL OR harga > 0),
   CONSTRAINT ck_jenis_kuota CHECK (kuota IS NULL OR kuota > 0),
   CONSTRAINT ck_jenis_tutup CHECK ((harga IS NULL AND tutup_jam_sebelum IS NULL)
-                                OR (harga IS NOT NULL AND tutup_jam_sebelum >= 1))
+                                OR (harga IS NOT NULL AND tutup_jam_sebelum >= 1)),
+  CONSTRAINT ck_jenis_jam CHECK (jam_selesai IS NULL OR (jam_mulai IS NOT NULL AND jam_selesai > jam_mulai))
 ) ENGINE=InnoDB;
 
 -- Pertanyaan tambahan di formulir satu jenis pendaftaran.
@@ -322,12 +325,12 @@ CREATE TABLE blokir (
 CREATE TABLE laporan (
   id           INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   pelapor_id   INT UNSIGNED NOT NULL,
-  postingan_id INT UNSIGNED NOT NULL,
+  postingan_id INT UNSIGNED NULL,          -- NULL = postingannya sudah dihapus (laporan tetap jadi riwayat)
   alasan       VARCHAR(300) NOT NULL,
   status       ENUM('baru','ditutup') NOT NULL DEFAULT 'baru',   -- "disembunyikan" dilihat dari postingan
   dibuat_pada  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT fk_laporan_pelapor   FOREIGN KEY (pelapor_id)   REFERENCES pengguna(id),
-  CONSTRAINT fk_laporan_postingan FOREIGN KEY (postingan_id) REFERENCES postingan(id)
+  CONSTRAINT fk_laporan_postingan FOREIGN KEY (postingan_id) REFERENCES postingan(id) ON DELETE SET NULL
 ) ENGINE=InnoDB;
 
 -- Setiap tindakan admin wajib beralasan dan tercatat di sini.
@@ -337,8 +340,8 @@ CREATE TABLE log_moderasi (
   id                    INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   admin_id              INT UNSIGNED NOT NULL,
   tindakan              ENUM('verifikasi_disetujui','verifikasi_ditolak','verifikasi_ditolak_permanen',
-                             'postingan_disembunyikan','laporan_ditutup',
-                             'akun_dinonaktifkan','akun_diaktifkan','admin_ditambahkan') NOT NULL,
+                             'postingan_disembunyikan','postingan_dihapus','laporan_ditutup',
+                             'akun_dinonaktifkan','akun_diaktifkan','admin_ditambahkan','admin_dicabut') NOT NULL,
   sasaran_pengguna_id   INT UNSIGNED NULL,
   sasaran_pengajuan_id  INT UNSIGNED NULL,
   sasaran_laporan_id    INT UNSIGNED NULL,

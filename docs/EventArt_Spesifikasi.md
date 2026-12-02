@@ -89,13 +89,14 @@ Story 24 jam, chat, lomba tim (satu orang mendaftarkan satu tim), tugas Panitia 
 | Setujui pendaftar | Tidak | Acara sendiri | Lihat 7 | Lihat 7 |
 | Cek-in | Tidak | Acara sendiri | Tidak | Tidak |
 | Verifikasi Penyelenggara | Tidak | Tidak | Ya | Ya |
+| Hapus postingan permanen (bukan postingan acara) | Milik sendiri | Milik sendiri | Semua, dengan alasan | Semua, dengan alasan |
 | Sembunyikan postingan, nonaktifkan akun | Tidak | Tidak | Ya | Ya |
 | Tambah admin | Tidak | Tidak | Tidak | Ya |
 
 1. Semua akun baru adalah Pengguna. [D]
 2. Verifikasi: kirim gambar bukti dan deskripsi atau link media sosial; minimal terlihat sedang berkegiatan terkait. [D]
 3. Admin menyetujui, menolak (boleh ajukan lagi), atau hard tolak (tidak boleh lagi). [D]
-4. Admin biasa memakai akun terpisah untuk ikut acara. [D]
+4. Super Admin menjadikan akun pengguna biasa yang sudah ada sebagai admin, dan bisa mencabutnya kembali. Penyelenggara tidak bisa dijadikan admin. Akun admin tidak bisa mendaftar acara, jadi admin memakai akun lain untuk ikut acara. [D]
 5. Super Admin bisa posting dan ikut acara, tidak bisa membuat acara. [S]
 6. Hak admin tidak boleh dipakai untuk urusan diri sendiri; semua tindakan admin wajib disertai alasan dan dicatat dalam log moderasi. [S]
 7. Password disimpan sebagai hash; password awal Super Admin wajib diganti saat login pertama. [D]

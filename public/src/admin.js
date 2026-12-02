@@ -1,7 +1,7 @@
 /** Area admin. Setiap tindakan wajib beralasan dan dicatat di log moderasi (di server). */
 import { api, kirim, aturPenanganSesi } from './core/api.js';
 import { sesi, muatSesi, ROLE_LABEL, adalahAdmin } from './core/store.js';
-import { escapeHtml, toast, askReason } from './core/dom.js';
+import { escapeHtml, toast, askReason, icon, LOGO, lencana } from './core/dom.js';
 import { tanggalJam } from './core/waktu.js';
 import { openAuth, openGantiSandi, handleSessionError, logout } from './features/auth.js';
 
@@ -11,97 +11,217 @@ try {
   if (tema) document.documentElement.dataset.theme = tema;
 } catch { /* abaikan */ }
 
+/** Skala sama dengan situs utama (lihat fitScreen di app.js). */
+function fitScreen() {
+  const zoom = window.innerWidth < 1280
+    ? 1
+    : Math.max(1, Math.min(window.innerWidth / 1366, window.innerHeight / 700));
+  document.documentElement.style.setProperty('--z', zoom.toFixed(3));
+}
+fitScreen();
+window.addEventListener('resize', fitScreen);
+
+const inisial = nama => String(nama || '?').trim().split(/\s+/).slice(0, 2).map(k => k[0]).join('').toUpperCase();
+
 const root = document.getElementById('adminRoot');
 let tab = 'verifikasi';
 let cariAkun = '';
+let cariCalon = '';
 
+/** Nama ikon di sprite assets/ikon.svg untuk tiap kunci admin. */
+const IKON_ADMIN = {
+  verifikasi: 'check-circle', laporan: 'report', akun: 'group', log: 'history', admin: 'shield',
+  kembali: 'arrow-back', keluar: 'logout', cari: 'search', buka: 'open-new'
+};
+const ikon = nama => icon(IKON_ADMIN[nama] || nama, 'material-icon ico');
 const button = (action, id, label, style = 'button-secondary', extra = '') =>
-  `<button type="button" class="${style} button-small" data-action="${action}" data-id="${escapeHtml(id)}"${extra}>${label}</button>`;
+  `<button type="button" class="${style}" data-action="${action}" data-id="${escapeHtml(id)}"${extra}>${label}</button>`;
+const status = (label, nada = '') => `<span class="adm-status${nada ? ' is-' + nada : ''}">${escapeHtml(label)}</span>`;
+const alasan = (judul, teks) => `<div class="adm-reason"><span class="adm-meta">${escapeHtml(judul)}</span><p>${escapeHtml(teks || '-')}</p></div>`;
+const kosong = teks => `<div class="adm-empty">${teks}</div>`;
 
-const STATUS_VERIF = { menunggu: 'Menunggu', disetujui: 'Disetujui', ditolak: 'Ditolak', ditolak_permanen: 'Ditolak permanen' };
-const STATUS_LAPORAN = { baru: 'Baru', ditutup: 'Ditutup' };
+const STATUS_VERIF = {
+  menunggu: ['Menunggu', 'wait'], disetujui: ['Disetujui', 'ok'],
+  ditolak: ['Ditolak', 'bad'], ditolak_permanen: ['Ditolak permanen', 'bad']
+};
 const TINDAKAN = {
   verifikasi_disetujui: 'Verifikasi disetujui', verifikasi_ditolak: 'Verifikasi ditolak',
-  verifikasi_ditolak_permanen: 'Verifikasi ditolak permanen', postingan_disembunyikan: 'Postingan disembunyikan',
+  verifikasi_ditolak_permanen: 'Verifikasi ditolak permanen', postingan_disembunyikan: 'Postingan disembunyikan', postingan_dihapus: 'Postingan dihapus',
   laporan_ditutup: 'Laporan ditutup', akun_dinonaktifkan: 'Akun dinonaktifkan', akun_diaktifkan: 'Akun diaktifkan',
-  admin_ditambahkan: 'Admin ditambahkan'
+  admin_ditambahkan: 'Dijadikan admin', admin_dicabut: 'Admin dicabut'
 };
+
+/** Jumlah antrean yang belum ditangani, untuk sidebar. Dimuat ulang setelah setiap tindakan. */
+const antrean = { verifikasi: 0, laporan: 0 };
+let antreanDimuat = false;
+async function muatAntrean() {
+  antreanDimuat = true;
+  try {
+    const [{ pengajuan }, { laporan }] = await Promise.all([api('/admin/verifikasi'), api('/admin/laporan')]);
+    antrean.verifikasi = pengajuan.filter(v => v.status === 'menunggu').length;
+    antrean.laporan = laporan.filter(l => l.status === 'baru').length;
+  } catch { /* jumlah hanya pelengkap */ }
+}
+
+const kelompok = (judul, isi) => isi.length ? `<h2 class="adm-section-label">${judul}</h2><div class="adm-stack">${isi.join('')}</div>` : '';
 
 async function verifikasiHtml() {
   const { pengajuan } = await api('/admin/verifikasi');
-  if (!pengajuan.length) return '<p class="muted">Belum ada pengajuan.</p>';
-  return pengajuan.map(v => `<article class="org-reg">
-    <div class="org-reg-head"><div><strong>${escapeHtml(v.nama)}</strong><small class="muted">@${escapeHtml(v.username)} · ${tanggalJam(v.dibuat_pada)}</small></div><span class="org-badge">${STATUS_VERIF[v.status]}</span></div>
-    <p>${escapeHtml(v.deskripsi)}</p>
-    <div class="org-proof"><a href="${escapeHtml(v.bukti)}" target="_blank" rel="noopener"><img src="${escapeHtml(v.bukti)}" alt="Bukti kegiatan"></a></div>
-    ${v.status === 'menunggu'
-      ? `<div class="org-actions">${button('verif', v.id, 'Setujui', 'button-primary', ' data-keputusan="disetujui"')}${button('verif', v.id, 'Tolak', 'button-secondary', ' data-keputusan="ditolak"')}${button('verif', v.id, 'Tolak permanen', 'button-secondary', ' data-keputusan="ditolak_permanen"')}</div>`
-      : `<p class="muted">Ditinjau ${escapeHtml(v.peninjau || '-')}: ${escapeHtml(v.alasan_tinjauan || '')}</p>`}
-  </article>`).join('');
+  const kartu = v => {
+    const [label, nada] = STATUS_VERIF[v.status];
+    return `<article class="adm-case">
+    <div class="adm-case-main">
+      <div class="adm-case-head"><div><strong>${escapeHtml(v.nama)}</strong><span class="adm-meta">@${escapeHtml(v.username)} · ${tanggalJam(v.dibuat_pada)}</span></div>${status(label, nada)}</div>
+      <p class="adm-case-text">${escapeHtml(v.deskripsi)}</p>
+      ${v.status === 'menunggu'
+        ? `<div class="adm-actions">${button('verif', v.id, 'Setujui', 'button-primary', ' data-keputusan="disetujui"')}${button('verif', v.id, 'Tolak', 'button-secondary', ' data-keputusan="ditolak"')}${button('verif', v.id, 'Tolak permanen', 'adm-danger', ' data-keputusan="ditolak_permanen"')}</div>`
+        : alasan(`Ditinjau ${v.peninjau || '-'}`, v.alasan_tinjauan)}
+    </div>
+    <a class="adm-proof" href="${escapeHtml(v.bukti)}" target="_blank" rel="noopener"><img src="${escapeHtml(v.bukti)}" alt="Bukti kegiatan dari @${escapeHtml(v.username)}"><span>Bukti kegiatan ${ikon('buka')}</span></a>
+  </article>`;
+  };
+  const menunggu = pengajuan.filter(v => v.status === 'menunggu');
+  const selesai = pengajuan.filter(v => v.status !== 'menunggu');
+  return {
+    sub: `${menunggu.length} menunggu tinjauan · ${selesai.length} sudah ditinjau`,
+    html: pengajuan.length
+      ? kelompok('Menunggu', menunggu.map(kartu)) + kelompok('Sudah ditinjau', selesai.map(kartu))
+      : kosong('Belum ada pengajuan')
+  };
 }
 
 async function laporanHtml() {
   const { laporan } = await api('/admin/laporan');
-  if (!laporan.length) return '<p class="muted">Belum ada laporan.</p>';
-  return laporan.map(l => `<article class="org-reg">
-    <div class="org-reg-head"><div><strong>${escapeHtml(l.penulis_nama)} (@${escapeHtml(l.penulis_username)})</strong><small class="muted">Dilaporkan @${escapeHtml(l.pelapor)} · ${tanggalJam(l.dibuat_pada)}</small></div><span class="org-badge">${l.disembunyikan ? 'Postingan disembunyikan' : STATUS_LAPORAN[l.status]}</span></div>
-    <p>${escapeHtml(l.cuplikan)}</p><p class="muted">Alasan pelapor: ${escapeHtml(l.alasan)}</p>
-    <p><a class="profile-link" href="../#/post/${l.postingan_id}" target="_blank" rel="noopener">Buka postingan</a></p>
-    ${l.status === 'baru' ? `<div class="org-actions">${button('laporan', l.id, 'Sembunyikan postingan', 'button-primary', ' data-tindakan="sembunyikan"')}${button('laporan', l.id, 'Tutup tanpa tindakan', 'button-secondary', ' data-tindakan="tutup"')}</div>` : ''}
-  </article>`).join('');
+  const kartu = l => {
+    const st = l.postingan_dihapus ? status('Postingan dihapus', 'bad') : l.disembunyikan ? status('Postingan disembunyikan', 'bad') : l.status === 'baru' ? status('Baru', 'wait') : status('Ditutup');
+    const siapa = l.postingan_dihapus ? 'Postingan sudah dihapus' : `${escapeHtml(l.penulis_nama)} <span class="adm-meta">@${escapeHtml(l.penulis_username)}</span>`;
+    const kutipan = l.postingan_dihapus
+      ? '<div class="adm-quote"><p class="adm-meta">Isi postingan sudah tidak ada. Laporan ini disimpan sebagai riwayat.</p></div>'
+      : `<div class="adm-quote"><p class="adm-case-text">${escapeHtml(l.cuplikan)}</p><a href="../#/post/${l.postingan_id}" target="_blank" rel="noopener">Buka postingan ${ikon('buka')}</a></div>`;
+    return `<article class="adm-case no-side">
+    <div class="adm-case-main">
+      <div class="adm-case-head"><div><strong>${siapa}</strong><span class="adm-meta">Dilaporkan @${escapeHtml(l.pelapor)} · ${tanggalJam(l.dibuat_pada)}</span></div>${st}</div>
+      ${kutipan}
+      ${alasan('Alasan pelapor', l.alasan)}
+      ${l.status === 'baru' ? `<div class="adm-actions">${l.postingan_dihapus ? '' : button('laporan', l.id, 'Sembunyikan postingan', 'button-primary', ' data-tindakan="sembunyikan"')}${button('laporan', l.id, 'Tutup tanpa tindakan', 'button-secondary', ' data-tindakan="tutup"')}</div>` : ''}
+    </div>
+  </article>`;
+  };
+  const baru = laporan.filter(l => l.status === 'baru');
+  const selesai = laporan.filter(l => l.status !== 'baru');
+  return {
+    sub: `${baru.length} laporan baru · ${selesai.length} sudah ditangani`,
+    html: laporan.length
+      ? kelompok('Baru', baru.map(kartu)) + kelompok('Sudah ditangani', selesai.map(kartu))
+      : kosong('Belum ada laporan')
+  };
 }
 
 async function akunHtml() {
   const { pengguna } = await api('/admin/pengguna?q=' + encodeURIComponent(cariAkun));
   const rows = pengguna.map(p => {
     const bisa = p.id !== sesi.pengguna.id && p.peran !== 'super_admin' && (p.peran !== 'admin' || sesi.pengguna.peran === 'super_admin');
-    const aksi = !bisa ? '' : p.aktif ? button('status', p.id, 'Nonaktifkan', 'button-secondary', ' data-aktif="0"') : button('status', p.id, 'Aktifkan lagi', 'button-secondary', ' data-aktif="1"');
-    return `<div class="org-type"><div><strong>${escapeHtml(p.nama)} <small class="muted" style="display:inline">@${escapeHtml(p.username)}</small></strong><small class="muted">${escapeHtml(p.email)} · ${ROLE_LABEL[p.peran]} · ${p.aktif ? 'Aktif' : 'Nonaktif'}</small></div>${aksi}</div>`;
+    const ubahStatus = !bisa ? '' : p.aktif
+      ? button('status', p.id, 'Nonaktifkan', 'adm-danger button-small', ' data-aktif="0"')
+      : button('status', p.id, 'Aktifkan lagi', 'button-secondary button-small', ' data-aktif="1"');
+    const jadikan = sesi.pengguna.peran === 'super_admin' && p.peran === 'pengguna' && p.aktif
+      ? button('jadikan-admin', p.id, 'Jadikan admin', 'button-secondary button-small') : '';
+    const aksi = `<div class="adm-row-actions">${jadikan}${ubahStatus}</div>`;
+    return `<tr><td><strong>${escapeHtml(p.nama)}</strong><span class="adm-meta">@${escapeHtml(p.username)}</span></td><td>${escapeHtml(p.email)}</td><td>${ROLE_LABEL[p.peran]}</td><td>${p.aktif ? status('Aktif', 'ok') : status('Nonaktif', 'bad')}</td><td class="end">${aksi}</td></tr>`;
   }).join('');
-  return `<form id="cariAkun" class="org-checkin"><div class="field"><label for="cariAkunInput">Cari nama, username, atau email</label><input id="cariAkunInput" value="${escapeHtml(cariAkun)}"></div><button class="button-secondary" type="submit">Cari</button></form>${rows || '<p class="muted">Tidak ada akun.</p>'}<p class="muted org-note">Akun nonaktif tidak bisa masuk atau melakukan apa pun, dan postingannya disembunyikan.</p>`;
+  const form = `<form id="cariAkun" class="adm-search" role="search"><div class="adm-search-field">${ikon('cari')}<input id="cariAkunInput" value="${escapeHtml(cariAkun)}" placeholder="Nama, username, atau email" aria-label="Cari akun"></div><button class="button-secondary" type="submit">Cari</button></form>`;
+  return {
+    sub: 'Akun nonaktif tidak bisa masuk atau melakukan apa pun, dan postingannya disembunyikan',
+    html: form + (rows
+      ? `<div class="adm-table-wrap"><table class="adm-table"><thead><tr><th>Nama</th><th>Email</th><th>Peran</th><th>Status</th><th><span class="visually-hidden">Aksi</span></th></tr></thead><tbody>${rows}</tbody></table></div>`
+      : kosong('Tidak ada akun yang cocok'))
+  };
 }
 
 async function logHtml() {
   const { log } = await api('/admin/log');
-  if (!log.length) return '<p class="muted">Belum ada tindakan.</p>';
-  return log.map(g => `<article class="org-reg"><strong>${TINDAKAN[g.tindakan]}${g.sasaran_username ? ': @' + escapeHtml(g.sasaran_username) : ''}</strong><small class="muted" style="display:block">${escapeHtml(g.admin_nama)} (${ROLE_LABEL[g.admin_peran]}) · ${tanggalJam(g.dibuat_pada)}</small><p>Alasan: ${escapeHtml(g.alasan)}</p></article>`).join('');
+  const rows = log.map(g => `<tr><td class="num">${tanggalJam(g.dibuat_pada)}</td><td><strong>${TINDAKAN[g.tindakan]}</strong>${g.sasaran_username ? `<span class="adm-meta">@${escapeHtml(g.sasaran_username)}</span>` : ''}</td><td>${escapeHtml(g.admin_nama)}<span class="adm-meta" style="display:block">${ROLE_LABEL[g.admin_peran]}</span></td><td><div class="adm-reason"><p>${escapeHtml(g.alasan)}</p></div></td></tr>`).join('');
+  return {
+    sub: 'Setiap tindakan admin beserta alasannya, terbaru di atas',
+    html: rows
+      ? `<div class="adm-table-wrap"><table class="adm-table"><thead><tr><th>Waktu</th><th>Tindakan</th><th>Oleh</th><th>Alasan</th></tr></thead><tbody>${rows}</tbody></table></div>`
+      : kosong('Belum ada tindakan')
+  };
 }
 
 async function adminHtml() {
-  const { admin } = await api('/admin/admin');
-  const list = admin.map(a => `<div class="org-type"><div><strong>${escapeHtml(a.nama)}</strong><small class="muted">@${escapeHtml(a.username)} · ${escapeHtml(a.email)} · ${ROLE_LABEL[a.peran]}${a.aktif ? '' : ' · nonaktif'}</small></div></div>`).join('');
-  return `${list}<h4>Tambah admin</h4><form id="addAdmin"><div class="field"><label for="adminName">Nama</label><input id="adminName" required maxlength="60"></div><div class="field"><label for="adminUsername">Username</label><input id="adminUsername" required maxlength="24" pattern="[A-Za-z0-9._]{3,24}"></div><div class="field"><label for="adminEmail">Email</label><input id="adminEmail" type="email" required maxlength="120"></div><button class="button-primary" type="submit">Tambah admin</button></form><p class="muted org-note">Admin baru mendapat kata sandi sementara yang wajib diganti saat login pertama. Admin memakai akun terpisah untuk ikut acara.</p>`;
+  const [{ admin }, calon] = await Promise.all([
+    api('/admin/admin'),
+    cariCalon ? api('/admin/pengguna?q=' + encodeURIComponent(cariCalon)) : Promise.resolve(null)
+  ]);
+  const rows = admin.map(a => {
+    const cabut = a.peran === 'admin' && a.id !== sesi.pengguna.id ? button('cabut-admin', a.id, 'Cabut admin', 'adm-danger button-small') : '';
+    return `<tr><td><strong>${escapeHtml(a.nama)}</strong><span class="adm-meta">@${escapeHtml(a.username)}</span></td><td>${escapeHtml(a.email)}</td><td>${ROLE_LABEL[a.peran]}</td><td>${a.aktif ? status('Aktif', 'ok') : status('Nonaktif', 'bad')}</td><td class="end">${cabut}</td></tr>`;
+  }).join('');
+
+  // Hasil pencarian: hanya akun pengguna biasa yang aktif yang bisa dijadikan admin.
+  let hasil = '';
+  if (calon) {
+    const cocok = calon.pengguna.filter(p => p.peran === 'pengguna' && p.aktif);
+    const lain = calon.pengguna.length - cocok.length;
+    hasil = cocok.length
+      ? `<ul class="adm-pick">${cocok.slice(0, 8).map(p => `<li><div><strong>${escapeHtml(p.nama)}</strong><span class="adm-meta">@${escapeHtml(p.username)} · ${escapeHtml(p.email)}</span></div>${button('jadikan-admin', p.id, 'Jadikan admin', 'button-primary button-small')}</li>`).join('')}</ul>`
+      : '<p class="adm-meta adm-pick-empty">Tidak ada akun pengguna biasa yang cocok</p>';
+    if (lain) hasil += `<p class="adm-meta">${lain} akun lain cocok tapi sudah admin, penyelenggara, atau nonaktif</p>`;
+  }
+  const form = `<div class="adm-form"><h2>Tambah admin</h2><form id="cariCalon" class="adm-search" role="search"><div class="adm-search-field">${ikon('cari')}<input id="cariCalonInput" value="${escapeHtml(cariCalon)}" placeholder="Nama, username, atau email" aria-label="Cari akun untuk dijadikan admin"></div><button class="button-secondary" type="submit">Cari</button></form>${hasil}<p class="adm-meta">Pilih akun yang sudah terdaftar. Penyelenggara tidak bisa dijadikan admin, dan akun admin tidak bisa mendaftar acara.</p></div>`;
+  return {
+    sub: `${admin.length} akun admin`,
+    html: `<div class="adm-split"><div class="adm-table-wrap"><table class="adm-table"><thead><tr><th>Nama</th><th>Email</th><th>Peran</th><th>Status</th><th><span class="visually-hidden">Aksi</span></th></tr></thead><tbody>${rows}</tbody></table></div>${form}</div>`
+  };
 }
 
 const TABS = {
-  verifikasi: ['Verifikasi', verifikasiHtml],
-  laporan: ['Laporan', laporanHtml],
-  akun: ['Akun', akunHtml],
-  log: ['Log moderasi', logHtml],
-  admin: ['Admin', adminHtml]
+  verifikasi: ['Verifikasi', 'Verifikasi penyelenggara', verifikasiHtml],
+  laporan: ['Laporan', 'Laporan postingan', laporanHtml],
+  akun: ['Akun', 'Akun', akunHtml],
+  log: ['Log moderasi', 'Log moderasi', logHtml],
+  admin: ['Admin', 'Admin', adminHtml]
 };
+
+const gerbang = (judul, teks, aksi) =>
+  `<div class="adm"><main class="adm-gate" style="grid-column:1/-1"><div class="adm-gate-card"><h1>${judul}</h1><p>${teks}</p>${aksi}</div></main></div>`;
 
 async function render() {
   if (!sesi.pengguna) {
-    root.innerHTML = '<div class="org-empty"><p>Area khusus admin. Masuk dengan akun admin.</p><button type="button" class="button-primary" data-action="masuk">Masuk</button></div>';
+    root.innerHTML = gerbang('Area admin', 'Khusus admin EventArt. Masuk dengan akun admin untuk meninjau pengajuan dan laporan.', '<button type="button" class="button-primary" data-action="masuk">Masuk</button>');
     return;
   }
   if (!adalahAdmin()) {
-    root.innerHTML = '<div class="org-empty"><p>Akun ini bukan admin.</p><a class="profile-link" href="../">Kembali ke EventArt</a></div>';
+    root.innerHTML = gerbang('Area admin', 'Akun ini bukan admin.', '<a class="button-secondary" href="../">Kembali ke EventArt</a>');
     return;
   }
   if (sesi.pengguna.wajib_ganti_sandi) return openGantiSandi(true);
   if (tab === 'admin' && sesi.pengguna.peran !== 'super_admin') tab = 'verifikasi';
-  const tabs = Object.entries(TABS)
+  if (!antreanDimuat) await muatAntrean();
+  const nav = Object.entries(TABS)
     .filter(([key]) => key !== 'admin' || sesi.pengguna.peran === 'super_admin')
-    .map(([key, [label]]) => `<button type="button" class="org-tab${tab === key ? ' active' : ''}" data-action="tab" data-id="${key}">${label}</button>`).join('');
-  let body;
+    .map(([key, [label]]) => `<button type="button" class="nav-item${tab === key ? ' active' : ''}" data-action="tab" data-id="${key}"${tab === key ? ' aria-current="page"' : ''}>${ikon(key)}<span>${label}</span>${antrean[key] ? `<small class="adm-count" aria-label="${antrean[key]} belum ditangani">${antrean[key]}</small>` : ''}</button>`).join('');
+  let isi;
   try {
-    body = await TABS[tab][1]();
+    isi = await TABS[tab][2]();
   } catch (error) {
-    body = `<p class="muted">${escapeHtml(error.message)}</p>`;
+    isi = { sub: '', html: kosong(escapeHtml(error.message)) };
   }
-  root.innerHTML = `<div class="org-manage"><p class="muted">Masuk sebagai ${escapeHtml(sesi.pengguna.nama)} (${ROLE_LABEL[sesi.pengguna.peran]}) · <button type="button" class="org-back" data-action="keluar">Keluar</button></p><div class="org-tabs">${tabs}</div>${body}</div>`;
+  const keluar = `<a class="nav-item" href="../">${ikon('kembali')}<span>Kembali ke EventArt</span></a><button type="button" class="nav-item" data-action="keluar">${ikon('keluar')}<span>Keluar</span></button>`;
+  root.innerHTML = `<div class="adm">
+    <aside class="adm-side">
+      <a class="brand" href="../" aria-label="EventArt beranda"><img class="logo" src="${LOGO}" alt="" width="30" height="30"><span class="brand-word">event<span>art</span></span></a>
+      <p class="adm-area-label">Area admin</p>
+      <nav class="nav-list adm-nav" aria-label="Area admin">${nav}</nav>
+      <div class="adm-side-foot">${keluar}<div class="profile-chip adm-me"><span class="avatar">${escapeHtml(inisial(sesi.pengguna.nama))}</span><span><strong><span class="chip-name">${escapeHtml(sesi.pengguna.nama)}</span>${lencana(sesi.pengguna.peran)}</strong><small>${ROLE_LABEL[sesi.pengguna.peran]}</small></span></div></div>
+    </aside>
+    <main class="adm-main"><div class="adm-main-inner" id="adminMain">
+      <header class="adm-page-head"><div><h1>${TABS[tab][1]}</h1>${isi.sub ? `<p>${escapeHtml(isi.sub)}</p>` : ''}</div></header>
+      ${isi.html}
+      <div class="adm-mobile-foot">${keluar}</div>
+    </div></main>
+  </div>`;
 }
 
 root.addEventListener('click', async event => {
@@ -118,10 +238,13 @@ root.addEventListener('click', async event => {
     if (action === 'verif') await kirim(`/admin/verifikasi/${id}`, { keputusan: element.dataset.keputusan, alasan: reason });
     if (action === 'laporan') await kirim(`/admin/laporan/${id}`, { tindakan: element.dataset.tindakan, alasan: reason });
     if (action === 'status') await kirim(`/admin/pengguna/${id}/status`, { aktif: element.dataset.aktif === '1', alasan: reason });
+    if (action === 'jadikan-admin') await kirim(`/admin/admin/${id}`, { alasan: reason });
+    if (action === 'cabut-admin') await kirim(`/admin/admin/${id}/cabut`, { alasan: reason });
     toast('Tindakan dicatat di log moderasi');
   } catch (error) {
     toast(error.message);
   }
+  await muatAntrean();
   render();
 });
 
@@ -131,20 +254,9 @@ root.addEventListener('submit', async event => {
     cariAkun = document.getElementById('cariAkunInput').value.trim();
     return render();
   }
-  if (event.target.id !== 'addAdmin') return;
-  const body = {
-    nama: document.getElementById('adminName').value.trim(),
-    username: document.getElementById('adminUsername').value.trim().toLowerCase(),
-    email: document.getElementById('adminEmail').value.trim()
-  };
-  const alasan = await askReason({ title: 'Tambah admin', confirmLabel: 'Tambah' });
-  if (!alasan) return;
-  try {
-    const hasil = await kirim('/admin/admin', { ...body, alasan });
-    await render();
-    root.insertAdjacentHTML('afterbegin', `<div class="notice">Admin @${escapeHtml(body.username)} dibuat. Kata sandi sementara: <code>${escapeHtml(hasil.kata_sandi_sementara)}</code>. Berikan secara pribadi; ini hanya tampil sekali.</div>`);
-  } catch (error) {
-    toast(error.message);
+  if (event.target.id === 'cariCalon') {
+    cariCalon = document.getElementById('cariCalonInput').value.trim();
+    return render();
   }
 });
 

@@ -1,10 +1,10 @@
 /** Postingan, beranda, komentar, suka, simpan, dan laporan. */
 import { Router } from 'express';
-import { query, satu } from '../db.js';
+import { query, satu, transaksi } from '../db.js';
 import { galat, teks, idDari } from '../galat.js';
-import { wajibLogin } from '../auth.js';
-import { simpanDataUrl } from '../berkas.js';
-import { KOLOM_POSTINGAN, GABUNG_POSTINGAN, petaPostingan, syaratTampil, polaCari, penulis } from '../kueri.js';
+import { wajibLogin, adalahAdmin } from '../auth.js';
+import { simpanDataUrl, hapusBerkas } from '../berkas.js';
+import { KOLOM_POSTINGAN, GABUNG_POSTINGAN, petaPostingan, syaratTampil, polaCari, penulis, catat } from '../kueri.js';
 
 const r = Router();
 const PER_HALAMAN = 20;
@@ -155,6 +155,66 @@ r.post('/komentar/:id/suka', wajibLogin, async (req, res) => {
 
 r.delete('/komentar/:id/suka', wajibLogin, async (req, res) => {
   await query('DELETE FROM suka_komentar WHERE pengguna_id = ? AND komentar_id = ?', [req.pengguna.id, idDari(req.params.id)]);
+  res.json({ ok: true });
+});
+
+/**
+ * Hapus komentar: oleh penulisnya, atau oleh pemilik postingan.
+ * - Komentar utama: semua balasan di utasnya ikut terhapus (seperti Instagram).
+ * - Balasan: balasan yang membalasnya tetap ada, dipindah ke induk komentar ini.
+ */
+r.delete('/komentar/:id', wajibLogin, async (req, res) => {
+  const id = idDari(req.params.id);
+  await transaksi(async conn => {
+    const [c] = await conn.query(
+      `SELECT c.id, c.induk_id, c.pengguna_id, p.pengguna_id AS pemilik_postingan
+         FROM komentar c JOIN postingan p ON p.id = c.postingan_id WHERE c.id = ? FOR UPDATE`, [id]);
+    if (!c) throw galat(404, 'Komentar tidak ditemukan');
+    if (c.pengguna_id !== req.pengguna.id && c.pemilik_postingan !== req.pengguna.id) {
+      throw galat(403, 'Hanya penulis komentar atau pemilik postingan yang bisa menghapusnya');
+    }
+    if (c.induk_id) {
+      await conn.query('UPDATE komentar SET induk_id = ? WHERE induk_id = ?', [c.induk_id, c.id]);
+    } else {
+      // Ratakan dulu seluruh utas ke komentar utama, supaya ON DELETE CASCADE
+      // hanya satu tingkat (InnoDB membatasi cascade berantai sampai 15 tingkat).
+      await conn.query(
+        `UPDATE komentar SET induk_id = ? WHERE id IN (
+           SELECT id FROM (
+             WITH RECURSIVE utas AS (
+               SELECT id FROM komentar WHERE induk_id = ?
+               UNION ALL SELECT k.id FROM komentar k JOIN utas u ON k.induk_id = u.id
+             ) SELECT id FROM utas) AS turunan)`, [c.id, c.id]);
+    }
+    await conn.query('DELETE FROM komentar WHERE id = ?', [c.id]);
+  });
+  res.json({ ok: true });
+});
+
+/**
+ * Hapus postingan secara permanen. Penulis boleh menghapus postingannya sendiri;
+ * admin dan super admin boleh menghapus postingan siapa pun dengan alasan (masuk log_moderasi).
+ * Komentar, suka, dan simpanan ikut terhapus (ON DELETE CASCADE). Laporan tetap ada
+ * sebagai riwayat dengan postingan_id = NULL (ON DELETE SET NULL). Foto ikut dihapus dari disk.
+ */
+r.delete('/postingan/:id', wajibLogin, async (req, res) => {
+  const id = idDari(req.params.id);
+  const gambar = await transaksi(async conn => {
+    const [p] = await conn.query('SELECT id, pengguna_id, acara_id, gambar_path FROM postingan WHERE id = ? FOR UPDATE', [id]);
+    if (!p) throw galat(404, 'Postingan tidak ditemukan');
+    const milikSendiri = p.pengguna_id === req.pengguna.id;
+    if (!milikSendiri && !adalahAdmin(req.pengguna)) throw galat(403, 'Kamu tidak bisa menghapus postingan ini');
+    if (p.acara_id) throw galat(400, 'Postingan acara ikut hilang kalau acaranya dihapus. Hapus lewat Acaraku → Kelola → Pengaturan.');
+    if (!milikSendiri) {
+      const alasan = teks(req.body?.alasan, { label: 'Alasan', maks: 300 });
+      await catat(conn, req.pengguna.id, 'postingan_dihapus', { pengguna: p.pengguna_id }, alasan);
+    }
+    // Laporan yang belum ditangani selesai dengan sendirinya: postingannya sudah tidak ada.
+    await conn.query("UPDATE laporan SET status = 'ditutup' WHERE postingan_id = ? AND status = 'baru'", [p.id]);
+    await conn.query('DELETE FROM postingan WHERE id = ?', [p.id]);
+    return p.gambar_path;
+  });
+  await hapusBerkas(gambar);
   res.json({ ok: true });
 });
 

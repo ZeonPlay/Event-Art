@@ -59,3 +59,8 @@
   .left-rail { padding-top: 10px; }
   .left-rail .brand { margin-bottom: 10px; }
 }
+/* Nama di kartu profil kiri bawah: nama dipotong rapi, centang tetap terlihat */
+.profile-chip > span:last-child { min-width: 0; }
+.profile-chip strong { display: flex; align-items: center; min-width: 0; }
+.chip-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.profile-chip .lencana { width: 15px; height: 15px; margin-left: 4px; }

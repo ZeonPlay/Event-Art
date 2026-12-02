@@ -5,7 +5,7 @@ import { query, satu, transaksi } from '../db.js';
 import { galat, teks, idDari } from '../galat.js';
 import { wajibLogin, adalahAdmin } from '../auth.js';
 import { simpanDataUrl } from '../berkas.js';
-import { SQL_TERISI, SQL_STATUS_TIKET, alasanTutup } from '../aturan.js';
+import { SQL_TERISI, SQL_STATUS_TIKET, alasanTutup, jamPendek } from '../aturan.js';
 
 const r = Router();
 
@@ -105,7 +105,7 @@ r.post('/jenis/:id/daftar', wajibLogin, async (req, res) => {
 r.get('/saya/pendaftaran', wajibLogin, async (req, res) => {
   const rows = await query(
     `SELECT pd.id, pd.nama_tampil, pd.status, pd.alasan_penolakan, pd.dibuat_pada,
-            j.nama AS jenis_nama, j.harga,
+            j.nama AS jenis_nama, j.harga, j.jam_mulai, j.jam_selesai,
             a.id AS acara_id, a.judul, a.mulai_pada, a.zona_waktu, a.tempat, a.dibatalkan_pada,
             ko.nama AS kota, t.kode, t.cekin_pada, ${SQL_STATUS_TIKET} AS status_tiket
        FROM pendaftaran pd
@@ -119,6 +119,7 @@ r.get('/saya/pendaftaran', wajibLogin, async (req, res) => {
     pendaftaran: rows.map(row => ({
       id: row.id, nama_tampil: row.nama_tampil, status: row.status, harga: row.harga,
       alasan_penolakan: row.alasan_penolakan, dibuat_pada: row.dibuat_pada, jenis: row.jenis_nama,
+      jam_mulai: jamPendek(row.jam_mulai), jam_selesai: jamPendek(row.jam_selesai),
       acara: { id: row.acara_id, judul: row.judul, mulai_pada: row.mulai_pada, zona_waktu: row.zona_waktu,
         tempat: row.tempat, kota: row.kota, dibatalkan: !!row.dibatalkan_pada },
       tiket: row.kode ? { kode: row.kode, status: row.status_tiket, cekin_pada: row.cekin_pada } : null
@@ -137,7 +138,7 @@ r.get('/tiket/:kode/qr.svg', wajibLogin, async (req, res) => {
   if (!tiket || (tiket.pengguna_id !== req.pengguna.id && tiket.penyelenggara_id !== req.pengguna.id && !adalahAdmin(req.pengguna))) {
     throw galat(404, 'Tiket tidak ditemukan');
   }
-  const svg = await QRCode.toString(kode, { type: 'svg', margin: 2, errorCorrectionLevel: 'M', color: { dark: '#000000', light: '#ffffff' } });
+  const svg = await QRCode.toString(kode, { type: 'svg', margin: 4, errorCorrectionLevel: 'Q', color: { dark: '#000000', light: '#ffffff' } });
   res.type('image/svg+xml').set('Cache-Control', 'private, max-age=3600').send(svg);
 });
 

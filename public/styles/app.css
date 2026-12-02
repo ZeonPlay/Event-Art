@@ -26,7 +26,5 @@
 .tk-status.bad::before { background: var(--danger); }
 
 /* Cek-in dengan kamera */
-.org-scan { display: grid; gap: 10px; margin-bottom: 14px; }
-.org-video { display: grid; gap: 8px; justify-items: start; }
-.org-video video { width: 100%; max-width: 420px; aspect-ratio: 1; object-fit: cover; border-radius: 10px; background: #000; }
-.org-proof a { display: inline-block; }
+.org-video { display: grid; gap: 10px; }
+.org-video[hidden] { display: none; }

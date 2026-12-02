@@ -1,11 +1,29 @@
 /** Halaman Penyelenggara: daftar acara, pendaftar, cek-in (scan QR), pengaturan, buat dan edit acara. */
 import { api, kirim, ubah, ganti, hapus } from '../core/api.js';
-import { sesi, muatKategori } from '../core/store.js';
-import { escapeHtml, openModal, closeModal, toast, askReason, compactImageData, confirmDialog } from '../core/dom.js';
-import { formatAcara, nilaiInput, rupiah, jam } from '../core/waktu.js';
+import { sesi, muatKategori, avatarClass, profileInitials } from '../core/store.js';
+import { escapeHtml, icon, openModal, closeModal, toast, askReason, compactImageData, confirmDialog } from '../core/dom.js';
+import { formatAcaraPendek, nilaiInput, rupiah, jam, relatif, rentangJam } from '../core/waktu.js';
 
 const ZONES = ['WIB', 'WITA', 'WIT'];
-const KINDS = [['teks', 'Teks'], ['angka', 'Angka'], ['pilihan', 'Pilihan (pilih satu)'], ['checkbox', 'Checkbox'], ['file', 'Unggah file']];
+/** Tipe jawaban: [nilai di database, label di formulir, penjelasan singkat untuk penyelenggara]. */
+const KINDS = [
+  ['teks', 'Jawaban singkat', 'Peserta mengetik jawaban, misalnya judul karya.'],
+  ['angka', 'Angka', 'Peserta mengisi angka, misalnya umur atau jumlah anggota tim.'],
+  ['pilihan', 'Pilih salah satu', 'Peserta memilih satu dari daftar pilihan yang kamu tulis.'],
+  ['checkbox', 'Centang persetujuan', 'Peserta mencentang satu kotak, misalnya "Saya setuju dengan aturan lomba".'],
+  ['file', 'Unggah file', 'Peserta mengunggah gambar atau PDF, maksimal 5 MB.']
+];
+/** Pertanyaan siap pakai, supaya penyelenggara tidak perlu memikirkan dari nol. */
+const SARAN_PERTANYAAN = [
+  { label: 'Judul karya', kind: 'teks' },
+  { label: 'No. WhatsApp', kind: 'teks' },
+  { label: 'Nama tim', kind: 'teks' },
+  { label: 'Jumlah anggota', kind: 'angka' },
+  { label: 'Ukuran kaos', kind: 'pilihan', options: 'S, M, L, XL' },
+  { label: 'Portofolio', kind: 'file', required: false },
+  { label: 'Saya setuju dengan aturan lomba', kind: 'checkbox' }
+];
+const MAKS_PERTANYAAN = 20;
 const JAM_KUNCI_EDIT = 48;
 
 let myEvents = [];
@@ -13,106 +31,213 @@ let manageId = null;
 let manageTab = 'pendaftar';
 let manageData = null;      // { jenis, pendaftar }
 let checkinResult = null;
+let regFilter = 'semua';
+let editJamId = null;
 
-const badge = (text, tone = '') => `<span class="org-badge ${tone}">${escapeHtml(text)}</span>`;
+const TAB_KELOLA = ['pendaftar', 'cekin', 'pengaturan'];
+/** Simpan posisi di alamat (#/organizer, #/organizer/12, #/organizer/12/cekin) supaya bertahan saat refresh. */
+function syncHash(push = true) {
+  const hash = manageId ? `#/organizer/${manageId}${manageTab !== 'pendaftar' ? '/' + manageTab : ''}` : '#/organizer';
+  if (location.hash === hash) return;
+  history[push ? 'pushState' : 'replaceState']({}, '', hash);
+}
+
+/** Dipanggil router saat halaman Acaraku dibuka dari alamat. */
+export function setOrganizerRoute(id = null, tab = 'pendaftar') {
+  const nextId = id ? Number(id) : null;
+  if (nextId !== manageId) { regFilter = 'semua'; checkinResult = null; }
+  manageId = nextId;
+  manageTab = TAB_KELOLA.includes(tab) ? tab : 'pendaftar';
+}
+
+const pill = (text, tone = '') => `<span class="og-pill ${tone}">${escapeHtml(text)}</span>`;
 const tempat = acara => [acara.tempat, acara.kota, acara.provinsi].filter(Boolean).join(', ');
+const sudahLewat = acara => new Date(acara.mulai_pada).getTime() < Date.now();
 
-/* ---------- Daftar acara ---------- */
+/** Poster kecil; kalau tidak ada poster, kotak kalender berisi tanggal. */
+function thumbHtml(acara, className = 'og-thumb') {
+  const w = formatAcaraPendek(acara.mulai_pada, acara.zona_waktu);
+  const muted = acara.dibatalkan || sudahLewat(acara) ? ' is-muted' : '';
+  return acara.poster
+    ? `<span class="${className}${muted}"><img src="${escapeHtml(acara.poster)}" alt="" loading="lazy"></span>`
+    : `<span class="${className} is-date${muted}" aria-hidden="true"><small>${w.bulan}</small><strong>${w.tanggal}</strong></span>`;
+}
+
+function statusAcara(acara) {
+  if (acara.dibatalkan) return pill('Dibatalkan', 'bad');
+  if (sudahLewat(acara)) return pill('Selesai');
+  return pill(acara.jumlah_jenis ? `${acara.jumlah_jenis} jenis pendaftaran` : 'Bebas datang');
+}
+
+/* ---------- Daftar acara (Acaraku) ---------- */
 
 function cardHtml(acara) {
-  const waktu = formatAcara(acara.mulai_pada, acara.zona_waktu);
-  const badges = [
-    acara.dibatalkan ? badge('Dibatalkan', 'bad') : '',
-    acara.jumlah_jenis ? badge(`${acara.jumlah_jenis} jenis pendaftaran`) : badge('Bebas datang'),
-    acara.jumlah_menunggu ? badge(`${acara.jumlah_menunggu} menunggu`, 'wait') : ''
-  ].join('');
-  return `<article class="org-card"><div><h3>${escapeHtml(acara.judul)}</h3><p class="muted">${escapeHtml(waktu.full)} · ${escapeHtml(tempat(acara))}</p><div class="org-badges">${badges}</div></div><button class="button-secondary" type="button" data-org="manage" data-id="${acara.id}">Kelola</button></article>`;
+  const w = formatAcaraPendek(acara.mulai_pada, acara.zona_waktu);
+  const menunggu = acara.jumlah_menunggu
+    ? `<span class="og-wait" title="Pendaftar menunggu persetujuan">${acara.jumlah_menunggu} menunggu persetujuan</span>` : '';
+  return `<button type="button" class="og-card" data-org="manage" data-id="${acara.id}">
+    ${thumbHtml(acara)}
+    <span class="og-card-main"><strong>${escapeHtml(acara.judul)}</strong><span class="og-line">${icon('event')}${escapeHtml(w.teks)}</span><span class="og-line">${icon('location')}${escapeHtml([acara.tempat, acara.kota].filter(Boolean).join(', '))}</span><span class="og-tags">${menunggu}${statusAcara(acara)}</span></span>
+    <span class="og-card-side">${icon('chevron', 'material-icon og-chev')}</span>
+  </button>`;
 }
 
 function listHtml() {
-  const head = '<div class="org-toolbar"><button class="button-primary" type="button" data-org="create">Buat acara</button></div>';
+  const akanDatang = myEvents.filter(acara => !acara.dibatalkan && !sudahLewat(acara))
+    .sort((a, b) => new Date(a.mulai_pada) - new Date(b.mulai_pada));
+  const lainnya = myEvents.filter(acara => !akanDatang.includes(acara));
+  const menunggu = myEvents.reduce((jumlah, acara) => jumlah + (acara.jumlah_menunggu || 0), 0);
+  const create = `<button class="button-primary og-create" type="button" data-org="create">${icon('add', 'material-icon')}<span>Buat acara</span></button>`;
   if (!myEvents.length) {
-    return head + '<div class="org-empty"><h3>Belum ada acara</h3><p>Acara yang kamu buat muncul di sini, di Jelajahi, dan di beranda.</p></div>';
+    return `<div class="og-wrap"><div class="og-empty"><span class="og-empty-icon">${icon('event', 'material-icon')}</span><h3>Belum ada acara</h3><p>Acara yang kamu buat muncul di sini, di Jelajahi, dan di beranda pengikutmu.</p>${create}</div></div>`;
   }
-  return head + `<div class="org-list">${myEvents.map(cardHtml).join('')}</div>`;
+  const stat = (angka, label, tone = '') => `<div class="og-stat ${tone}"><strong>${angka}</strong><span>${label}</span></div>`;
+  const section = (judul, items) => items.length ? `<h2 class="og-section">${judul}<span>${items.length}</span></h2><div class="og-list">${items.map(cardHtml).join('')}</div>` : '';
+  return `<div class="og-wrap">
+    <div class="og-top"><div class="og-stats">${stat(akanDatang.length, 'Akan datang')}${stat(menunggu, 'Menunggu persetujuan', menunggu ? 'is-wait' : '')}${stat(myEvents.length, 'Total acara')}</div>${create}</div>
+    ${section('Akan datang', akanDatang)}${section('Selesai dan dibatalkan', lainnya)}
+  </div>`;
 }
 
 /* ---------- Kelola satu acara ---------- */
 
+const STATUS_DAFTAR = {
+  menunggu_approval: ['Menunggu', 'wait'],
+  disetujui: ['Disetujui', 'ok'],
+  ditolak: ['Ditolak', 'bad']
+};
+
 function regRowHtml(reg) {
   const paid = reg.harga != null;
-  const lines = reg.jawaban.map(answer => {
+  const answers = reg.jawaban.map(answer => {
     const value = answer.berkas
       ? `<a href="${escapeHtml(answer.berkas)}" target="_blank" rel="noopener">Lihat berkas</a>`
       : escapeHtml(answer.nilai ?? '-');
-    return `<li><span>${escapeHtml(answer.label)}</span><b>${value}</b></li>`;
+    return `<div><dt>${escapeHtml(answer.label)}</dt><dd>${value}</dd></div>`;
   }).join('');
   const proof = paid
     ? (reg.bukti_bayar
-      ? `<div class="org-proof"><a href="${escapeHtml(reg.bukti_bayar)}" target="_blank" rel="noopener"><img src="${escapeHtml(reg.bukti_bayar)}" alt="Bukti pembayaran ${escapeHtml(reg.nama_tampil)}"></a><small class="muted">${rupiah(reg.harga)}</small></div>`
-      : '<p class="muted">Bukti pembayaran tidak ada.</p>')
+      ? `<a class="og-proof" href="${escapeHtml(reg.bukti_bayar)}" target="_blank" rel="noopener" title="Buka bukti pembayaran"><img src="${escapeHtml(reg.bukti_bayar)}" alt="Bukti pembayaran ${escapeHtml(reg.nama_tampil)}"><span>Bukti bayar</span></a>`
+      : `<span class="og-proof is-missing"><span>Tanpa bukti</span></span>`)
     : '';
-  const STATE = {
-    menunggu_approval: badge('Menunggu persetujuan', 'wait'),
-    ditolak: badge('Ditolak', 'bad')
-  };
-  let state = STATE[reg.status] || '';
-  if (reg.status === 'disetujui') {
-    state = badge('Disetujui', 'ok') + (reg.kode ? ` <code>${escapeHtml(reg.kode)}</code>` : '')
-      + (reg.cekin_pada ? ' ' + badge(`Cek-in ${jam(reg.cekin_pada)}`, 'ok') : '');
+  const [label, tone] = STATUS_DAFTAR[reg.status] || [reg.status, ''];
+  let ticket = '';
+  if (reg.status === 'disetujui' && reg.kode) {
+    ticket = `<div class="og-ticket"><code>${escapeHtml(reg.kode)}</code>${reg.cekin_pada ? pill(`Cek-in ${jam(reg.cekin_pada)}`, 'ok') : '<span class="muted">Belum cek-in</span>'}</div>`;
   }
-  if (reg.alasan_penolakan) state += `<p class="muted">Alasan: ${escapeHtml(reg.alasan_penolakan)}</p>`;
+  const reason = reg.alasan_penolakan ? `<p class="og-reason">Alasan: ${escapeHtml(reg.alasan_penolakan)}</p>` : '';
   const actions = reg.status === 'menunggu_approval'
-    ? `<div class="org-actions">${paid ? '<small class="muted">Pastikan uang benar-benar sudah diterima sebelum menyetujui.</small>' : ''}<button class="button-primary button-small" type="button" data-org="approve" data-reg="${reg.id}" data-paid="${paid ? 1 : 0}">Setujui</button><button class="button-secondary button-small" type="button" data-org="reject" data-reg="${reg.id}">Tolak</button></div>`
+    ? `<div class="og-reg-actions">${paid ? '<small class="muted">Cek dulu uangnya sudah masuk sebelum menyetujui.</small>' : ''}<button class="button-secondary button-small" type="button" data-org="reject" data-reg="${reg.id}">Tolak</button><button class="button-primary button-small" type="button" data-org="approve" data-reg="${reg.id}" data-paid="${paid ? 1 : 0}">Setujui</button></div>`
     : '';
-  return `<article class="org-reg"><div class="org-reg-head"><div><strong>${escapeHtml(reg.nama_tampil)}</strong><small class="muted">@${escapeHtml(reg.username)} · ${escapeHtml(reg.jenis_nama)}${paid ? ' · berbayar' : ' · gratis'}</small></div><div>${state}</div></div>${lines ? `<ul class="org-answers">${lines}</ul>` : ''}${proof}${actions}</article>`;
+  return `<article class="og-reg${reg.status === 'menunggu_approval' ? ' is-wait' : ''}">
+    <div class="og-reg-head"><span class="avatar small ${avatarClass(reg.id)}">${escapeHtml(profileInitials(reg.nama_tampil))}</span><div class="og-reg-who"><strong>${escapeHtml(reg.nama_tampil)}</strong><small>@${escapeHtml(reg.username)} · ${relatif(reg.dibuat_pada, true)}</small></div>${pill(label, tone)}</div>
+    <div class="og-reg-body"><div class="og-reg-info"><p class="og-reg-type">${escapeHtml(reg.jenis_nama)} · ${paid ? rupiah(reg.harga) : 'Gratis'}</p>${answers ? `<dl class="og-answers">${answers}</dl>` : ''}${ticket}${reason}</div>${proof}</div>
+    ${actions}
+  </article>`;
 }
 
 function pendaftarHtml(acara) {
-  if (!acara.jumlah_jenis) return '<p class="muted">Acara ini bebas datang: pengunjung tidak mendaftar, tidak mendapat tiket, dan tidak dicatat.</p>';
-  if (!manageData.pendaftar.length) return '<p class="muted">Belum ada pendaftar.</p>';
-  const waiting = manageData.pendaftar.filter(reg => reg.status === 'menunggu_approval');
-  const others = manageData.pendaftar.filter(reg => reg.status !== 'menunggu_approval');
-  return [...waiting, ...others].map(regRowHtml).join('');
+  if (!acara.jumlah_jenis) return emptyHtml('group', 'Acara bebas datang', 'Pengunjung tidak mendaftar, tidak mendapat tiket, dan tidak dicatat.');
+  const semua = manageData.pendaftar;
+  if (!semua.length) return emptyHtml('group', 'Belum ada pendaftar', 'Pendaftar baru akan muncul di sini untuk kamu setujui.');
+  const hitung = status => semua.filter(reg => reg.status === status).length;
+  const filters = [['semua', 'Semua', semua.length], ['menunggu_approval', 'Menunggu', hitung('menunggu_approval')], ['disetujui', 'Disetujui', hitung('disetujui')], ['ditolak', 'Ditolak', hitung('ditolak')]];
+  const chips = `<div class="og-chips" role="group" aria-label="Saring pendaftar">${filters.map(([key, label, n]) => `<button type="button" class="og-chip${regFilter === key ? ' active' : ''}" aria-pressed="${regFilter === key}" data-org="filter" data-filter="${key}">${label}<span>${n}</span></button>`).join('')}</div>`;
+  const urut = [...semua].sort((a, b) => (a.status === 'menunggu_approval' ? 0 : 1) - (b.status === 'menunggu_approval' ? 0 : 1));
+  const shown = regFilter === 'semua' ? urut : urut.filter(reg => reg.status === regFilter);
+  return chips + (shown.length ? `<div class="og-regs">${shown.map(regRowHtml).join('')}</div>` : '<p class="og-none">Tidak ada pendaftar dengan status ini.</p>');
+}
+
+const emptyHtml = (ikon, judul, teks) => `<div class="og-empty is-small"><span class="og-empty-icon">${icon(ikon, 'material-icon')}</span><h3>${judul}</h3><p>${teks}</p></div>`;
+
+function resultHtml() {
+  if (!checkinResult) return '';
+  return `<div class="og-result ${checkinResult.tone}" role="status"><strong>${escapeHtml(checkinResult.title)}</strong><span>${escapeHtml(checkinResult.detail)}</span></div>`;
 }
 
 function cekinHtml(acara) {
-  if (!acara.jumlah_jenis) return '<p class="muted">Acara bebas datang tidak memakai tiket, jadi tidak ada cek-in.</p>';
+  if (!acara.jumlah_jenis) return emptyHtml('ticket', 'Tidak ada cek-in', 'Acara bebas datang tidak memakai tiket.');
   const approved = manageData.pendaftar.filter(reg => reg.status === 'disetujui');
   const done = approved.filter(reg => reg.cekin_pada).sort((a, b) => new Date(b.cekin_pada) - new Date(a.cekin_pada));
-  const result = checkinResult
-    ? `<div class="org-result ${checkinResult.tone}"><strong>${escapeHtml(checkinResult.title)}</strong><span>${escapeHtml(checkinResult.detail)}</span></div>`
-    : '';
-  const recent = done.slice(0, 8).map(reg => `<li><span>${escapeHtml(reg.nama_tampil)} · ${escapeHtml(reg.jenis_nama)}</span><b>${jam(reg.cekin_pada)}</b></li>`).join('');
-  return `<div class="org-scan"><button class="button-primary" type="button" data-org="scan">Scan QR dengan kamera</button><div class="org-video" hidden><video playsinline muted></video><button class="button-secondary button-small" type="button" data-org="scan-stop">Tutup kamera</button></div></div>
-  <form class="org-checkin" data-org-form="checkin"><div class="field"><label for="checkinCode">Atau ketik kode tiket</label><input id="checkinCode" autocomplete="off" autocapitalize="characters" maxlength="12" placeholder="Contoh: K7M2QX" required></div><button class="button-primary" type="submit">Cek-in</button></form>
-  <p class="muted org-note">Kamera di browser butuh HTTPS (atau localhost).</p>${result}<p class="muted">${done.length} dari ${approved.length} tiket disetujui sudah cek-in.</p>${recent ? `<ul class="org-answers">${recent}</ul>` : ''}`;
+  const persen = approved.length ? Math.round(done.length / approved.length * 100) : 0;
+  const recent = done.slice(0, 8).map(reg => `<li><span class="avatar small ${avatarClass(reg.id)}">${escapeHtml(profileInitials(reg.nama_tampil))}</span><span><strong>${escapeHtml(reg.nama_tampil)}</strong><small>${escapeHtml(reg.jenis_nama)}</small></span><b>${jam(reg.cekin_pada)}</b></li>`).join('');
+  return `<div class="og-checkin">
+    <div class="og-progress"><div class="og-progress-head"><strong>${done.length}<span> / ${approved.length}</span></strong><span>tiket sudah cek-in</span></div><div class="og-bar"><i style="width:${persen}%"></i></div></div>
+    <div class="og-scan">
+      <button class="og-scan-btn" type="button" data-org="scan">${icon('camera', 'material-icon')}<span><strong>Scan QR tiket</strong><small>Arahkan kamera ke QR di tiket peserta</small></span></button>
+      <div class="org-video" hidden>
+        <div class="og-viewfinder"><video playsinline muted autoplay></video><i class="og-frame" aria-hidden="true"></i><span class="og-scan-status" role="status">Membuka kamera…</span></div>
+        <button class="button-secondary" type="button" data-org="scan-stop">Tutup kamera</button>
+      </div>
+      <label class="og-photo-btn">${icon('photo', 'material-icon')}<span>Pindai dari foto</span><input class="visually-hidden" type="file" accept="image/*" data-org-file="qr"></label>
+      <form class="og-code" data-org-form="checkin"><label for="checkinCode" class="visually-hidden">Kode tiket</label><input id="checkinCode" autocomplete="off" autocapitalize="characters" maxlength="12" placeholder="Atau ketik kode tiket" required><button class="button-primary" type="submit">Cek-in</button></form>
+      ${window.isSecureContext ? '' : '<p class="muted org-note">Kamera langsung butuh HTTPS. Di sini pakai "Pindai dari foto" atau ketik kodenya.</p>'}
+      ${resultHtml()}
+    </div>
+    ${recent ? `<h3 class="og-sub">Baru cek-in</h3><ul class="og-recent">${recent}</ul>` : ''}
+  </div>`;
 }
 
 function editLocked(acara) {
   return Date.now() >= new Date(acara.mulai_pada).getTime() - JAM_KUNCI_EDIT * 3600000;
 }
 
+/** Jam kegiatan di Pengaturan: baris ringkas, atau formulir kecil saat sedang diubah. */
+function jamJenisHtml(acara, jenis) {
+  if (editJamId === jenis.id) {
+    return `<form class="og-jam-form" data-org-form="jam" data-type="${jenis.id}">
+      <div class="ce-time-row">
+        <div class="field"><label for="jamMulai${jenis.id}">Mulai</label><input id="jamMulai${jenis.id}" name="mulai" type="time" value="${jenis.jam_mulai || ''}"></div>
+        <span class="ce-time-sep" aria-hidden="true">sampai</span>
+        <div class="field"><label for="jamSelesai${jenis.id}">Selesai <span class="ce-opt">(opsional)</span></label><input id="jamSelesai${jenis.id}" name="selesai" type="time" value="${jenis.jam_selesai || ''}"></div>
+      </div>
+      <small class="ce-help">Di hari acara, zona ${escapeHtml(acara.zona_waktu)}. Kosongkan jam mulai untuk menghapus jam kegiatan.</small>
+      <div class="og-jam-actions"><button class="button-secondary button-small" type="button" data-org="jam-batal">Batal</button><button class="button-primary button-small" type="submit">Simpan jam</button></div>
+    </form>`;
+  }
+  const jadwal = rentangJam(jenis.jam_mulai, jenis.jam_selesai, acara.zona_waktu);
+  const ubahBtn = acara.dibatalkan ? '' : `<button class="og-link" type="button" data-org="jam-ubah" data-type="${jenis.id}">${jadwal ? 'Ubah' : 'Atur jam'}</button>`;
+  return `<div class="og-jam${jadwal ? '' : ' is-empty'}">${icon('schedule')}<span>${jadwal ? escapeHtml(jadwal) : 'Jam kegiatan belum diatur'}</span>${ubahBtn}</div>`;
+}
+
 function pengaturanHtml(acara) {
   const types = manageData.jenis.length
-    ? manageData.jenis.map(jenis => `<div class="org-type"><div><strong>${escapeHtml(jenis.nama)}</strong><small class="muted">${jenis.harga ? rupiah(jenis.harga) : 'Gratis'} · ${jenis.terisi}${jenis.kuota ? ' / ' + jenis.kuota : ''} tempat terisi${jenis.ditutup ? ' · ditutup' : ''}</small></div><button class="button-secondary button-small" type="button" data-org="toggle-type" data-type="${jenis.id}" data-closed="${jenis.ditutup ? 1 : 0}"${acara.dibatalkan ? ' disabled' : ''}>${jenis.ditutup ? 'Buka pendaftaran' : 'Tutup pendaftaran'}</button></div>`).join('')
+    ? manageData.jenis.map(jenis => {
+      const persen = jenis.kuota ? Math.min(100, Math.round(jenis.terisi / jenis.kuota * 100)) : 0;
+      const bar = jenis.kuota ? `<div class="og-bar"><i style="width:${persen}%"></i></div>` : '';
+      return `<div class="og-type"><div class="og-type-head"><div><strong>${escapeHtml(jenis.nama)}</strong><small>${jenis.harga ? rupiah(jenis.harga) : 'Gratis'} · ${jenis.terisi}${jenis.kuota ? ' / ' + jenis.kuota : ''} terisi</small></div>${jenis.ditutup ? pill('Ditutup', 'bad') : pill('Dibuka', 'ok')}</div>${bar}${jamJenisHtml(acara, jenis)}<button class="button-secondary button-small" type="button" data-org="toggle-type" data-type="${jenis.id}" data-closed="${jenis.ditutup ? 1 : 0}"${acara.dibatalkan ? ' disabled' : ''}>${jenis.ditutup ? 'Buka pendaftaran' : 'Tutup pendaftaran'}</button></div>`;
+    }).join('')
     : '<p class="muted">Acara ini tidak memakai jenis pendaftaran.</p>';
-  const refund = acara.aturan_refund ? `<h4>Aturan refund</h4><p class="muted">${escapeHtml(acara.aturan_refund)}</p>` : '';
+  const refund = acara.aturan_refund ? `<section class="og-panel"><h3>Aturan refund</h3><p class="muted">${escapeHtml(acara.aturan_refund)}</p></section>` : '';
   const edit = acara.dibatalkan ? ''
     : editLocked(acara)
-      ? `<h4>Edit acara</h4><p class="muted">Edit dikunci ${JAM_KUNCI_EDIT} jam sebelum acara mulai.</p>`
-      : `<h4>Edit acara</h4><button class="button-secondary" type="button" data-org="edit">Edit informasi acara</button><p class="muted org-note">Jenis pendaftaran tidak bisa diubah setelah terbit. Pendaftar lama tetap memakai data dan harga lama.</p>`;
+      ? `<section class="og-panel"><h3>Informasi acara</h3><p class="muted">Edit dikunci ${JAM_KUNCI_EDIT} jam sebelum acara mulai.</p></section>`
+      : `<section class="og-panel"><h3>Informasi acara</h3><p class="muted">Judul, waktu, tempat, poster, dan deskripsi. Jenis pendaftaran tidak bisa diubah setelah terbit.</p><button class="button-secondary" type="button" data-org="edit">${icon('edit')}<span>Edit acara</span></button></section>`;
   const cancel = acara.dibatalkan
-    ? '<p class="muted">Acara ini sudah dibatalkan. Tiket yang terbit menjadi hangus. Kamu bertanggung jawab mengembalikan uang peserta yang sudah membayar.</p><button class="button-danger" type="button" data-org="delete">Hapus acara</button>'
-    : '<button class="button-danger" type="button" data-org="cancel">Batalkan acara</button><p class="muted org-note">Acara bisa dihapus setelah dibatalkan.</p>';
-  return `<h4>Jenis pendaftaran</h4>${types}${refund}${edit}<h4>Pembatalan</h4>${cancel}`;
+    ? '<p class="muted">Acara ini sudah dibatalkan dan tiketnya hangus. Kamu bertanggung jawab mengembalikan uang peserta yang sudah membayar.</p><button class="button-danger" type="button" data-org="delete">Hapus acara</button>'
+    : '<p class="muted">Tiket yang terbit akan hangus, dan kamu wajib mengembalikan uang peserta. Acara bisa dihapus setelah dibatalkan.</p><button class="button-danger" type="button" data-org="cancel">Batalkan acara</button>';
+  return `<section class="og-panel"><h3>Jenis pendaftaran</h3><div class="og-types">${types}</div></section>${edit}${refund}<section class="og-panel is-danger"><h3>Zona berbahaya</h3>${cancel}</section>`;
 }
 
 function manageHtml(acara) {
-  const waktu = formatAcara(acara.mulai_pada, acara.zona_waktu);
-  const tabs = [['pendaftar', 'Pendaftar'], ['cekin', 'Cek-in'], ['pengaturan', 'Pengaturan']];
+  const w = formatAcaraPendek(acara.mulai_pada, acara.zona_waktu);
+  const semua = manageData.pendaftar;
+  const menunggu = semua.filter(reg => reg.status === 'menunggu_approval').length;
+  const disetujui = semua.filter(reg => reg.status === 'disetujui');
+  const cekin = disetujui.filter(reg => reg.cekin_pada).length;
+  const tabs = [['pendaftar', 'Pendaftar', menunggu], ['cekin', 'Cek-in', 0], ['pengaturan', 'Pengaturan', 0]];
   const body = manageTab === 'cekin' ? cekinHtml(acara) : manageTab === 'pengaturan' ? pengaturanHtml(acara) : pendaftarHtml(acara);
-  return `<div class="org-manage"><button class="org-back" type="button" data-org="back">← Semua acara</button><h2>${escapeHtml(acara.judul)}</h2><p class="muted">${escapeHtml(waktu.full)} · ${escapeHtml(tempat(acara))}</p>${acara.dibatalkan ? '<div class="notice notice-danger">Acara ini dibatalkan.</div>' : ''}<div class="org-tabs" role="tablist">${tabs.map(([key, label]) => `<button type="button" role="tab" class="org-tab${manageTab === key ? ' active' : ''}" aria-selected="${manageTab === key}" data-org="tab" data-tab="${key}">${label}</button>`).join('')}</div><div class="org-body">${body}</div></div>`;
+  const stats = acara.jumlah_jenis
+    ? `<div class="og-mini"><span><b>${semua.length}</b> pendaftar</span><span class="${menunggu ? 'is-wait' : ''}"><b>${menunggu}</b> menunggu</span><span><b>${disetujui.length}</b> disetujui</span><span><b>${cekin}</b> cek-in</span></div>`
+    : '';
+  return `<div class="og-manage">
+    <div class="og-bar-top"><button class="og-back" type="button" data-org="back" aria-label="Kembali ke semua acara">${icon('arrow-back', 'material-icon')}</button><span>Kelola acara</span></div>
+    <div class="og-hero">${thumbHtml(acara, 'og-hero-thumb')}<div class="og-hero-main"><h2>${escapeHtml(acara.judul)}</h2><span class="og-line">${icon('event')}${escapeHtml(w.teks)}</span><span class="og-line">${icon('location')}${escapeHtml(tempat(acara))}</span><span class="og-tags">${statusAcara(acara)}</span></div></div>
+    ${acara.dibatalkan ? '<div class="notice notice-danger og-notice">Acara ini dibatalkan. Tiket yang sudah terbit hangus.</div>' : ''}
+    ${stats}
+    <div class="og-tabs" role="tablist">${tabs.map(([key, label, n]) => `<button type="button" role="tab" class="og-tab${manageTab === key ? ' active' : ''}" aria-selected="${manageTab === key}" data-org="tab" data-tab="${key}">${label}${n ? `<span class="og-tab-count">${n}</span>` : ''}</button>`).join('')}</div>
+    <div class="og-body">${body}</div>
+  </div>`;
 }
 
 export async function renderOrganizer() {
@@ -122,12 +247,15 @@ export async function renderOrganizer() {
   try {
     myEvents = (await api('/penyelenggara/acara')).acara;
     const selected = myEvents.find(item => item.id === manageId);
+    const heading = root.parentElement.querySelector('.page-heading');
     if (!selected) {
-      manageId = null;
+      if (manageId) { manageId = null; syncHash(false); }
+      if (heading) heading.hidden = false;
       root.innerHTML = listHtml();
       return;
     }
     manageData = await api(`/acara/${selected.id}/pendaftar`);
+    if (heading) heading.hidden = true;
     root.innerHTML = manageHtml(selected);
   } catch (error) {
     toast(error.message);
@@ -170,14 +298,19 @@ async function doCheckin(code) {
     document.getElementById('checkinCode')?.focus();
   } else {
     // Perbarui hasil tanpa mematikan kamera.
-    const holder = document.querySelector('.org-result') || document.createElement('div');
-    holder.className = `org-result ${checkinResult.tone}`;
+    const holder = document.querySelector('.og-result') || document.createElement('div');
+    holder.className = `og-result ${checkinResult.tone}`;
+    holder.setAttribute('role', 'status');
     holder.innerHTML = `<strong>${escapeHtml(checkinResult.title)}</strong><span>${escapeHtml(checkinResult.detail)}</span>`;
-    if (!holder.isConnected) document.querySelector('.org-note')?.after(holder);
+    if (!holder.isConnected) document.querySelector('.og-code')?.after(holder);
   }
 }
 
 let scanState = null;
+let scanStarting = false;
+
+/** Sama dengan HURUF_KODE di server/aturan.js: 6 karakter tanpa O/0, I/1/L. */
+const POLA_KODE = /^[A-HJKMNP-Z2-9]{6}$/;
 
 function loadJsQR() {
   if (window.jsQR) return Promise.resolve(window.jsQR);
@@ -190,54 +323,148 @@ function loadJsQR() {
   });
 }
 
+/**
+ * Pembaca QR: BarcodeDetector bawaan browser kalau ada (Chrome Android, cepat dan tahan silau),
+ * selain itu jsQR. Untuk jsQR gambar diperkecil dulu: frame kamera penuh terlalu lambat di HP.
+ * crop = true: ambil kotak tengah saja, sama dengan yang terlihat di jendela kamera.
+ */
+async function buatPembaca() {
+  if ('BarcodeDetector' in window) {
+    try {
+      if ((await BarcodeDetector.getSupportedFormats()).includes('qr_code')) {
+        const detector = new BarcodeDetector({ formats: ['qr_code'] });
+        return async source => (await detector.detect(source))[0]?.rawValue || '';
+      }
+    } catch { /* jatuh ke jsQR */ }
+  }
+  const jsQR = await loadJsQR();
+  const canvas = document.createElement('canvas');
+  const context = canvas.getContext('2d', { willReadFrequently: true });
+  let balik = false;
+  return async (source, { crop = true, maks = 640, inversi } = {}) => {
+    const w = source.videoWidth || source.naturalWidth || source.width;
+    const h = source.videoHeight || source.naturalHeight || source.height;
+    const sw = crop ? Math.min(w, h) : w;
+    const sh = crop ? Math.min(w, h) : h;
+    const skala = Math.min(1, maks / Math.max(sw, sh));
+    canvas.width = Math.round(sw * skala);
+    canvas.height = Math.round(sh * skala);
+    context.drawImage(source, (w - sw) / 2, (h - sh) / 2, sw, sh, 0, 0, canvas.width, canvas.height);
+    // Bergantian biasa / terbalik tiap frame, supaya QR putih-di-atas-hitam juga terbaca tanpa memperlambat.
+    balik = !balik;
+    const hasil = jsQR(context.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height,
+      { inversionAttempts: inversi || (balik ? 'dontInvert' : 'onlyInvert') });
+    return hasil?.data || '';
+  };
+}
+
+function scanStatus(text, tone = '') {
+  const el = document.querySelector('.og-scan-status');
+  if (!el) return;
+  el.textContent = text;
+  el.dataset.tone = tone;
+}
+
+/** Proses satu hasil baca. Kode yang sama tidak diproses ulang dalam 3 detik. */
+function terimaKode(raw) {
+  const code = raw.trim().toUpperCase();
+  if (!code || !scanState) return;
+  if (code === scanState.last && Date.now() - scanState.lastAt < 3000) return;
+  scanState.last = code;
+  scanState.lastAt = Date.now();
+  if (!POLA_KODE.test(code)) {
+    scanStatus('QR terbaca, tapi bukan tiket EventArt', 'bad');
+    navigator.vibrate?.([40, 40, 40]);
+    return;
+  }
+  const box = document.querySelector('.og-viewfinder');
+  box?.classList.remove('is-hit');
+  void box?.offsetWidth;
+  box?.classList.add('is-hit');
+  scanStatus(`Kode ${code} terbaca`, 'ok');
+  doCheckin(code);
+}
+
 async function startScan() {
-  if (scanState) return;
-  if (!navigator.mediaDevices?.getUserMedia) return toast('Kamera butuh HTTPS atau browser yang mendukung');
+  if (scanState || scanStarting) return;
+  if (!navigator.mediaDevices?.getUserMedia) {
+    return toast(window.isSecureContext ? 'Browser ini tidak bisa membuka kamera. Pakai "Pindai dari foto".' : 'Kamera butuh HTTPS. Pakai "Pindai dari foto" atau ketik kodenya.');
+  }
   let stream;
+  scanStarting = true;
   try {
-    const jsQR = await loadJsQR();
-    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+    const baca = await buatPembaca();
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }
+    });
+    const [track] = stream.getVideoTracks();
+    // Fokus otomatis terus-menerus kalau kamera mendukung; abaikan kalau tidak.
+    track?.applyConstraints?.({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
     const box = document.querySelector('.org-video');
+    // Penyelenggara sudah pindah tab/halaman selagi izin kamera diproses: matikan lagi kameranya.
+    if (!box) { stream.getTracks().forEach(track => track.stop()); return; }
     const video = box.querySelector('video');
     video.srcObject = stream;
     await video.play();
     box.hidden = false;
-    const canvas = document.createElement('canvas');
-    const context = canvas.getContext('2d', { willReadFrequently: true });
-    scanState = { stream, last: '', lastAt: 0, frame: 0 };
-    const tick = () => {
-      if (!scanState) return;
-      if (video.readyState >= 2) {
-        canvas.width = video.videoWidth;
-        canvas.height = video.videoHeight;
-        context.drawImage(video, 0, 0);
-        const found = jsQR(context.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height, { inversionAttempts: 'dontInvert' });
-        const code = found?.data?.trim().toUpperCase();
-        // Kode yang sama tidak diproses ulang dalam 3 detik.
-        if (code && (code !== scanState.last || Date.now() - scanState.lastAt > 3000)) {
-          scanState.last = code;
-          scanState.lastAt = Date.now();
-          doCheckin(code);
-        }
+    document.querySelector('[data-org="scan"]')?.setAttribute('hidden', '');
+    box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    scanState = { stream, last: '', lastAt: 0, timer: 0 };
+    scanStatus('Arahkan QR ke dalam kotak');
+    const loop = async () => {
+      if (!scanState || scanState.stream !== stream) return;
+      if (video.readyState >= 2 && !checking) {
+        try { terimaKode(await baca(video)); } catch { /* frame rusak, lanjut */ }
       }
-      scanState.frame = requestAnimationFrame(tick);
+      if (scanState?.stream === stream) scanState.timer = setTimeout(loop, 90);
     };
-    tick();
+    loop();
   } catch (error) {
     stream?.getTracks().forEach(track => track.stop());
-    toast(error.name === 'NotAllowedError' ? 'Izin kamera ditolak' : (error.message || 'Kamera tidak bisa dibuka'));
+    const pesan = error.name === 'NotAllowedError' ? 'Izin kamera ditolak. Izinkan kamera di pengaturan browser.'
+      : error.name === 'NotFoundError' ? 'Kamera tidak ditemukan. Pakai "Pindai dari foto".'
+      : error.name === 'NotReadableError' ? 'Kamera sedang dipakai aplikasi lain'
+      : (error.message || 'Kamera tidak bisa dibuka');
+    toast(pesan);
+  } finally {
+    scanStarting = false;
   }
 }
 
 function stopScan() {
   if (!scanState) return;
-  cancelAnimationFrame(scanState.frame);
+  clearTimeout(scanState.timer);
   scanState.stream.getTracks().forEach(track => track.stop());
   scanState = null;
   const box = document.querySelector('.org-video');
   if (box) box.hidden = true;
+  document.querySelector('[data-org="scan"]')?.removeAttribute('hidden');
 }
 export { stopScan };
+
+/** Baca QR dari foto (galeri atau kamera HP), untuk browser tanpa akses kamera langsung. */
+async function scanFromPhoto(file) {
+  if (!file) return;
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const baca = await buatPembaca();
+    // Foto: seluruh gambar dipakai (QR belum tentu di tengah), dicoba di dua ukuran.
+    let raw = await baca(img, { crop: false, maks: 1000, inversi: 'attemptBoth' });
+    if (!raw) raw = await baca(img, { crop: false, maks: 500, inversi: 'attemptBoth' });
+    const code = raw.trim().toUpperCase();
+    if (!code) return toast('QR tidak ditemukan di foto. Coba foto lebih dekat dan tidak buram.');
+    if (!POLA_KODE.test(code)) return toast('QR terbaca, tapi bukan tiket EventArt');
+    await doCheckin(code);
+  } catch {
+    toast('Foto tidak bisa dibaca');
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
 
 /* ---------- Aksi ---------- */
 
@@ -248,12 +475,19 @@ async function onOrganizerClick(event) {
   const acara = selectedEvent();
 
   if (action === 'create') return openEventForm();
-  if (action === 'manage') { manageId = Number(target.dataset.id); manageTab = 'pendaftar'; checkinResult = null; return renderOrganizer(); }
-  if (action === 'back') { manageId = null; checkinResult = null; return renderOrganizer(); }
-  if (action === 'tab') { manageTab = target.dataset.tab; checkinResult = null; stopScan(); document.getElementById('organizerRoot').innerHTML = manageHtml(acara); return; }
+  if (action === 'manage') { setOrganizerRoute(target.dataset.id); syncHash(); window.scrollTo({ top: 0, behavior: 'instant' }); return renderOrganizer(); }
+  if (action === 'filter') { regFilter = target.dataset.filter; document.getElementById('organizerRoot').innerHTML = manageHtml(acara); return; }
+  if (action === 'back') { setOrganizerRoute(null); syncHash(); window.scrollTo({ top: 0, behavior: 'instant' }); return renderOrganizer(); }
+  if (action === 'tab') { manageTab = target.dataset.tab; checkinResult = null; editJamId = null; syncHash(false); stopScan(); document.getElementById('organizerRoot').innerHTML = manageHtml(acara); return; }
   if (action === 'scan') return startScan();
   if (action === 'scan-stop') return stopScan();
   if (!acara) return;
+  if (action === 'jam-ubah' || action === 'jam-batal') {
+    editJamId = action === 'jam-ubah' ? Number(target.dataset.type) : null;
+    document.getElementById('organizerRoot').innerHTML = manageHtml(acara);
+    if (editJamId) document.getElementById(`jamMulai${editJamId}`)?.focus();
+    return;
+  }
 
   try {
     if (action === 'approve') {
@@ -292,7 +526,23 @@ async function onOrganizerClick(event) {
   window.EventArt.refresh();
 }
 
+async function simpanJam(form) {
+  const button = form.querySelector('[type="submit"]');
+  button.disabled = true;
+  try {
+    await ubah(`/jenis/${form.dataset.type}`, { jam_mulai: form.elements.mulai.value, jam_selesai: form.elements.selesai.value });
+    editJamId = null;
+    toast('Jam kegiatan disimpan');
+    window.EventArt.refresh();
+  } catch (error) {
+    toast(error.message);
+    button.disabled = false;
+  }
+}
+
 function onOrganizerSubmit(event) {
+  const jamForm = event.target.closest('[data-org-form="jam"]');
+  if (jamForm) { event.preventDefault(); return simpanJam(jamForm); }
   const form = event.target.closest('[data-org-form="checkin"]');
   if (!form) return;
   event.preventDefault();
@@ -304,30 +554,91 @@ function onOrganizerSubmit(event) {
 
 let draft = null;
 let provinsiList = [];
-const blankType = () => ({ name: '', quota: '', hasQuota: false, fee: null, fields: [] });
-const blankField = () => ({ label: '', kind: 'teks', required: true, options: '' });
+const blankType = () => ({ name: '', quota: '', hasQuota: false, fee: null, schedule: null, fields: [] });
+const blankField = (preset = {}) => ({ label: '', kind: 'teks', required: true, options: '', ...preset });
 const todayValue = () => new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
+const nilaiForm = id => document.getElementById(id)?.value || '';
+const tombolX = (aksi, label, index) => `<button type="button" class="ce-x" data-ce="${aksi}"${index == null ? '' : ` data-ti="${index}"`} aria-label="${label}">${icon('close')}</button>`;
+
+/** Panel opsional di dalam jenis pendaftaran (jam, biaya, kuota): judul + tombol hapus + isi. */
+const panel = (judul, aksiHapus, labelHapus, index, isi) =>
+  `<div class="ce-panel"><div class="ce-panel-head"><strong>${judul}</strong>${tombolX(aksiHapus, labelHapus, index)}</div>${isi}</div>`;
+
+function scheduleHtml(type, index) {
+  const zona = nilaiForm('ceZone') || 'WIB';
+  return panel('Jam kegiatan', 'remove-schedule', 'Hapus jam kegiatan', index, `
+    <div class="ce-time-row">
+      <div class="field"><label>Mulai</label><input data-t="start" type="time" required value="${escapeHtml(type.schedule.start)}"></div>
+      <span class="ce-time-sep" aria-hidden="true">sampai</span>
+      <div class="field"><label>Selesai <span class="ce-opt">(opsional)</span></label><input data-t="end" type="time" value="${escapeHtml(type.schedule.end)}"></div>
+    </div>
+    <small class="ce-help">Di hari acara, zona ${escapeHtml(zona)}. Ditampilkan ke peserta di halaman acara dan di tiket.</small>`);
+}
 
 function feeHtml(type, index) {
   const fee = type.fee;
-  return `<div class="ce-fee"><div class="ce-type-head"><strong>Biaya pendaftaran</strong><button type="button" class="ce-x" data-ce="remove-fee" data-ti="${index}" aria-label="Hapus biaya, jadikan gratis">✕</button></div><div class="field"><label>Biaya (Rp)</label><input data-t="price" type="number" min="1" step="1" required value="${escapeHtml(fee.price)}"></div><div class="field"><label>Pendaftaran berbayar ditutup (jam sebelum acara)</label><input data-t="closeHours" type="number" min="1" max="720" step="1" required value="${escapeHtml(fee.closeHours)}"></div><div class="field"><label>Gambar QRIS untuk pembayaran</label><input data-t="qris" type="file" accept="image/*"${fee.qrisFile ? '' : ' required'}><small class="muted">${fee.qrisFile ? 'Dipilih: ' + escapeHtml(fee.qrisFile.name) : 'Peserta membayar lewat QRIS ini, di luar EventArt.'}</small></div></div>`;
+  return panel('Biaya pendaftaran', 'remove-fee', 'Hapus biaya, jadikan gratis', index, `
+    <div class="field-grid two">
+      <div class="field"><label>Biaya (Rp)</label><input data-t="price" type="number" inputmode="numeric" min="1" step="1" required placeholder="Contoh: 35000" value="${escapeHtml(fee.price)}"></div>
+      <div class="field"><label>Tutup pendaftaran</label><div class="ce-suffix"><input data-t="closeHours" type="number" inputmode="numeric" min="1" max="720" step="1" required value="${escapeHtml(fee.closeHours)}"><span>jam sebelum acara</span></div></div>
+    </div>
+    <div class="field"><label>Gambar QRIS untuk pembayaran</label><input data-t="qris" type="file" accept="image/*"${fee.qrisFile ? '' : ' required'}><small class="ce-help">${fee.qrisFile ? 'Dipilih: ' + escapeHtml(fee.qrisFile.name) : 'Peserta membayar lewat QRIS ini di luar EventArt, lalu mengunggah buktinya.'}</small></div>`);
+}
+
+function quotaHtml(type, index) {
+  return panel('Batas kuota', 'remove-quota', 'Hapus batas kuota', index, `
+    <div class="field"><label>Jumlah tempat</label><input data-t="quota" type="number" inputmode="numeric" min="1" step="1" required placeholder="Contoh: 40" value="${escapeHtml(type.quota)}"></div>`);
 }
 
 function fieldRowHtml(field, fieldIndex) {
   const kinds = KINDS.map(([value, label]) => `<option value="${value}"${field.kind === value ? ' selected' : ''}>${label}</option>`).join('');
+  const hint = KINDS.find(([value]) => value === field.kind)?.[2] || '';
   const options = field.kind === 'pilihan'
-    ? `<input data-f="options" placeholder="Pilihan dipisah koma, mis. S, M, L" required value="${escapeHtml(field.options)}">` : '';
-  return `<div class="ce-field" data-fi="${fieldIndex}"><input data-f="label" placeholder="Pertanyaan, mis. Judul karya" required maxlength="60" value="${escapeHtml(field.label)}"><select data-f="kind" aria-label="Tipe jawaban">${kinds}</select>${options}<label class="check-row"><input type="checkbox" data-f="required"${field.required ? ' checked' : ''}><span>Wajib</span></label><button type="button" class="ce-x" data-ce="remove-field" aria-label="Hapus pertanyaan">✕</button></div>`;
+    ? `<div class="field"><label>Pilihan jawaban</label><input data-f="options" required placeholder="Contoh: S, M, L, XL" value="${escapeHtml(field.options)}"><small class="ce-help">Pisahkan dengan koma. Minimal 2 pilihan.</small></div>` : '';
+  return `<div class="ce-q" data-fi="${fieldIndex}">
+    <div class="ce-q-top"><span class="ce-q-num">Pertanyaan ${fieldIndex + 1}</span>${tombolX('remove-field', 'Hapus pertanyaan')}</div>
+    <div class="field"><label>Pertanyaan</label><input data-f="label" required maxlength="60" placeholder="Tulis pertanyaannya di sini" value="${escapeHtml(field.label)}"></div>
+    <div class="ce-q-row">
+      <div class="field"><label>Jenis jawaban</label><select data-f="kind">${kinds}</select></div>
+      <label class="ce-required"><input type="checkbox" data-f="required"${field.required ? ' checked' : ''}><span>Wajib diisi</span></label>
+    </div>
+    <small class="ce-help">${hint}</small>
+    ${options}
+  </div>`;
+}
+
+function questionsHtml(type, index) {
+  const ada = new Set(type.fields.map(field => field.label.trim().toLowerCase()));
+  const penuh = type.fields.length >= MAKS_PERTANYAAN;
+  const saran = penuh ? '' : SARAN_PERTANYAAN
+    .map((item, i) => ada.has(item.label.toLowerCase()) ? '' : `<button type="button" class="ce-chip" data-ce="suggest" data-s="${i}" data-ti="${index}">${icon('add')}${escapeHtml(item.label)}</button>`)
+    .join('');
+  return `<div class="ce-questions">
+    <div class="ce-section-head"><strong>Pertanyaan untuk pendaftar</strong><small class="ce-help">Nama peserta sudah ditanyakan otomatis. Tambahkan hal lain yang perlu kamu ketahui. Boleh dilewati.</small></div>
+    ${type.fields.map(fieldRowHtml).join('')}
+    ${saran ? `<div class="ce-suggest"><span>Contoh cepat</span><div>${saran}</div></div>` : ''}
+    ${penuh ? `<small class="ce-help">Maksimal ${MAKS_PERTANYAAN} pertanyaan.</small>` : `<button type="button" class="ce-add" data-ce="add-field" data-ti="${index}">${icon('add')}<span>Tulis pertanyaan sendiri</span></button>`}
+  </div>`;
 }
 
 function typeHtml(type, index) {
-  const fee = type.fee
-    ? feeHtml(type, index)
-    : `<div class="ce-fee-add"><button type="button" class="button-secondary button-small" data-ce="add-fee" data-ti="${index}">Tambah Biaya Pendaftaran</button><small class="muted">Tanpa biaya, pendaftaran ini gratis (ditutup 24 jam sebelum acara).</small></div>`;
-  const quota = type.hasQuota
-    ? `<div class="ce-fee"><div class="ce-type-head"><strong>Kuota</strong><button type="button" class="ce-x" data-ce="remove-quota" data-ti="${index}" aria-label="Hapus batas kuota">✕</button></div><div class="field"><label>Jumlah tempat</label><input data-t="quota" type="number" min="1" step="1" required value="${escapeHtml(type.quota)}"></div></div>`
-    : `<div class="ce-fee-add"><button type="button" class="button-secondary button-small" data-ce="add-quota" data-ti="${index}">Batasi Kuota</button></div>`;
-  return `<div class="ce-type" data-ti="${index}"><div class="ce-type-head"><strong>Jenis pendaftaran ${index + 1}</strong><button type="button" class="ce-x" data-ce="remove-type" data-ti="${index}" aria-label="Hapus jenis pendaftaran">✕</button></div><div class="field"><label>Nama (mis. Lomba Menggambar, Daftar Stan)</label><input data-t="name" required maxlength="60" value="${escapeHtml(type.name)}"></div>${fee}${quota}<div class="ce-fields">${type.fields.map(fieldRowHtml).join('')}<button type="button" class="button-secondary button-small" data-ce="add-field" data-ti="${index}">Tambah Pertanyaan</button></div></div>`;
+  const addons = [
+    !type.schedule && `<button type="button" class="ce-chip" data-ce="add-schedule" data-ti="${index}">${icon('add')}Jam kegiatan</button>`,
+    !type.fee && `<button type="button" class="ce-chip" data-ce="add-fee" data-ti="${index}">${icon('add')}Biaya</button>`,
+    !type.hasQuota && `<button type="button" class="ce-chip" data-ce="add-quota" data-ti="${index}">${icon('add')}Batas kuota</button>`
+  ].filter(Boolean).join('');
+  const ringkas = [
+    type.schedule ? '' : 'Tanpa jam khusus (mengikuti jam acara)',
+    type.fee ? '' : 'gratis, ditutup 24 jam sebelum acara',
+    type.hasQuota ? '' : 'tanpa batas kuota'
+  ].filter(Boolean).join(', ');
+  return `<div class="ce-type" data-ti="${index}">
+    <div class="ce-type-head"><strong>Jenis pendaftaran ${index + 1}</strong>${tombolX('remove-type', 'Hapus jenis pendaftaran', index)}</div>
+    <div class="field"><label>Nama</label><input data-t="name" required maxlength="60" placeholder="Contoh: Lomba Menggambar, Daftar Stan" value="${escapeHtml(type.name)}"></div>
+    ${type.schedule ? scheduleHtml(type, index) : ''}${type.fee ? feeHtml(type, index) : ''}${type.hasQuota ? quotaHtml(type, index) : ''}
+    ${addons ? `<div class="ce-addons"><div>${addons}</div>${ringkas ? `<small class="ce-help">${ringkas.charAt(0).toUpperCase() + ringkas.slice(1)}.</small>` : ''}</div>` : ''}
+    ${questionsHtml(type, index)}
+  </div>`;
 }
 
 function renderTypes() {
@@ -386,6 +697,8 @@ export async function openEventForm(acara = null) {
     document.getElementById('ceRefund').required = draft.editHasFee;
   } else renderTypes();
   document.getElementById('ceProvince').addEventListener('change', loadCities);
+  // Catatan zona di panel "Jam kegiatan" ikut berubah kalau zona acara diganti.
+  document.getElementById('ceZone').addEventListener('change', () => { if (draft?.types.some(type => type.schedule)) renderTypes(); });
   loadCities();
   openModal('createEventModal');
 }
@@ -402,6 +715,7 @@ function onDraftInput(event) {
     const key = input.dataset.t;
     if (key === 'qris') { if (type.fee) type.fee.qrisFile = input.files?.[0] || null; }
     else if ((key === 'price' || key === 'closeHours') && type.fee) type.fee[key] = input.value;
+    else if ((key === 'start' || key === 'end') && type.schedule) type.schedule[key] = input.value;
     else if (key === 'name' || key === 'quota') type[key] = input.value;
     return;
   }
@@ -417,19 +731,35 @@ function onDraftInput(event) {
   }
 }
 
+/** Fokus ke isian yang baru muncul, supaya penyelenggara langsung tahu harus mengisi di mana. */
+function focusIn(typeIndex, selector) {
+  const el = document.querySelector(`.ce-type[data-ti="${typeIndex}"] ${selector}`);
+  el?.focus({ preventScroll: true });
+  el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+}
+
 function onDraftClick(event) {
   const button = event.target.closest('[data-ce]');
   if (!button || !draft) return;
   const typeIndex = Number(button.dataset.ti ?? button.closest('.ce-type')?.dataset.ti);
   const type = draft.types[typeIndex];
   switch (button.dataset.ce) {
-    case 'add-type': draft.types.push(blankType()); renderTypes(); break;
+    case 'add-type': draft.types.push(blankType()); renderTypes(); focusIn(draft.types.length - 1, '[data-t="name"]'); break;
     case 'remove-type': draft.types.splice(typeIndex, 1); renderTypes(); break;
-    case 'add-fee': if (type) { type.fee = { price: '', closeHours: '12', qrisFile: null }; renderTypes(); } break;
+    case 'add-schedule': if (type) { type.schedule = { start: nilaiForm('ceTime'), end: '' }; renderTypes(); focusIn(typeIndex, '[data-t="start"]'); } break;
+    case 'remove-schedule': if (type) { type.schedule = null; renderTypes(); } break;
+    case 'add-fee': if (type) { type.fee = { price: '', closeHours: '12', qrisFile: null }; renderTypes(); focusIn(typeIndex, '[data-t="price"]'); } break;
     case 'remove-fee': if (type) { type.fee = null; renderTypes(); } break;
-    case 'add-quota': if (type) { type.hasQuota = true; renderTypes(); } break;
+    case 'add-quota': if (type) { type.hasQuota = true; renderTypes(); focusIn(typeIndex, '[data-t="quota"]'); } break;
     case 'remove-quota': if (type) { type.hasQuota = false; type.quota = ''; renderTypes(); } break;
-    case 'add-field': if (type) { type.fields.push(blankField()); renderTypes(); } break;
+    case 'add-field':
+      if (type && type.fields.length < MAKS_PERTANYAAN) { type.fields.push(blankField()); renderTypes(); focusIn(typeIndex, `.ce-q[data-fi="${type.fields.length - 1}"] [data-f="label"]`); }
+      break;
+    case 'suggest': {
+      const preset = SARAN_PERTANYAAN[Number(button.dataset.s)];
+      if (type && preset && type.fields.length < MAKS_PERTANYAAN) { type.fields.push(blankField(preset)); renderTypes(); }
+      break;
+    }
     case 'remove-field': {
       const index = Number(button.closest('[data-fi]')?.dataset.fi);
       if (type && Number.isInteger(index)) { type.fields.splice(index, 1); renderTypes(); }
@@ -443,7 +773,13 @@ function onDraftClick(event) {
 async function buildTypes() {
   const result = [];
   for (const type of draft.types) {
-    const jenis = { nama: type.name.trim(), kuota: type.hasQuota ? type.quota : null, harga: null, pertanyaan: [] };
+    const jenis = {
+      nama: type.name.trim(), kuota: type.hasQuota ? type.quota : null, harga: null, pertanyaan: [],
+      jam_mulai: type.schedule?.start || null, jam_selesai: type.schedule?.end || null
+    };
+    if (jenis.jam_selesai && jenis.jam_mulai && jenis.jam_selesai <= jenis.jam_mulai) {
+      throw new Error(`Jam selesai "${jenis.nama}" harus setelah jam mulai`);
+    }
     if (type.fee) {
       jenis.harga = Number(type.fee.price);
       jenis.tutup_jam_sebelum = Number(type.fee.closeHours);
@@ -499,6 +835,12 @@ export function initOrganizer() {
   const root = document.getElementById('organizerRoot');
   root?.addEventListener('click', onOrganizerClick);
   root?.addEventListener('submit', onOrganizerSubmit);
+  root?.addEventListener('change', event => {
+    const input = event.target.closest('[data-org-file="qr"]');
+    if (!input) return;
+    scanFromPhoto(input.files?.[0]);
+    input.value = '';
+  });
   const form = document.getElementById('createEventForm');
   form?.addEventListener('click', onDraftClick);
   form?.addEventListener('input', onDraftInput);

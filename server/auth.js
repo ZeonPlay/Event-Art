@@ -5,7 +5,7 @@ import { galat } from './galat.js';
 const NAMA_COOKIE = 'ea_sesi';
 const UMUR_SESI_HARI = 30;
 
-export { hashSandi, cocokSandi, cekSandiBaru, sandiAcak } from './sandi.js';
+export { hashSandi, cocokSandi, cekSandiBaru } from './sandi.js';
 
 /* ---------- Sesi ---------- */
 

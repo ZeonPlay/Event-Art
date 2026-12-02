@@ -76,14 +76,14 @@ try {
     await QRCode.toString('CONTOH QRIS EVENTART - BUKAN PEMBAYARAN SUNGGUHAN', { type: 'svg', margin: 2 }));
 
   const cosplay = await conn.query(
-    'INSERT INTO jenis_pendaftaran (acara_id, nama, harga, kuota, tutup_jam_sebelum, qris_path) VALUES (?, ?, 35000, 40, 12, ?)', [otaku.acara, 'Lomba Cosplay Solo', qris]);
+    'INSERT INTO jenis_pendaftaran (acara_id, nama, harga, kuota, tutup_jam_sebelum, jam_mulai, jam_selesai, qris_path) VALUES (?, ?, 35000, 40, 12, \'13:00\', \'15:30\', ?)', [otaku.acara, 'Lomba Cosplay Solo', qris]);
   await conn.query("INSERT INTO pertanyaan (jenis_pendaftaran_id, label, tipe, wajib, urutan) VALUES (?, 'Karakter yang dibawakan', 'teks', TRUE, 1)", [cosplay.insertId]);
   const ukuran = await conn.query("INSERT INTO pertanyaan (jenis_pendaftaran_id, label, tipe, wajib, urutan) VALUES (?, 'Kategori', 'pilihan', TRUE, 2)", [cosplay.insertId]);
   for (const [i, t] of ['Anime', 'Game', 'Original'].entries()) {
     await conn.query('INSERT INTO opsi_pertanyaan (pertanyaan_id, teks, urutan) VALUES (?, ?, ?)', [ukuran.insertId, t, i + 1]);
   }
   await conn.query('INSERT INTO jenis_pendaftaran (acara_id, nama, harga, kuota, tutup_jam_sebelum, qris_path) VALUES (?, ?, 100000, 20, 24, ?)', [otaku.acara, 'Daftar Stan Kreator', qris]);
-  await conn.query('INSERT INTO jenis_pendaftaran (acara_id, nama, kuota) VALUES (?, ?, 30)', [otaku.acara, 'Lomba Menggambar (gratis)']);
+  await conn.query("INSERT INTO jenis_pendaftaran (acara_id, nama, kuota, jam_mulai) VALUES (?, ?, 30, '10:00')", [otaku.acara, 'Lomba Menggambar (gratis)']);
 
   const pos = async (penulis, isi, kat, menit) =>
     (await conn.query('INSERT INTO postingan (pengguna_id, kategori_id, isi, dibuat_pada) VALUES (?, ?, ?, ?)',
