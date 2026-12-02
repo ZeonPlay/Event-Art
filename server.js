@@ -208,7 +208,7 @@ function registrationTypes(input) {
       fields: fields.map((field, index) => {
         const label = clean(field.label, 60);
         const type = ['teks', 'angka', 'pilihan', 'checkbox'].includes(field.type) ? field.type : 'teks';
-        const options = Array.isArray(field.options) ? field.options.map(x => clean(x, 80)).filter(Boolean).slice(0, 20) : [];
+        const options = Array.isArray(field.options) ? [...new Set(field.options.map(x => clean(x, 80)).filter(Boolean))].slice(0, 20) : [];
         if (!label) fail(400, 'Label pertanyaan ke-' + (index + 1) + ' wajib diisi.');
         if (['pilihan','checkbox'].includes(type) && options.length < 2) fail(400, 'Pertanyaan pilihan perlu minimal dua opsi.');
         return { label, type, required: field.required !== false, options };
