@@ -6,7 +6,7 @@ CREATE DATABASE IF NOT EXISTS eventart
   CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE eventart;
 
-CREATE TABLE IF NOT EXISTS IF NOT EXISTS pengguna (
+CREATE TABLE IF NOT EXISTS pengguna (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   nama VARCHAR(60) NOT NULL,
   username VARCHAR(24) NOT NULL UNIQUE,
@@ -118,6 +118,7 @@ CREATE TABLE IF NOT EXISTS opsi_pertanyaan (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   field_id INT UNSIGNED NOT NULL,
   teks VARCHAR(80) NOT NULL,
+  UNIQUE KEY uq_option_text (field_id, teks),
   CONSTRAINT fk_event_field_options FOREIGN KEY (field_id) REFERENCES pertanyaan_pendaftaran(id)
 ) ENGINE=InnoDB;
 
