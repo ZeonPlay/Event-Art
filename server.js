@@ -399,7 +399,6 @@ app.post('/api/events/:id/cancel', signedIn, csrf, route(async (req, res) => {
   try {
     await conn.beginTransaction();
     await conn.execute('UPDATE acara SET dibatalkan_pada=NOW(),alasan_pembatalan=? WHERE id=? AND dibatalkan_pada IS NULL', [reason,id]);
-    await conn.execute('UPDATE tiket t JOIN pendaftaran p ON p.id=t.pendaftaran_id JOIN jenis_pendaftaran jt ON jt.id=p.jenis_id SET t.status=\'hangus\' WHERE jt.event_id=? AND t.status=\'valid\'', [id]);
     await conn.commit(); res.json({ ok: true });
   } catch (error) { await conn.rollback(); throw error; }
   finally { conn.release(); }
