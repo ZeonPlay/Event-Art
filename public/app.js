@@ -84,7 +84,7 @@ function shell(content) {
     (state.user ? '<div class="signed-user"><span class="avatar">' + initials + '</span><div class="user-meta"><b>' + name + '</b><small>@' + esc(state.user.username) + '</small></div></div><button class="text-button" data-action="logout">Keluar</button>' :
     '<button class="primary-button full" data-action="open-login">Masuk</button><button class="text-button" data-action="open-register">Buat akun</button>') +
     '</div></aside><main class="main-column"><header class="mobile-header"><a class="brand" href="/" data-go="home"><span class="brand-mark">E</span><span>event<span class="brand-soft">art</span></span></a><button class="icon-button" data-action="theme" aria-label="Ganti tema">◐</button></header>' +
-    '<div class="page-content">' + content + '</div></main><aside class="right-column"><form class="search-box" data-form="search"><span>⌕</span><input name="q" value="' + esc(state.query) + '" placeholder="Cari acara atau postingan"><button aria-label="Cari">↵</button></form>' +
+    '<div class="page-content">' + content + '</div></main><aside class="right-column"><form class="search-box" data-form="search"><span>⌕</span><input name="q" value="' + esc(state.query) + '" placeholder="Cari nama acara atau lokasi"><button aria-label="Cari">↵</button></form>' +
     '<section class="side-card"><div class="side-heading"><h3>Acara mendatang</h3><button data-go="explore">Lihat semua</button></div>' + (state.events.slice(0,4).map(e=>'<button class="upcoming-item" data-action="open-event" data-id="' + e.id + '"><b>' + esc(e.title) + '</b><small>' + esc(e.city) + ' · ' + date(e.startsAt) + '</small></button>').join('') || '<p class="muted">Belum ada acara.</p>') + '</section>' +
     '<section class="side-card"><div class="side-heading"><h3>Jelajahi</h3></div><p class="muted">Temukan komunitas musik, seni, pop culture, dan pasar kreatif.</p><button class="outline-button full" data-go="explore">Jelajahi acara</button></section>' +
     '<footer class="side-footer">Tentang EventArt · Panduan komunitas · Privasi<br>© 2026 EventArt</footer></aside></div>';
@@ -104,7 +104,7 @@ function renderFeed() {
   return pageTitle('Ruang komunitas','Cerita, karya, dan acara dari komunitas kreatif.') +
     (state.user ? '<form class="composer" data-form="post"><span class="avatar">' + esc(state.user.name.slice(0,1).toUpperCase()) + '</span><textarea name="text" maxlength="3000" placeholder="Apa yang ingin kamu bagikan?" aria-label="Isi postingan"></textarea><div class="composer-bottom"><label class="file-label">＋ Foto<input type="file" name="image" accept="image/jpeg,image/png,image/webp"></label><button class="primary-button" type="submit">Posting</button></div></form>' :
       '<div class="guest-prompt"><p>Masuk untuk membagikan cerita, menyukai, dan berkomentar.</p><button class="primary-button" data-action="open-login">Masuk / Daftar</button></div>') +
-    '<div class="feed-tabs"><span class="active">Untukmu</span><span>Terbaru</span></div>' +
+    '<div class="feed-tabs"><span class="active">Postingan terbaru</span></div>' +
     (list || '<div class="empty-state"><h3>Belum ada postingan</h3><p>Konten komunitas akan muncul di sini.</p></div>');
 }
 function eventCard(event) {
@@ -117,7 +117,7 @@ function eventCard(event) {
 function renderExplore() {
   const categories = '<button class="chip ' + (!state.category?'active':'') + '" data-category="">Semua</button>' + state.categories.map(c=>'<button class="chip ' + (String(state.category)===String(c.id)?'active':'') + '" data-category="' + c.id + '">' + esc(c.name) + '</button>').join('');
   return pageTitle('Jelajahi acara','Temukan kegiatan kreatif di kampus dan kota-kota Indonesia.') +
-    '<form class="explore-search" data-form="search"><span>⌕</span><input name="q" value="' + esc(state.query) + '" placeholder="Cari nama acara, kota, atau komunitas"><button class="primary-button">Cari</button></form>' +
+    '<form class="explore-search" data-form="search"><span>⌕</span><input name="q" value="' + esc(state.query) + '" placeholder="Cari nama acara atau lokasi"><button class="primary-button">Cari</button></form>' +
     '<div class="chip-row">' + categories + '</div><div class="event-grid">' + (state.events.map(eventCard).join('') || '<div class="empty-state"><h3>Belum ada acara yang cocok</h3><p>Coba kata kunci atau kategori lain.</p></div>') + '</div>';
 }
 function renderTickets() {
@@ -146,7 +146,8 @@ function renderOrganizer() {
         (people.length?people.map(reg=>{
           return '<div class="registration-row"><div><b>' + esc(reg.displayName) + '</b><small>@' + esc(reg.username) + ' · ' + esc(reg.registrationType) + '</small><span class="status">' + labelStatus(reg.status) + '</span>' +
             (reg.proof?'<a href="' + esc(reg.proof) + '" target="_blank" rel="noopener">Lihat bukti bayar</a>':'') +
-            (reg.alasan?'<small>Alasan: ' + esc(reg.alasan) + '</small>':'') + '</div>' +
+            (reg.alasan?'<small>Alasan: ' + esc(reg.alasan) + '</small>':'') +
+            ((reg.answers||[]).length?'<div class="registration-answers">'+reg.answers.map(answer=>'<small><b>'+esc(answer.label)+':</b> '+esc(answer.selectedOptions||answer.value||'—')+'</small>').join('')+'</div>':'') + '</div>' +
             (reg.status==='menunggu_approval'?'<div class="row-actions"><button class="small-button approve" data-action="decision" data-id="' + reg.id + '" data-decision="approve">Setujui</button><button class="small-button danger" data-action="decision" data-id="' + reg.id + '" data-decision="reject">Tolak</button></div>':'') + '</div>';
         }).join(''):'<p class="muted">Belum ada pendaftar.</p>') +
         (event.cancelledAt?'':'<button class="text-button danger-text" data-action="cancel-event" data-id="' + event.id + '">Batalkan acara</button>') +
@@ -255,7 +256,30 @@ async function showTicketQr(id) {
 }
 function createEventDialog() {
   const categoryOptions=state.categories.map(c=>'<option value="' + c.id + '">' + esc(c.name) + '</option>').join('');
-  openDialog('<h2>Buat acara</h2><form class="stack-form" data-form="create-event"><label>Nama acara<input name="title" maxlength="80" required></label><label>Deskripsi<textarea name="description" rows="3" maxlength="10000"></textarea></label><label>Kategori<select name="categoryId" required>' + categoryOptions + '</select></label><label>Mulai pada<input name="startAt" type="datetime-local" required></label><label>Zona waktu<select name="timezone"><option>WIB</option><option>WITA</option><option>WIT</option></select></label><div class="form-grid"><label>Provinsi<input name="province" required></label><label>Kota<input name="city" required></label></div><label>Tempat acara<input name="venue" required></label><label>Aturan refund (opsional)<textarea name="refundPolicy" maxlength="500" rows="2"></textarea></label><label class="check-line"><input name="hasRegistration" type="checkbox" value="1"> Acara ini memiliki pendaftaran / tiket</label><div class="registration-builder" id="registration-builder" hidden><h3>Jenis pendaftaran</h3><label>Nama jenis<input name="typeName" value="Pendaftaran umum"></label><label class="check-line"><input name="paid" type="checkbox" value="1"> Berbayar</label><label>Harga (Rupiah)<input name="price" type="number" min="1" disabled></label><label>QRIS penyelenggara (JPG, PNG, WebP)<input name="qrisImage" type="file" accept="image/jpeg,image/png,image/webp" disabled></label><label>Kuota (kosong = tanpa batas)<input name="quota" type="number" min="1"></label><label>Batas tutup pendaftaran berbayar<input name="closeHours" type="number" min="1" max="720" value="12"></label><p class="muted">Harga dan kuota disimpan per jenis pendaftaran. Form pertanyaan tambahan dapat ditambahkan melalui rancangan database V1.</p></div><button class="primary-button full">Terbitkan acara</button></form>');
+  openDialog('<h2>Buat acara</h2><form class="stack-form" data-form="create-event"><label>Nama acara<input name="title" maxlength="80" required></label><label>Deskripsi<textarea name="description" rows="3" maxlength="10000"></textarea></label><label>Kategori<select name="categoryId" required>' + categoryOptions + '</select></label><label>Mulai pada<input name="startAt" type="datetime-local" required></label><label>Zona waktu<select name="timezone"><option>WIB</option><option>WITA</option><option>WIT</option></select></label><div class="form-grid"><label>Provinsi<input name="province" required></label><label>Kota<input name="city" required></label></div><label>Tempat acara<input name="venue" required></label><label>Aturan refund (opsional)<textarea name="refundPolicy" maxlength="500" rows="2"></textarea></label><label class="check-line"><input name="hasRegistration" type="checkbox" value="1"> Acara ini memiliki pendaftaran / tiket</label><div class="registration-builder" id="registration-builder" hidden><h3>Jenis pendaftaran</h3><label>Nama jenis<input name="typeName" value="Pendaftaran umum"></label><label class="check-line"><input name="paid" type="checkbox" value="1"> Berbayar</label><label>Harga (Rupiah)<input name="price" type="number" min="1" disabled></label><label>QRIS penyelenggara (JPG, PNG, WebP)<input name="qrisImage" type="file" accept="image/jpeg,image/png,image/webp" disabled></label><label>Kuota (kosong = tanpa batas)<input name="quota" type="number" min="1"></label><label>Batas tutup pendaftaran berbayar<input name="closeHours" type="number" min="1" max="720" value="12"></label><div class="question-heading"><h3>Pertanyaan pendaftaran</h3><button type="button" class="small-button" data-action="add-question">＋ Tambah pertanyaan</button></div><div id="question-list"></div><p class="muted">Jenis jawaban: teks, angka, pilih satu, atau pilih beberapa.</p></div><button class="primary-button full">Terbitkan acara</button></form>');
+}
+function addQuestionRow() {
+  const list=document.getElementById('question-list');
+  if (!list) return;
+  if (list.children.length>=20) return notify('Maksimal 20 pertanyaan.');
+  const row=document.createElement('section');
+  row.className='question-builder';
+  row.dataset.question='1';
+  row.innerHTML='<div class="question-heading"><b>Pertanyaan tambahan</b><button type="button" class="text-button danger-text" data-action="remove-question">Hapus</button></div><label>Label pertanyaan<input name="fieldLabel" maxlength="60" required placeholder="Contoh: Nama komunitas"></label><div class="form-grid"><label>Jenis jawaban<select name="fieldType"><option value="teks">Teks</option><option value="angka">Angka</option><option value="pilihan">Pilih satu</option><option value="checkbox">Pilih beberapa</option></select></label><label class="check-line"><input name="fieldRequired" type="checkbox" checked> Wajib diisi</label></div><label data-options hidden>Daftar opsi (satu opsi per baris)<textarea name="fieldOptions" rows="3" placeholder="Opsi pertama&#10;Opsi kedua"></textarea></label>';
+  list.append(row);
+}
+function registrationFieldsHtml(fields) {
+  return (fields||[]).map(field=>{
+    const id=Number(field.id), label=esc(field.label), required=field.required?'required':'';
+    if (field.type==='pilihan') {
+      return '<label>'+label+(field.required?' *':'')+'<select data-answer-field data-field-id="'+id+'" data-field-type="pilihan" '+required+'><option value="">Pilih salah satu</option>'+(field.options||[]).map(option=>'<option value="'+Number(option.id)+'">'+esc(option.label)+'</option>').join('')+'</select></label>';
+    }
+    if (field.type==='checkbox') {
+      return '<fieldset class="answer-group" data-answer-field data-field-id="'+id+'" data-field-type="checkbox" data-required="'+(field.required?'1':'0')+'"><legend>'+label+(field.required?' *':'')+'</legend>'+(field.options||[]).map(option=>'<label><input type="checkbox" value="'+Number(option.id)+'"> '+esc(option.label)+'</label>').join('')+'</fieldset>';
+    }
+    const inputType=field.type==='angka'?'number':'text';
+    return '<label>'+label+(field.required?' *':'')+'<input data-answer-field data-field-id="'+id+'" data-field-type="'+field.type+'" type="'+inputType+'" '+required+' maxlength="2000"></label>';
+  }).join('');
 }
 function verificationDialog() {
   if (!state.user) return openAuth();
@@ -294,6 +318,8 @@ document.addEventListener('click', async event => {
     else if (action==='logout') { await api('/api/auth/logout',{method:'POST',body:{}}); state.user=null; state.csrf=''; state.page='home'; await refresh(); }
     else if (action==='open-post') openPostModal();
     else if (action==='create-event') createEventDialog();
+    else if (action==='add-question') addQuestionRow();
+    else if (action==='remove-question') control.closest('[data-question]')?.remove();
     else if (action==='verification') verificationDialog();
     else if (action==='change-password') changePasswordDialog();
     else if (action==='edit-profile') openDialog('<h2>Edit profil</h2><form class="stack-form" data-form="profile"><label>Nama<input name="name" value="' + esc(state.user.name) + '" required></label><label>Bio<input name="bio" maxlength="160" value="' + esc(state.user.bio||'') + '"></label><button class="primary-button">Simpan</button></form>');
@@ -301,7 +327,7 @@ document.addEventListener('click', async event => {
     else if (action==='register-type') {
       const type=state.activeEvent?.registrationTypes.find(t=>String(t.id)===String(id));
       if (!type) return;
-      openDialog('<h2>Daftar acara</h2><p>' + esc(state.activeEvent.title) + ' · ' + esc(type.name) + '</p><p class="muted">' + (type.paid?money(type.price):'Gratis') + '</p><form class="stack-form" data-form="registration" data-type="' + type.id + '"><label>Nama tampil di pendaftaran<input name="displayName" value="' + esc(state.user.name) + '" required></label><button class="primary-button full">Lanjutkan</button></form>');
+      openDialog('<h2>Daftar acara</h2><p>' + esc(state.activeEvent.title) + ' · ' + esc(type.name) + '</p><p class="muted">' + (type.paid?money(type.price):'Gratis') + '</p><form class="stack-form" data-form="registration" data-type="' + type.id + '"><label>Nama tampil di pendaftaran<input name="displayName" value="' + esc(state.user.name) + '" required></label>' + registrationFieldsHtml(type.fields) + '<button class="primary-button full">Lanjutkan</button></form>');
     }
     else if (action==='like' || action==='save') {
       if (!state.user) return openAuth();
@@ -345,6 +371,7 @@ document.addEventListener('click', async event => {
 });
 document.addEventListener('change', event => {
   if (event.target.name==='hasRegistration') document.getElementById('registration-builder').hidden=!event.target.checked;
+  if (event.target.name==='fieldType') { const row=event.target.closest('[data-question]'); const options=row?.querySelector('[data-options]'); if(options) options.hidden=!['pilihan','checkbox'].includes(event.target.value); }
   if (event.target.name==='paid') {
     const form=event.target.closest('form');
     const price=form.querySelector('[name=price]');
@@ -382,7 +409,12 @@ document.addEventListener('submit', async event => {
       await api('/api/posts/'+form.dataset.id+'/comments',{method:'POST',body:{text:values.text}});
       await openComments(form.dataset.id);
     } else if (type==='registration') {
-      const result=await api('/api/registrations',{method:'POST',body:{typeId:Number(form.dataset.type),displayName:values.displayName}});
+      const answers=Array.from(form.querySelectorAll('[data-answer-field]')).map(field=>{
+        const fieldId=Number(field.dataset.fieldId);
+        if (field.dataset.fieldType==='checkbox') return {fieldId,optionIds:Array.from(field.querySelectorAll('input:checked')).map(input=>Number(input.value))};
+        return {fieldId,value:field.value};
+      });
+      const result=await api('/api/registrations',{method:'POST',body:{typeId:Number(form.dataset.type),displayName:values.displayName,answers}});
       const activeType=state.activeEvent.registrationTypes.find(t=>String(t.id)===String(form.dataset.type));
       if (activeType?.paid) {
         openDialog('<h2>Unggah bukti pembayaran</h2><p class="muted">Slot sudah ditahan. Selesaikan pembayaran dan unggah bukti dalam 1 jam.</p>' + (activeType.qrisPath?'<img class="dialog-poster qris-image" src="'+esc(activeType.qrisPath)+'" alt="QRIS pembayaran">':'<p class="notice">Minta QRIS langsung kepada penyelenggara.</p>') + '<form class="stack-form" data-form="proof" data-id="' + result.id + '"><label>Bukti pembayaran<input type="file" name="proof" accept="image/jpeg,image/png,image/webp" required></label><button class="primary-button">Kirim bukti</button></form>');
@@ -400,10 +432,15 @@ document.addEventListener('submit', async event => {
       const paid=hasRegistration && form.querySelector('[name=paid]').checked;
       const qrisFile=form.querySelector('[name=qrisImage]').files[0];
       if (paid && !qrisFile) throw new Error('QRIS wajib diunggah untuk jenis pendaftaran berbayar.');
+      const fields=hasRegistration?Array.from(form.querySelectorAll('[data-question]')).map(row=>{
+        const type=row.querySelector('[name=fieldType]').value;
+        const options=row.querySelector('[name=fieldOptions]').value.split(String.fromCharCode(10)).map(value=>value.trim()).filter(Boolean);
+        return {label:row.querySelector('[name=fieldLabel]').value,type,required:row.querySelector('[name=fieldRequired]').checked,options};
+      }):[];
       const registrationTypes=hasRegistration?[{
         name:values.typeName||'Pendaftaran umum',
         paid:form.querySelector('[name=paid]').checked,
-        price:values.price||null, quota:values.quota||null, closeHours:values.closeHours||12, fields:[]
+        price:values.price||null, quota:values.quota||null, closeHours:values.closeHours||12, fields
       }]:[];
       delete values.qrisImage;
       const created=await api('/api/events',{method:'POST',body:{...values,registrationTypes}});
