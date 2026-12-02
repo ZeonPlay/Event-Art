@@ -258,3 +258,17 @@ textarea { resize: vertical; line-height: 1.5; }
   .dialog-card { max-height: 94vh; padding: 23px 18px; border-radius: 13px; }
   .stats-grid b { font-size: 18px; }
 }
+
+
+/* Dynamic registration question builder */
+.question-heading { display:flex; align-items:center; justify-content:space-between; gap:10px; margin:12px 0 8px; }
+.question-heading h3 { margin:0; }
+.question-builder { display:grid; gap:10px; padding:13px; margin:10px 0; border:1px solid var(--line); border-radius:10px; background:var(--surface); }
+.question-builder .question-heading { margin:0; }
+.question-builder [data-options][hidden] { display:none; }
+.answer-group { display:grid; gap:8px; margin:0; padding:12px; border:1px solid var(--line); border-radius:9px; }
+.answer-group legend { padding:0 5px; color:var(--text); font-size:12px; font-weight:700; }
+.answer-group label { display:flex; align-items:center; gap:8px; color:var(--muted); font-size:12px; }
+.answer-group input { width:auto; }
+.registration-answers { display:grid; gap:4px; margin-top:7px; padding:9px 11px; border-left:2px solid var(--line); }
+.registration-answers small { color:var(--muted); font-size:11px; line-height:1.5; }
