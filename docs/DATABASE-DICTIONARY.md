@@ -29,7 +29,7 @@ Schema memiliki 21 tabel bisnis. Banyaknya tabel bukan ukuran kualitas database.
 | 13 | `bukti_pembayaran` | Path file bukti pembayaran dan waktu unggah | Maksimal satu bukti untuk satu pendaftaran |
 | 14 | `tiket` | Kode tiket, waktu check-in, dan akun petugas check-in | Satu tiket untuk satu pendaftaran disetujui |
 | 15 | `postingan` | Isi postingan komunitas dan tautan opsional ke acara | Milik pengguna |
-| 16 | `media_postingan` | Path file foto/video yang terkait postingan | Milik postingan |
+| 16 | `media_postingan` | Path gambar yang terkait postingan | Milik postingan |
 | 17 | `komentar` | Komentar pengguna pada postingan | Milik pengguna dan postingan |
 | 18 | `suka_postingan` | Catatan akun yang menyukai postingan | Penghubung pengguna dan postingan |
 | 19 | `simpan_postingan` | Catatan akun yang menyimpan postingan | Penghubung pengguna dan postingan |
