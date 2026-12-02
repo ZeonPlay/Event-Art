@@ -1,44 +1,51 @@
-# Catatan migrasi frontend dummy ke Node.js
+# Audit Implementasi EventArt
 
-## Tujuan
+Dokumen ini menggambarkan status source code setelah refactor dasar. Status "terhubung di kode" tidak sama dengan "lulus pengujian". Pengujian end-to-end dengan MariaDB dan browser pada laptop pemilik masih harus dilakukan.
 
-Mengganti prototipe yang sebelumnya menyimpan seluruh state di localStorage menjadi aplikasi server-rendered-static frontend + Express API + MariaDB. Browser menjadi client; otorisasi, status, dan data persisten diputuskan oleh server.
+## Terhubung di source code
 
-## Struktur saat migrasi
+- Registrasi, login, logout, session, hash password, dan ganti password.
+- Role Pengguna, Penyelenggara, Admin, dan Super Admin.
+- Pengajuan dan peninjauan verifikasi Penyelenggara.
+- Pembuatan acara, kategori, satu jenis pendaftaran dari UI, harga, kuota, QRIS.
+- Pertanyaan pendaftaran teks, angka, pilihan satu, dan pilihan beberapa; jawaban peserta disimpan dan dapat dilihat oleh Penyelenggara.
+- Pendaftaran, unggah bukti pembayaran manual, persetujuan/penolakan, tiket, dan check-in dengan kode teks.
+- Postingan foto/teks, suka, komentar, simpan, laporan, dan moderasi dasar.
 
-- server.js: Express API, session, autentikasi, otorisasi role, upload, aturan acara, pendaftaran, tiket, check-in, dan moderasi.
-- database/schema.sql: schema MariaDB dan seed role/kategori.
-- public/index.html, public/app.js, public/app.css: UI yang berkomunikasi dengan API.
-- scripts/create-super-admin.js: bootstrap akun Super Admin tanpa password default.
-- docs/DEPLOYMENT-ARCHLINUX.md: setup MariaDB dan Node.js di Arch Linux.
+## Parsial atau memiliki batasan
 
-## Perubahan keamanan
+- UI hanya membuat satu jenis pendaftaran per acara, meskipun struktur database mendukung lebih dari satu.
+- UI unggah satu foto per postingan, meskipun tabel media dapat menyimpan beberapa media.
+- QRIS dibayar di luar aplikasi. Penyelenggara memeriksa bukti secara manual.
+- Check-in memakai kode; scanner kamera QR belum tersedia.
+- Tindakan admin untuk laporan postingan dan akun tersedia; penanganan khusus laporan acara masih terbatas.
+- Poster acara belum memiliki alur unggah, walaupun kolom path masih disiapkan.
 
-- Password di-hash dengan bcrypt.
-- Session disimpan di MariaDB; cookie HttpOnly, SameSite=Lax, dan Secure pada mode production.
-- Permintaan mutasi memakai token CSRF.
-- Login/register diberi rate limit.
-- Upload hanya menerima JPG/PNG/WebP dan memeriksa file signature, bukan hanya ekstensi.
-- Role ditetapkan server; tidak ada pilihan role dari browser.
-- Query memakai parameter mysql2.
-- Aksi moderasi menyertakan alasan dan dicatat.
+## Belum tersedia
 
-## Perubahan aturan kuota
+- Jawaban berupa unggah file.
+- Edit acara.
+- Verifikasi email, lupa password, dan notifikasi email.
+- Payment gateway, verifikasi transaksi otomatis, dan refund otomatis.
+- Follow, chat, Story, panitia acara, dan aplikasi mobile.
 
-Status menunggu_bayar ikut menahan kuota, bersama menunggu_approval dan disetujui. Pendaftaran mengunci baris jenis pendaftaran dalam transaksi dan database memiliki unique key untuk satu pendaftaran aktif per user dan jenis. Ini memperbaiki rancangan demo yang tidak bisa menjamin kuota lintas browser/perangkat.
+## Catatan normalisasi database
 
-## Fitur V1 yang belum lengkap
+- Nama tabel diseragamkan menggunakan Bahasa Indonesia.
+- `bukti_pembayaran` tidak lagi menyimpan status kedua; status proses pembayaran mengikuti `pendaftaran.status`.
+- `tiket` tidak lagi menyimpan status kedua; status tiket dihitung dari status pendaftaran, pembatalan acara, dan waktu check-in.
+- Relasi banyak-ke-banyak dan daftar opsi dipisahkan ke tabel penghubung.
+- Kamus lengkap dan pembahasan 1NF/2NF/3NF: `DATABASE-DICTIONARY.md`.
 
-- UI seluruh tipe pertanyaan tambahan pada formulir pendaftaran belum disambungkan.
-- QRIS tetap pembayaran manual; aplikasi tidak memverifikasi transaksi.
-- UI check-in memakai kode tiket; pemindaian kamera QR belum ditambahkan.
-- Verifikasi email, lupa password, email SMTP, follow, blokir, panitia, dan fitur versi berikutnya tidak diaktifkan.
-- Pengujian browser end-to-end dan uji beban database belum dijalankan di laptop pemilik.
+## Uji penerimaan yang masih harus dilakukan
 
-## Validasi yang masih harus dilakukan lokal
+1. Import schema baru ke database kosong.
+2. Buat Super Admin, login, lalu ganti password awal.
+3. Daftarkan akun Pengguna dan verifikasi satu akun menjadi Penyelenggara.
+4. Buat acara dengan pertanyaan tambahan.
+5. Daftar sebagai peserta dan isi semua jenis pertanyaan.
+6. Periksa jawaban dari akun Penyelenggara.
+7. Uji pendaftaran berbayar, unggah bukti, approve/reject, tiket, dan check-in.
+8. Uji laporan, moderasi, session setelah restart, dan hak akses file privat.
 
-1. npm run check.
-2. Import schema MariaDB, jalankan bootstrap Super Admin.
-3. npm start dan cek /api/health.
-4. Uji daftar, login, verifikasi penyelenggara, terbitkan acara, pendaftaran, bukti bayar, persetujuan, QR, check-in, dan moderasi dengan dua browser/akun berbeda.
-5. Uji backup dan restore database serta storage/uploads.
+Perintah `npm run check` hanya memeriksa sintaks JavaScript. Perintah tersebut tidak menguji SQL, koneksi database, tampilan browser, atau keseluruhan alur aplikasi.
