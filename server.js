@@ -207,10 +207,10 @@ function registrationTypes(input) {
       name, paid, price, quota, closeHours,
       fields: fields.map((field, index) => {
         const label = clean(field.label, 60);
-        const type = ['teks', 'angka', 'pilihan', 'checkbox', 'file'].includes(field.type) ? field.type : 'teks';
+        const type = ['teks', 'angka', 'pilihan', 'checkbox'].includes(field.type) ? field.type : 'teks';
         const options = Array.isArray(field.options) ? field.options.map(x => clean(x, 80)).filter(Boolean).slice(0, 20) : [];
         if (!label) fail(400, 'Label pertanyaan ke-' + (index + 1) + ' wajib diisi.');
-        if (type === 'pilihan' && options.length < 2) fail(400, 'Pertanyaan pilihan perlu minimal dua opsi.');
+        if (['pilihan','checkbox'].includes(type) && options.length < 2) fail(400, 'Pertanyaan pilihan perlu minimal dua opsi.');
         return { label, type, required: field.required !== false, options };
       })
     };
@@ -510,7 +510,7 @@ app.post('/api/registrations', signedIn, csrf, route(async (req, res) => {
       if (field.tipe==='teks' || field.tipe==='angka') {
         const value = clean(answer?.value,2000);
         if (field.wajib && !value) fail(400,'Pertanyaan wajib belum dijawab.');
-        if (field.tipe==='angka' && value && !/^-?\\d+(?:[.,]\\d+)?$/.test(value)) fail(400,'Jawaban angka tidak valid.');
+        if (field.tipe==='angka' && value && !/^-?\d+(?:[.,]\d+)?$/.test(value)) fail(400,'Jawaban angka tidak valid.');
         if (value) await conn.execute('INSERT INTO jawaban_pendaftaran (pendaftaran_id,field_id,nilai) VALUES (?,?,?)',[result.insertId,field.id,value]);
       } else if (field.tipe==='pilihan' || field.tipe==='checkbox') {
         const rawOptions = field.tipe==='pilihan' ? (answer?.value ? [answer.value] : []) : (Array.isArray(answer?.optionIds) ? answer.optionIds : []);
@@ -597,7 +597,14 @@ app.get('/api/organizer', signedIn, route(async (req,res)=>{
   if (registrations.length) {
     const ids=registrations.map(item=>item.id), marks=ids.map(()=>'?').join(',');
     const [answers]=await db.query(
-      'SELECT a.pendaftaran_id AS registrationId,f.label,a.nilai AS value,GROUP_CONCAT(o.teks ORDER BY o.id SEPARATOR \\', \\') AS selectedOptions FROM jawaban_pendaftaran a JOIN pertanyaan_pendaftaran f ON f.id=a.field_id LEFT JOIN jawaban_opsi ao ON ao.jawaban_id=a.id LEFT JOIN opsi_pertanyaan o ON o.id=ao.opsi_id WHERE a.pendaftaran_id IN ('+marks+') GROUP BY a.id',
+      `SELECT a.pendaftaran_id AS registrationId,f.label,a.nilai AS value,
+       GROUP_CONCAT(o.teks ORDER BY o.id SEPARATOR ', ') AS selectedOptions
+       FROM jawaban_pendaftaran a
+       JOIN pertanyaan_pendaftaran f ON f.id=a.field_id
+       LEFT JOIN jawaban_opsi ao ON ao.jawaban_id=a.id
+       LEFT JOIN opsi_pertanyaan o ON o.id=ao.opsi_id
+       WHERE a.pendaftaran_id IN (${marks})
+       GROUP BY a.id`,
       ids
     );
     const byRegistration=new Map(registrations.map(item=>[item.id,item]));
