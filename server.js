@@ -80,7 +80,7 @@ const userView = user => user ? {
 app.use('/api', route(async (req, res, next) => {
   if (!req.session.userId) return next();
   const [rows] = await db.execute(
-    'SELECT u.id,u.nama,u.username,u.email,u.bio,u.aktif,u.wajib_ganti_sandi,GROUP_CONCAT(r.nama SEPARATOR \',\') AS role_list FROM users u LEFT JOIN user_roles ur ON ur.user_id=u.id LEFT JOIN roles r ON r.id=ur.role_id WHERE u.id=? GROUP BY u.id',
+    'SELECT u.id,u.nama,u.username,u.email,u.bio,u.aktif,u.wajib_ganti_sandi,GROUP_CONCAT(r.nama SEPARATOR \',\') AS role_list FROM pengguna u LEFT JOIN pengguna_peran ur ON ur.user_id=u.id LEFT JOIN peran r ON r.id=ur.role_id WHERE u.id=? GROUP BY u.id',
     [req.session.userId]
   );
   const row = rows[0];
@@ -95,7 +95,7 @@ app.use('/api', route(async (req, res, next) => {
 
 const signedIn = (req, res, next) => {
   if (!req.user) return res.status(401).json({ error: 'Silakan masuk terlebih dahulu.' });
-  if (req.user.wajib_ganti_sandi && req.path !== '/api/auth/change-password') {
+  if (req.user.wajib_ganti_sandi && req.path !== '/auth/change-password') {
     return res.status(428).json({ error: 'Ganti kata sandi awal sebelum menggunakan EventArt.', mustChangePassword: true });
   }
   next();
@@ -162,12 +162,12 @@ async function createSession(req, id) {
   await new Promise((resolve, reject) => req.session.save(error => error ? reject(error) : resolve()));
 }
 async function roleId(conn, name) {
-  const [rows] = await conn.execute('SELECT id FROM roles WHERE nama=?', [name]);
+  const [rows] = await conn.execute('SELECT id FROM peran WHERE nama=?', [name]);
   if (!rows[0]) throw new Error('Role tidak ditemukan. Import database/schema.sql terlebih dahulu.');
   return rows[0].id;
 }
 async function grantRole(conn, userId, name) {
-  await conn.execute('INSERT IGNORE INTO user_roles (user_id,role_id) VALUES (?,?)', [userId, await roleId(conn, name)]);
+  await conn.execute('INSERT IGNORE INTO pengguna_peran (user_id,role_id) VALUES (?,?)', [userId, await roleId(conn, name)]);
 }
 async function ticketCode(conn, registrationId) {
   const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -186,7 +186,7 @@ async function expireUnpaid(conn, typeId = null) {
   await conn.execute(sql, typeId ? [typeId] : []);
 }
 async function ownerOfEvent(eventId) {
-  const [rows] = await db.execute('SELECT pemilik_id FROM events WHERE id=? AND dihapus_pada IS NULL', [eventId]);
+  const [rows] = await db.execute('SELECT pemilik_id FROM acara WHERE id=? AND dihapus_pada IS NULL', [eventId]);
   return rows[0]?.pemilik_id || null;
 }
 function registrationTypes(input) {
@@ -242,7 +242,7 @@ app.post('/api/auth/register', authLimiter, csrf, route(async (req, res) => {
   const conn = await db.getConnection();
   try {
     await conn.beginTransaction();
-    const [result] = await conn.execute('INSERT INTO users (nama,username,email,password_hash) VALUES (?,?,?,?)', [name, username, email, hash]);
+    const [result] = await conn.execute('INSERT INTO pengguna (nama,username,email,password_hash) VALUES (?,?,?,?)', [name, username, email, hash]);
     await grantRole(conn, result.insertId, 'pengguna');
     await conn.commit();
     await createSession(req, result.insertId);
@@ -255,7 +255,7 @@ app.post('/api/auth/register', authLimiter, csrf, route(async (req, res) => {
 }));
 app.post('/api/auth/login', authLimiter, csrf, route(async (req, res) => {
   const identity = clean(req.body.identity, 190).toLowerCase();
-  const [rows] = await db.execute('SELECT id,password_hash,aktif FROM users WHERE email=? OR username=? LIMIT 1', [identity, identity]);
+  const [rows] = await db.execute('SELECT id,password_hash,aktif FROM pengguna WHERE email=? OR username=? LIMIT 1', [identity, identity]);
   const row = rows[0];
   if (!row || !row.aktif || !(await bcrypt.compare(String(req.body.password || ''), row.password_hash))) {
     fail(401, 'Email/username atau kata sandi tidak cocok.');
@@ -272,14 +272,14 @@ app.post('/api/auth/change-password', signedIn, csrf, route(async (req, res) => 
   const oldPassword = String(req.body.oldPassword || '');
   const newPassword = String(req.body.newPassword || '');
   if (newPassword.length < 10 || newPassword.length > 72) fail(400, 'Kata sandi baru harus 10–72 karakter.');
-  const [rows] = await db.execute('SELECT password_hash FROM users WHERE id=?', [req.user.id]);
+  const [rows] = await db.execute('SELECT password_hash FROM pengguna WHERE id=?', [req.user.id]);
   if (!rows[0] || !(await bcrypt.compare(oldPassword, rows[0].password_hash))) fail(400, 'Kata sandi lama tidak cocok.');
-  await db.execute('UPDATE users SET password_hash=?,wajib_ganti_sandi=0 WHERE id=?', [await bcrypt.hash(newPassword, 12), req.user.id]);
+  await db.execute('UPDATE pengguna SET password_hash=?,wajib_ganti_sandi=0 WHERE id=?', [await bcrypt.hash(newPassword, 12), req.user.id]);
   res.json({ ok: true });
 }));
 
 app.get('/api/categories', route(async (req, res) => {
-  const [rows] = await db.execute('SELECT id,nama AS name FROM kategori ORDER BY nama');
+  const [rows] = await db.execute('SELECT id,nama AS name FROM kategori_acara ORDER BY nama');
   res.json(rows);
 }));
 app.get('/api/events', route(async (req, res) => {
@@ -291,7 +291,7 @@ app.get('/api/events', route(async (req, res) => {
   if (q) { where.push('(e.judul LIKE ? OR e.deskripsi LIKE ? OR e.kota LIKE ? OR e.provinsi LIKE ?)'); args.push('%'+q+'%','%'+q+'%','%'+q+'%','%'+q+'%'); }
   if (category) { where.push('e.kategori_id=?'); args.push(category); }
   const [events] = await db.execute(
-    'SELECT e.id,e.judul AS title,e.deskripsi AS description,e.poster_path AS poster,e.mulai_pada AS startsAt,e.zona_waktu AS timezone,e.provinsi AS province,e.kota AS city,e.tempat AS venue,e.dibatalkan_pada AS cancelledAt,c.nama AS category,u.nama AS organizerName,u.username AS organizerUsername FROM events e JOIN kategori c ON c.id=e.kategori_id JOIN users u ON u.id=e.pemilik_id WHERE '+where.join(' AND ')+' ORDER BY e.mulai_pada ASC LIMIT 100',
+    'SELECT e.id,e.judul AS title,e.deskripsi AS description,e.poster_path AS poster,e.mulai_pada AS startsAt,e.zona_waktu AS timezone,e.provinsi AS province,e.kota AS city,e.tempat AS venue,e.dibatalkan_pada AS cancelledAt,c.nama AS category,u.nama AS organizerName,u.username AS organizerUsername FROM acara e JOIN kategori_acara c ON c.id=e.kategori_id JOIN pengguna u ON u.id=e.pemilik_id WHERE '+where.join(' AND ')+' ORDER BY e.mulai_pada ASC LIMIT 100',
     args
   );
   if (events.length) {
@@ -311,7 +311,7 @@ app.get('/api/events/:id', route(async (req, res) => {
   await expireUnpaid(db);
   const id = number(req.params.id);
   const [rows] = await db.execute(
-    'SELECT e.id,e.pemilik_id AS ownerId,e.judul AS title,e.deskripsi AS description,e.poster_path AS poster,e.mulai_pada AS startsAt,e.zona_waktu AS timezone,e.provinsi AS province,e.kota AS city,e.tempat AS venue,e.aturan_refund AS refundPolicy,e.dibatalkan_pada AS cancelledAt,c.id AS categoryId,c.nama AS category,u.nama AS organizerName,u.username AS organizerUsername FROM events e JOIN kategori c ON c.id=e.kategori_id JOIN users u ON u.id=e.pemilik_id AND u.aktif=1 WHERE e.id=? AND e.dihapus_pada IS NULL',
+    'SELECT e.id,e.pemilik_id AS ownerId,e.judul AS title,e.deskripsi AS description,e.poster_path AS poster,e.mulai_pada AS startsAt,e.zona_waktu AS timezone,e.provinsi AS province,e.kota AS city,e.tempat AS venue,e.aturan_refund AS refundPolicy,e.dibatalkan_pada AS cancelledAt,c.id AS categoryId,c.nama AS category,u.nama AS organizerName,u.username AS organizerUsername FROM acara e JOIN kategori_acara c ON c.id=e.kategori_id JOIN pengguna u ON u.id=e.pemilik_id AND u.aktif=1 WHERE e.id=? AND e.dihapus_pada IS NULL',
     [id]
   );
   const event = rows[0];
@@ -322,10 +322,10 @@ app.get('/api/events/:id', route(async (req, res) => {
   );
   for (const type of types) {
     type.paid = Boolean(type.paid); type.closed = Boolean(type.closed);
-    const [fields] = await db.execute('SELECT id,label,tipe AS type,wajib AS required,urutan FROM event_fields WHERE jenis_id=? ORDER BY urutan', [type.id]);
+    const [fields] = await db.execute('SELECT id,label,tipe AS type,wajib AS required,urutan FROM pertanyaan_pendaftaran WHERE jenis_id=? ORDER BY urutan', [type.id]);
     for (const field of fields) {
       field.required = Boolean(field.required);
-      const [options] = await db.execute('SELECT id,teks AS label FROM event_field_opsi WHERE field_id=? ORDER BY id', [field.id]);
+      const [options] = await db.execute('SELECT id,teks AS label FROM opsi_pertanyaan WHERE field_id=? ORDER BY id', [field.id]);
       field.options = options;
     }
     type.fields = fields;
@@ -352,10 +352,10 @@ app.post('/api/events', signedIn, roles('penyelenggara'), csrf, route(async (req
   const conn = await db.getConnection();
   try {
     await conn.beginTransaction();
-    const [cats] = await conn.execute('SELECT id FROM kategori WHERE id=?', [categoryId]);
+    const [cats] = await conn.execute('SELECT id FROM kategori_acara WHERE id=?', [categoryId]);
     if (!cats[0]) fail(400, 'Kategori tidak ditemukan.');
     const [result] = await conn.execute(
-      'INSERT INTO events (pemilik_id,kategori_id,judul,deskripsi,mulai_pada,zona_waktu,provinsi,kota,tempat,aturan_refund) VALUES (?,?,?,?,?,?,?,?,?,?)',
+      'INSERT INTO acara (pemilik_id,kategori_id,judul,deskripsi,mulai_pada,zona_waktu,provinsi,kota,tempat,aturan_refund) VALUES (?,?,?,?,?,?,?,?,?,?)',
       [req.user.id,categoryId,title,description,startAt,timezone,province,city,venue,refund || null]
     );
     const registrationTypeIds = [];
@@ -368,10 +368,10 @@ app.post('/api/events', signedIn, roles('penyelenggara'), csrf, route(async (req
       for (let i = 0; i < type.fields.length; i++) {
         const field = type.fields[i];
         const [fieldResult] = await conn.execute(
-          'INSERT INTO event_fields (jenis_id,label,tipe,wajib,urutan) VALUES (?,?,?,?,?)',
+          'INSERT INTO pertanyaan_pendaftaran (jenis_id,label,tipe,wajib,urutan) VALUES (?,?,?,?,?)',
           [typeResult.insertId,field.label,field.type,field.required?1:0,i+1]
         );
-        for (const option of field.options) await conn.execute('INSERT INTO event_field_opsi (field_id,teks) VALUES (?,?)', [fieldResult.insertId,option]);
+        for (const option of field.options) await conn.execute('INSERT INTO opsi_pertanyaan (field_id,teks) VALUES (?,?)', [fieldResult.insertId,option]);
       }
     }
     await conn.execute('INSERT INTO postingan (user_id,event_id,isi) VALUES (?,?,?)', [req.user.id,result.insertId,'Acara baru: '+title]);
@@ -383,7 +383,7 @@ app.post('/api/events', signedIn, roles('penyelenggara'), csrf, route(async (req
 app.post('/api/registration-types/:id/qris', signedIn, csrf, qrisUpload, route(async (req,res)=>{
   if (!req.file) fail(400,'Pilih gambar QRIS.');
   const id=number(req.params.id);
-  const [rows]=await db.execute('SELECT jt.berbayar,e.pemilik_id FROM jenis_pendaftaran jt JOIN events e ON e.id=jt.event_id WHERE jt.id=?',[id]);
+  const [rows]=await db.execute('SELECT jt.berbayar,e.pemilik_id FROM jenis_pendaftaran jt JOIN acara e ON e.id=jt.event_id WHERE jt.id=?',[id]);
   if (!rows[0]) { await removeUpload(req.file); fail(404,'Jenis pendaftaran tidak ditemukan.'); }
   if (rows[0].pemilik_id!==req.user.id || !rows[0].berbayar) { await removeUpload(req.file); fail(403,'QRIS hanya dapat diatur pemilik pada jenis berbayar.'); }
   await db.execute('UPDATE jenis_pendaftaran SET qris_path=? WHERE id=?',[mediaPath(req.file),id]);
@@ -398,7 +398,7 @@ app.post('/api/events/:id/cancel', signedIn, csrf, route(async (req, res) => {
   const conn = await db.getConnection();
   try {
     await conn.beginTransaction();
-    await conn.execute('UPDATE events SET dibatalkan_pada=NOW() WHERE id=? AND dibatalkan_pada IS NULL', [id]);
+    await conn.execute('UPDATE acara SET dibatalkan_pada=NOW(),alasan_pembatalan=? WHERE id=? AND dibatalkan_pada IS NULL', [reason,id]);
     await conn.execute('UPDATE tiket t JOIN pendaftaran p ON p.id=t.pendaftaran_id JOIN jenis_pendaftaran jt ON jt.id=p.jenis_id SET t.status=\'hangus\' WHERE jt.event_id=? AND t.status=\'valid\'', [id]);
     await conn.commit(); res.json({ ok: true });
   } catch (error) { await conn.rollback(); throw error; }
@@ -408,7 +408,7 @@ app.post('/api/events/:id/cancel', signedIn, csrf, route(async (req, res) => {
 app.get('/api/posts', route(async (req, res) => {
   const uid = req.user?.id || 0;
   const [rows] = await db.execute(
-    'SELECT p.id,p.isi AS text,p.dibuat_pada AS createdAt,u.id AS userId,u.nama AS userName,u.username,ev.id AS eventId,ev.judul AS eventTitle,ev.dibatalkan_pada AS eventCancelledAt,(SELECT COUNT(*) FROM suka s WHERE s.postingan_id=p.id) AS likeCount,(SELECT COUNT(*) FROM komentar c WHERE c.postingan_id=p.id) AS commentCount,EXISTS(SELECT 1 FROM suka s WHERE s.postingan_id=p.id AND s.user_id=?) AS liked,EXISTS(SELECT 1 FROM simpan b WHERE b.postingan_id=p.id AND b.user_id=?) AS saved,(SELECT pm.path FROM postingan_media pm WHERE pm.postingan_id=p.id ORDER BY pm.urutan LIMIT 1) AS image FROM postingan p JOIN users u ON u.id=p.user_id LEFT JOIN events ev ON ev.id=p.event_id WHERE p.tersembunyi=0 AND u.aktif=1 ORDER BY p.dibuat_pada DESC LIMIT 80',
+    'SELECT p.id,p.isi AS text,p.dibuat_pada AS createdAt,u.id AS userId,u.nama AS userName,u.username,ev.id AS eventId,ev.judul AS eventTitle,ev.dibatalkan_pada AS eventCancelledAt,(SELECT COUNT(*) FROM suka_postingan s WHERE s.postingan_id=p.id) AS likeCount,(SELECT COUNT(*) FROM komentar c WHERE c.postingan_id=p.id) AS commentCount,EXISTS(SELECT 1 FROM suka_postingan s WHERE s.postingan_id=p.id AND s.user_id=?) AS liked,EXISTS(SELECT 1 FROM simpan_postingan b WHERE b.postingan_id=p.id AND b.user_id=?) AS saved,(SELECT pm.path FROM media_postingan pm WHERE pm.postingan_id=p.id ORDER BY pm.urutan LIMIT 1) AS image FROM postingan p JOIN pengguna u ON u.id=p.user_id LEFT JOIN acara ev ON ev.id=p.event_id WHERE p.tersembunyi=0 AND u.aktif=1 ORDER BY p.dibuat_pada DESC LIMIT 80',
     [uid,uid]
   );
   res.json(rows.map(row => ({ ...row, liked: Boolean(row.liked), saved: Boolean(row.saved) })));
@@ -420,28 +420,28 @@ app.post('/api/posts', signedIn, csrf, imageUpload, route(async (req, res) => {
   try {
     await conn.beginTransaction();
     const [result] = await conn.execute('INSERT INTO postingan (user_id,isi) VALUES (?,?)', [req.user.id,body]);
-    if (req.file) await conn.execute('INSERT INTO postingan_media (postingan_id,path) VALUES (?,?)', [result.insertId,mediaPath(req.file)]);
+    if (req.file) await conn.execute('INSERT INTO media_postingan (postingan_id,path) VALUES (?,?)', [result.insertId,mediaPath(req.file)]);
     await conn.commit(); res.status(201).json({ id: result.insertId });
   } catch (error) { await conn.rollback(); await removeUpload(req.file); throw error; }
   finally { conn.release(); }
 }));
 app.post('/api/posts/:id/like', signedIn, csrf, route(async (req, res) => {
   const id = number(req.params.id);
-  const [existing] = await db.execute('SELECT 1 FROM suka WHERE postingan_id=? AND user_id=?', [id,req.user.id]);
-  if (existing.length) await db.execute('DELETE FROM suka WHERE postingan_id=? AND user_id=?', [id,req.user.id]);
-  else await db.execute('INSERT IGNORE INTO suka (postingan_id,user_id) VALUES (?,?)', [id,req.user.id]);
+  const [existing] = await db.execute('SELECT 1 FROM suka_postingan WHERE postingan_id=? AND user_id=?', [id,req.user.id]);
+  if (existing.length) await db.execute('DELETE FROM suka_postingan WHERE postingan_id=? AND user_id=?', [id,req.user.id]);
+  else await db.execute('INSERT IGNORE INTO suka_postingan (postingan_id,user_id) VALUES (?,?)', [id,req.user.id]);
   res.json({ liked: !existing.length });
 }));
 app.post('/api/posts/:id/save', signedIn, csrf, route(async (req, res) => {
   const id = number(req.params.id);
-  const [existing] = await db.execute('SELECT 1 FROM simpan WHERE postingan_id=? AND user_id=?', [id,req.user.id]);
-  if (existing.length) await db.execute('DELETE FROM simpan WHERE postingan_id=? AND user_id=?', [id,req.user.id]);
-  else await db.execute('INSERT IGNORE INTO simpan (postingan_id,user_id) VALUES (?,?)', [id,req.user.id]);
+  const [existing] = await db.execute('SELECT 1 FROM simpan_postingan WHERE postingan_id=? AND user_id=?', [id,req.user.id]);
+  if (existing.length) await db.execute('DELETE FROM simpan_postingan WHERE postingan_id=? AND user_id=?', [id,req.user.id]);
+  else await db.execute('INSERT IGNORE INTO simpan_postingan (postingan_id,user_id) VALUES (?,?)', [id,req.user.id]);
   res.json({ saved: !existing.length });
 }));
 app.get('/api/posts/:id/comments', route(async (req, res) => {
   const [rows] = await db.execute(
-    'SELECT c.id,c.isi AS text,c.dibuat_pada AS createdAt,u.nama AS userName,u.username FROM komentar c JOIN users u ON u.id=c.user_id WHERE c.postingan_id=? AND u.aktif=1 ORDER BY c.dibuat_pada ASC LIMIT 100',
+    'SELECT c.id,c.isi AS text,c.dibuat_pada AS createdAt,u.nama AS userName,u.username FROM komentar c JOIN pengguna u ON u.id=c.user_id WHERE c.postingan_id=? AND u.aktif=1 ORDER BY c.dibuat_pada ASC LIMIT 100',
     [number(req.params.id)]
   ); res.json(rows);
 }));
@@ -456,12 +456,12 @@ app.post('/api/posts/:id/comments', signedIn, csrf, route(async (req, res) => {
 app.patch('/api/profile', signedIn, csrf, route(async (req, res) => {
   const name = clean(req.body.name, 60), bio = clean(req.body.bio, 160);
   if (name.length < 2) fail(400, 'Nama minimal dua karakter.');
-  await db.execute('UPDATE users SET nama=?,bio=? WHERE id=?', [name,bio,req.user.id]);
+  await db.execute('UPDATE pengguna SET nama=?,bio=? WHERE id=?', [name,bio,req.user.id]);
   res.json({ ok: true });
 }));
 app.get('/api/profile/:username/posts', route(async (req, res) => {
   const [rows] = await db.execute(
-    'SELECT p.id,p.isi AS text,p.dibuat_pada AS createdAt,u.nama AS userName,u.username,(SELECT pm.path FROM postingan_media pm WHERE pm.postingan_id=p.id ORDER BY pm.urutan LIMIT 1) AS image FROM postingan p JOIN users u ON u.id=p.user_id WHERE u.username=? AND u.aktif=1 AND p.tersembunyi=0 ORDER BY p.dibuat_pada DESC LIMIT 50',
+    'SELECT p.id,p.isi AS text,p.dibuat_pada AS createdAt,u.nama AS userName,u.username,(SELECT pm.path FROM media_postingan pm WHERE pm.postingan_id=p.id ORDER BY pm.urutan LIMIT 1) AS image FROM postingan p JOIN pengguna u ON u.id=p.user_id WHERE u.username=? AND u.aktif=1 AND p.tersembunyi=0 ORDER BY p.dibuat_pada DESC LIMIT 50',
     [clean(req.params.username,24).toLowerCase()]
   ); res.json(rows);
 }));
@@ -475,7 +475,7 @@ app.post('/api/registrations', signedIn, csrf, route(async (req, res) => {
   try {
     await conn.beginTransaction();
     const [rows] = await conn.execute(
-      'SELECT jt.id,jt.event_id,jt.berbayar,jt.harga,jt.kuota,jt.tutup_jam_sebelum,jt.ditutup,jt.qris_path,e.mulai_pada,e.zona_waktu,e.dibatalkan_pada FROM jenis_pendaftaran jt JOIN events e ON e.id=jt.event_id WHERE jt.id=? AND e.dihapus_pada IS NULL FOR UPDATE',
+      'SELECT jt.id,jt.event_id,jt.berbayar,jt.harga,jt.kuota,jt.tutup_jam_sebelum,jt.ditutup,jt.qris_path,e.mulai_pada,e.zona_waktu,e.dibatalkan_pada FROM jenis_pendaftaran jt JOIN acara e ON e.id=jt.event_id WHERE jt.id=? AND e.dihapus_pada IS NULL FOR UPDATE',
       [typeId]
     );
     const type = rows[0];
@@ -496,6 +496,36 @@ app.post('/api/registrations', signedIn, csrf, route(async (req, res) => {
     const status = type.berbayar ? 'menunggu_bayar' : 'menunggu_approval';
     const due = type.berbayar ? sqlDateTime(new Date(Date.now()+3600000)) : null;
     const [result] = await conn.execute('INSERT INTO pendaftaran (jenis_id,user_id,nama_tampil,status,harga_saat_daftar,batas_bayar) VALUES (?,?,?,?,?,?)', [typeId,req.user.id,displayName,status,type.berbayar?type.harga:null,due]);
+    const [fields] = await conn.execute('SELECT id,tipe,wajib FROM pertanyaan_pendaftaran WHERE jenis_id=? ORDER BY urutan',[typeId]);
+    const submitted = Array.isArray(req.body.answers) ? req.body.answers : [];
+    if (submitted.length > 20) fail(400,'Maksimal 20 jawaban tambahan.');
+    const answerMap = new Map();
+    for (const item of submitted) {
+      const fieldId = number(item?.fieldId);
+      if (!fieldId || answerMap.has(fieldId) || !fields.some(field => field.id===fieldId)) fail(400,'Jawaban formulir tidak valid.');
+      answerMap.set(fieldId,item);
+    }
+    for (const field of fields) {
+      const answer = answerMap.get(field.id);
+      if (field.tipe==='teks' || field.tipe==='angka') {
+        const value = clean(answer?.value,2000);
+        if (field.wajib && !value) fail(400,'Pertanyaan wajib belum dijawab.');
+        if (field.tipe==='angka' && value && !/^-?\\d+(?:[.,]\\d+)?$/.test(value)) fail(400,'Jawaban angka tidak valid.');
+        if (value) await conn.execute('INSERT INTO jawaban_pendaftaran (pendaftaran_id,field_id,nilai) VALUES (?,?,?)',[result.insertId,field.id,value]);
+      } else if (field.tipe==='pilihan' || field.tipe==='checkbox') {
+        const rawOptions = field.tipe==='pilihan' ? (answer?.value ? [answer.value] : []) : (Array.isArray(answer?.optionIds) ? answer.optionIds : []);
+        const optionIds = [...new Set(rawOptions.map(number).filter(Boolean))];
+        if (field.wajib && !optionIds.length) fail(400,'Pertanyaan wajib belum dijawab.');
+        if (field.tipe==='pilihan' && optionIds.length>1) fail(400,'Pilih satu opsi saja.');
+        if (optionIds.length) {
+          const marks=optionIds.map(()=>'?').join(',');
+          const [validOptions]=await conn.query('SELECT id FROM opsi_pertanyaan WHERE field_id=? AND id IN ('+marks+')',[field.id,...optionIds]);
+          if (validOptions.length!==optionIds.length) fail(400,'Opsi jawaban tidak sesuai dengan pertanyaan.');
+          const [answerResult]=await conn.execute('INSERT INTO jawaban_pendaftaran (pendaftaran_id,field_id,nilai) VALUES (?,?,NULL)',[result.insertId,field.id]);
+          for (const optionId of optionIds) await conn.execute('INSERT INTO jawaban_opsi (jawaban_id,opsi_id) VALUES (?,?)',[answerResult.insertId,optionId]);
+        }
+      }
+    }
     await conn.commit(); res.status(201).json({ id: result.insertId,status,paymentDueAt: due });
   } catch (error) {
     await conn.rollback();
@@ -515,7 +545,7 @@ app.post('/api/registrations/:id/proof', signedIn, csrf, proofUpload, route(asyn
       await conn.execute('UPDATE pendaftaran SET status=\'kedaluwarsa\' WHERE id=?',[id]);
       await conn.commit(); fail(409,'Batas unggah bukti pembayaran sudah lewat.');
     }
-    await conn.execute('INSERT INTO bukti_bayar (pendaftaran_id,gambar_path) VALUES (?,?)',[id,privatePath(req.file)]);
+    await conn.execute('INSERT INTO bukti_pembayaran (pendaftaran_id,gambar_path) VALUES (?,?)',[id,privatePath(req.file)]);
     await conn.execute('UPDATE pendaftaran SET status=\'menunggu_approval\' WHERE id=?',[id]);
     await conn.commit(); res.status(201).json({ok:true});
   } catch(error) { await conn.rollback(); await removeUpload(req.file); throw error; }
@@ -525,7 +555,7 @@ app.post('/api/registrations/:id/cancel', signedIn, csrf, route(async (req, res)
   const conn=await db.getConnection();
   try {
     await conn.beginTransaction();
-    const [rows]=await conn.execute('SELECT p.id,p.status,EXISTS(SELECT 1 FROM bukti_bayar b WHERE b.pendaftaran_id=p.id) AS hasProof FROM pendaftaran p WHERE p.id=? AND p.user_id=? FOR UPDATE',[number(req.params.id),req.user.id]);
+    const [rows]=await conn.execute('SELECT p.id,p.status,EXISTS(SELECT 1 FROM bukti_pembayaran b WHERE b.pendaftaran_id=p.id) AS hasProof FROM pendaftaran p WHERE p.id=? AND p.user_id=? FOR UPDATE',[number(req.params.id),req.user.id]);
     const reg=rows[0];
     if (!reg || reg.status!=='menunggu_bayar' || reg.hasProof) fail(409,'Pendaftaran hanya bisa dibatalkan sebelum bukti pembayaran diunggah.');
     await conn.execute('UPDATE pendaftaran SET status=? WHERE id=?',['dibatalkan',reg.id]);
@@ -537,13 +567,13 @@ app.post('/api/registrations/:id/cancel', signedIn, csrf, route(async (req, res)
 app.get('/api/tickets', signedIn, route(async (req, res) => {
   await expireUnpaid(db);
   const [rows] = await db.execute(
-    'SELECT t.id,t.kode AS code,t.status,t.cekin_pada AS checkedInAt,p.nama_tampil AS displayName,jt.nama AS registrationType,e.id AS eventId,e.judul AS eventTitle,e.mulai_pada AS startsAt,e.kota AS city,e.tempat AS venue FROM tiket t JOIN pendaftaran p ON p.id=t.pendaftaran_id JOIN jenis_pendaftaran jt ON jt.id=p.jenis_id JOIN events e ON e.id=jt.event_id WHERE p.user_id=? ORDER BY e.mulai_pada ASC',
+    'SELECT t.id,t.kode AS code,CASE WHEN e.dibatalkan_pada IS NOT NULL OR p.status<>\'disetujui\' THEN \'hangus\' WHEN t.cekin_pada IS NOT NULL THEN \'terpakai\' ELSE \'valid\' END AS status,t.cekin_pada AS checkedInAt,p.nama_tampil AS displayName,jt.nama AS registrationType,e.id AS eventId,e.judul AS eventTitle,e.mulai_pada AS startsAt,e.kota AS city,e.tempat AS venue FROM tiket t JOIN pendaftaran p ON p.id=t.pendaftaran_id JOIN jenis_pendaftaran jt ON jt.id=p.jenis_id JOIN acara e ON e.id=jt.event_id WHERE p.user_id=? ORDER BY e.mulai_pada ASC',
     [req.user.id]
   ); res.json(rows);
 }));
 app.get('/api/tickets/:id/qr', signedIn, route(async (req, res) => {
   const [rows] = await db.execute(
-    'SELECT t.kode,t.status,p.user_id,e.pemilik_id FROM tiket t JOIN pendaftaran p ON p.id=t.pendaftaran_id JOIN jenis_pendaftaran jt ON jt.id=p.jenis_id JOIN events e ON e.id=jt.event_id WHERE t.id=?',
+    'SELECT t.kode,CASE WHEN e.dibatalkan_pada IS NOT NULL OR p.status<>\'disetujui\' THEN \'hangus\' WHEN t.cekin_pada IS NOT NULL THEN \'terpakai\' ELSE \'valid\' END AS status,p.user_id,e.pemilik_id FROM tiket t JOIN pendaftaran p ON p.id=t.pendaftaran_id JOIN jenis_pendaftaran jt ON jt.id=p.jenis_id JOIN acara e ON e.id=jt.event_id WHERE t.id=?',
     [number(req.params.id)]
   );
   const ticket=rows[0];
@@ -556,13 +586,23 @@ app.get('/api/organizer', signedIn, route(async (req,res)=>{
   await expireUnpaid(db);
   if (!req.user.roles.includes('penyelenggara')) fail(403,'Akun belum diverifikasi sebagai Penyelenggara.');
   const [events]=await db.execute(
-    'SELECT e.id,e.judul AS title,e.mulai_pada AS startsAt,e.kota AS city,e.dibatalkan_pada AS cancelledAt,(SELECT COUNT(*) FROM pendaftaran p JOIN jenis_pendaftaran jt ON jt.id=p.jenis_id WHERE jt.event_id=e.id AND p.status IN (\'menunggu_bayar\',\'menunggu_approval\',\'disetujui\')) AS occupied FROM events e WHERE e.pemilik_id=? AND e.dihapus_pada IS NULL ORDER BY e.mulai_pada DESC',
+    'SELECT e.id,e.judul AS title,e.mulai_pada AS startsAt,e.kota AS city,e.dibatalkan_pada AS cancelledAt,(SELECT COUNT(*) FROM pendaftaran p JOIN jenis_pendaftaran jt ON jt.id=p.jenis_id WHERE jt.event_id=e.id AND p.status IN (\'menunggu_bayar\',\'menunggu_approval\',\'disetujui\')) AS occupied FROM acara e WHERE e.pemilik_id=? AND e.dihapus_pada IS NULL ORDER BY e.mulai_pada DESC',
     [req.user.id]
   );
   const [registrations]=await db.execute(
-    'SELECT p.id,p.nama_tampil AS displayName,p.status,p.harga_saat_daftar AS price,p.alasan,jt.event_id AS eventId,jt.nama AS registrationType,u.nama AS userName,u.username,b.gambar_path AS proof FROM pendaftaran p JOIN jenis_pendaftaran jt ON jt.id=p.jenis_id JOIN events e ON e.id=jt.event_id JOIN users u ON u.id=p.user_id LEFT JOIN bukti_bayar b ON b.id=(SELECT MAX(b2.id) FROM bukti_bayar b2 WHERE b2.pendaftaran_id=p.id) WHERE e.pemilik_id=? ORDER BY p.dibuat_pada DESC LIMIT 300',
+    'SELECT p.id,p.nama_tampil AS displayName,p.status,p.harga_saat_daftar AS price,p.alasan,jt.event_id AS eventId,jt.nama AS registrationType,u.nama AS userName,u.username,b.gambar_path AS proof FROM pendaftaran p JOIN jenis_pendaftaran jt ON jt.id=p.jenis_id JOIN acara e ON e.id=jt.event_id JOIN pengguna u ON u.id=p.user_id LEFT JOIN bukti_pembayaran b ON b.id=(SELECT MAX(b2.id) FROM bukti_pembayaran b2 WHERE b2.pendaftaran_id=p.id) WHERE e.pemilik_id=? ORDER BY p.dibuat_pada DESC LIMIT 300',
     [req.user.id]
   );
+  for (const registration of registrations) registration.answers=[];
+  if (registrations.length) {
+    const ids=registrations.map(item=>item.id), marks=ids.map(()=>'?').join(',');
+    const [answers]=await db.query(
+      'SELECT a.pendaftaran_id AS registrationId,f.label,a.nilai AS value,GROUP_CONCAT(o.teks ORDER BY o.id SEPARATOR \\', \\') AS selectedOptions FROM jawaban_pendaftaran a JOIN pertanyaan_pendaftaran f ON f.id=a.field_id LEFT JOIN jawaban_opsi ao ON ao.jawaban_id=a.id LEFT JOIN opsi_pertanyaan o ON o.id=ao.opsi_id WHERE a.pendaftaran_id IN ('+marks+') GROUP BY a.id',
+      ids
+    );
+    const byRegistration=new Map(registrations.map(item=>[item.id,item]));
+    for (const answer of answers) byRegistration.get(answer.registrationId)?.answers.push(answer);
+  }
   res.json({events,registrations});
 }));
 app.post('/api/registrations/:id/decision', signedIn, csrf, route(async (req,res)=>{
@@ -572,7 +612,7 @@ app.post('/api/registrations/:id/decision', signedIn, csrf, route(async (req,res
   try {
     await conn.beginTransaction();
     const [rows]=await conn.execute(
-      'SELECT p.id,p.status,p.user_id,jt.event_id,jt.berbayar,e.pemilik_id FROM pendaftaran p JOIN jenis_pendaftaran jt ON jt.id=p.jenis_id JOIN events e ON e.id=jt.event_id WHERE p.id=? FOR UPDATE',[id]
+      'SELECT p.id,p.status,p.user_id,jt.event_id,jt.berbayar,e.pemilik_id FROM pendaftaran p JOIN jenis_pendaftaran jt ON jt.id=p.jenis_id JOIN acara e ON e.id=jt.event_id WHERE p.id=? FOR UPDATE',[id]
     );
     const reg=rows[0];
     if (!reg) fail(404,'Pendaftaran tidak ditemukan.');
@@ -580,15 +620,13 @@ app.post('/api/registrations/:id/decision', signedIn, csrf, route(async (req,res
     if (reg.status!=='menunggu_approval') fail(409,'Pendaftaran tidak sedang menunggu persetujuan.');
     if (decision==='approve') {
       if (reg.berbayar) {
-        const [proof]=await conn.execute('SELECT id FROM bukti_bayar WHERE pendaftaran_id=? AND status=\'menunggu\' ORDER BY id DESC LIMIT 1',[id]);
+        const [proof]=await conn.execute('SELECT id FROM bukti_pembayaran WHERE pendaftaran_id=? LIMIT 1',[id]);
         if (!proof[0]) fail(409,'Belum ada bukti pembayaran yang perlu diperiksa.');
-        await conn.execute('UPDATE bukti_bayar SET status=\'diterima\' WHERE id=?',[proof[0].id]);
       }
       await conn.execute('UPDATE pendaftaran SET status=\'disetujui\',alasan=NULL WHERE id=?',[id]);
       await ticketCode(conn,id);
     } else {
       await conn.execute('UPDATE pendaftaran SET status=\'ditolak\',alasan=? WHERE id=?',[reason,id]);
-      await conn.execute('UPDATE bukti_bayar SET status=\'ditolak\' WHERE pendaftaran_id=? AND status=\'menunggu\'',[id]);
     }
     await conn.commit(); res.json({ok:true});
   } catch(error) { await conn.rollback(); throw error; }
@@ -599,12 +637,12 @@ app.post('/api/events/:id/check-in', signedIn, csrf, route(async (req,res)=>{
   if (!code) fail(400,'Masukkan kode tiket.');
   if (await ownerOfEvent(eventId)!==req.user.id) fail(403,'Hanya pemilik acara yang bisa check-in.');
   const [result]=await db.execute(
-    'UPDATE tiket t JOIN pendaftaran p ON p.id=t.pendaftaran_id JOIN jenis_pendaftaran jt ON jt.id=p.jenis_id SET t.status=\'terpakai\',t.cekin_pada=NOW(),t.cekin_oleh=? WHERE t.kode=? AND jt.event_id=? AND t.status=\'valid\' AND p.status=\'disetujui\'',
+    'UPDATE tiket t JOIN pendaftaran p ON p.id=t.pendaftaran_id JOIN jenis_pendaftaran jt ON jt.id=p.jenis_id JOIN acara e ON e.id=jt.event_id SET t.cekin_pada=NOW(),t.cekin_oleh=? WHERE t.kode=? AND jt.event_id=? AND t.cekin_pada IS NULL AND p.status=\'disetujui\' AND e.dibatalkan_pada IS NULL',
     [req.user.id,code,eventId]
   );
   if (result.affectedRows===1) return res.json({result:'valid',message:'Tiket valid. Check-in berhasil.'});
   const [rows]=await db.execute(
-    'SELECT t.status,t.cekin_pada,p.status AS registrationStatus FROM tiket t JOIN pendaftaran p ON p.id=t.pendaftaran_id JOIN jenis_pendaftaran jt ON jt.id=p.jenis_id WHERE t.kode=? AND jt.event_id=?',
+    'SELECT CASE WHEN e.dibatalkan_pada IS NOT NULL OR p.status<>\'disetujui\' THEN \'hangus\' WHEN t.cekin_pada IS NOT NULL THEN \'terpakai\' ELSE \'valid\' END AS status,t.cekin_pada,p.status AS registrationStatus FROM tiket t JOIN pendaftaran p ON p.id=t.pendaftaran_id JOIN jenis_pendaftaran jt ON jt.id=p.jenis_id JOIN acara e ON e.id=jt.event_id WHERE t.kode=? AND jt.event_id=?',
     [code,eventId]
   );
   if (!rows[0]) return res.status(404).json({result:'unknown',error:'Kode tiket tidak dikenal.'});
@@ -637,12 +675,11 @@ app.post('/api/admin/registrations/:id/block', signedIn, roles('admin','super_ad
   const conn=await db.getConnection();
   try {
     await conn.beginTransaction();
-    const [rows]=await conn.execute('SELECT p.id,p.user_id,jt.event_id,e.pemilik_id FROM pendaftaran p JOIN jenis_pendaftaran jt ON jt.id=p.jenis_id JOIN events e ON e.id=jt.event_id WHERE p.id=? FOR UPDATE',[id]);
+    const [rows]=await conn.execute('SELECT p.id,p.user_id,jt.event_id,e.pemilik_id FROM pendaftaran p JOIN jenis_pendaftaran jt ON jt.id=p.jenis_id JOIN acara e ON e.id=jt.event_id WHERE p.id=? FOR UPDATE',[id]);
     const reg=rows[0];
     if (!reg) fail(404,'Pendaftaran tidak ditemukan.');
     if (reg.user_id===req.user.id || reg.pemilik_id===req.user.id) fail(403,'Admin tidak boleh memblokir pendaftaran milik atau acara sendiri.');
     await conn.execute('UPDATE pendaftaran SET status=\'diblokir\',alasan=? WHERE id=?',[reason,id]);
-    await conn.execute('UPDATE tiket SET status=\'hangus\' WHERE pendaftaran_id=? AND status=\'valid\'',[id]);
     await conn.execute('INSERT INTO log_moderasi (admin_id,tindakan,sasaran_tipe,sasaran_id,alasan) VALUES (?,?,?,?,?)',[req.user.id,'block_registration','registration',id,reason]);
     await conn.commit(); res.json({ok:true});
   } catch(error) { await conn.rollback(); throw error; }
@@ -650,10 +687,10 @@ app.post('/api/admin/registrations/:id/block', signedIn, roles('admin','super_ad
 }));
 
 app.get('/api/admin/overview', signedIn, roles('admin','super_admin'), route(async (req,res)=>{
-  const [verifications]=await db.execute('SELECT v.id,v.user_id AS userId,v.deskripsi AS description,v.bukti_path AS proof,v.dibuat_pada AS createdAt,u.nama AS userName,u.username FROM verifikasi_penyelenggara v JOIN users u ON u.id=v.user_id WHERE v.status=\'menunggu\' ORDER BY v.dibuat_pada ASC');
-  const [reports]=await db.execute('SELECT l.id,l.postingan_id AS postId,l.user_id AS targetUserId,l.event_id AS eventId,l.alasan AS reason,l.dibuat_pada AS createdAt,u.nama AS reporterName FROM laporan l JOIN users u ON u.id=l.pelapor_id WHERE l.status=\'baru\' ORDER BY l.dibuat_pada ASC LIMIT 200');
-  const [logs]=await db.execute('SELECT m.id,m.tindakan AS action,m.sasaran_tipe AS targetType,m.sasaran_id AS targetId,m.alasan AS reason,m.dibuat_pada AS createdAt,u.nama AS adminName FROM log_moderasi m JOIN users u ON u.id=m.admin_id ORDER BY m.dibuat_pada DESC LIMIT 100');
-  const [counts]=await db.execute('SELECT (SELECT COUNT(*) FROM users WHERE aktif=1) AS activeUsers,(SELECT COUNT(*) FROM events WHERE dihapus_pada IS NULL) AS events,(SELECT COUNT(*) FROM postingan WHERE tersembunyi=0) AS visiblePosts');
+  const [verifications]=await db.execute('SELECT v.id,v.user_id AS userId,v.deskripsi AS description,v.bukti_path AS proof,v.dibuat_pada AS createdAt,u.nama AS userName,u.username FROM verifikasi_penyelenggara v JOIN pengguna u ON u.id=v.user_id WHERE v.status=\'menunggu\' ORDER BY v.dibuat_pada ASC');
+  const [reports]=await db.execute('SELECT l.id,l.postingan_id AS postId,l.user_id AS targetUserId,l.event_id AS eventId,l.alasan AS reason,l.dibuat_pada AS createdAt,u.nama AS reporterName FROM laporan l JOIN pengguna u ON u.id=l.pelapor_id WHERE l.status=\'baru\' ORDER BY l.dibuat_pada ASC LIMIT 200');
+  const [logs]=await db.execute('SELECT m.id,m.tindakan AS action,m.sasaran_tipe AS targetType,m.sasaran_id AS targetId,m.alasan AS reason,m.dibuat_pada AS createdAt,u.nama AS adminName FROM log_moderasi m JOIN pengguna u ON u.id=m.admin_id ORDER BY m.dibuat_pada DESC LIMIT 100');
+  const [counts]=await db.execute('SELECT (SELECT COUNT(*) FROM pengguna WHERE aktif=1) AS activeUsers,(SELECT COUNT(*) FROM acara WHERE dihapus_pada IS NULL) AS acara,(SELECT COUNT(*) FROM postingan WHERE tersembunyi=0) AS visiblePosts');
   res.json({verifications,reports,logs,counts:counts[0]});
 }));
 app.post('/api/admin/verification/:id/review', signedIn, roles('admin','super_admin'), csrf, route(async (req,res)=>{
@@ -689,9 +726,9 @@ app.post('/api/admin/moderate', signedIn, roles('admin','super_admin'), csrf, ro
       await conn.execute('UPDATE postingan SET tersembunyi=1 WHERE id=?',[id]);
     } else {
       if (id===req.user.id) fail(403,'Admin tidak boleh menonaktifkan akunnya sendiri.');
-      const [rows]=await conn.execute('SELECT id FROM users WHERE id=? FOR UPDATE',[id]);
+      const [rows]=await conn.execute('SELECT id FROM pengguna WHERE id=? FOR UPDATE',[id]);
       if (!rows[0]) fail(404,'Akun tidak ditemukan.');
-      await conn.execute('UPDATE users SET aktif=0 WHERE id=?',[id]);
+      await conn.execute('UPDATE pengguna SET aktif=0 WHERE id=?',[id]);
     }
     await conn.execute('INSERT INTO log_moderasi (admin_id,tindakan,sasaran_tipe,sasaran_id,alasan) VALUES (?,?,?,?,?)',[req.user.id,action,kind,id,reason]);
     await conn.commit(); res.json({ok:true});
@@ -718,7 +755,7 @@ app.post('/api/admin/users', signedIn, roles('super_admin'), csrf, route(async (
   const conn=await db.getConnection();
   try {
     await conn.beginTransaction();
-    const [result]=await conn.execute('INSERT INTO users (nama,username,email,password_hash,wajib_ganti_sandi) VALUES (?,?,?,?,1)',[name,username,email,await bcrypt.hash(password,12)]);
+    const [result]=await conn.execute('INSERT INTO pengguna (nama,username,email,password_hash,wajib_ganti_sandi) VALUES (?,?,?,?,1)',[name,username,email,await bcrypt.hash(password,12)]);
     await grantRole(conn,result.insertId,'pengguna'); await grantRole(conn,result.insertId,'admin');
     await conn.execute('INSERT INTO log_moderasi (admin_id,tindakan,sasaran_tipe,sasaran_id,alasan) VALUES (?,?,?,?,?)',[req.user.id,'add_admin','user',result.insertId,'Admin ditambahkan oleh Super Admin.']);
     await conn.commit(); res.status(201).json({id:result.insertId});
@@ -732,7 +769,7 @@ app.get('/api/private-files/:filename', signedIn, route(async (req,res)=>{
   const stored = '/api/private-files/' + filename;
   const isAdmin = req.user.roles.some(role => ['admin','super_admin'].includes(role));
   const [paymentRows] = await db.execute(
-    'SELECT b.id FROM bukti_bayar b JOIN pendaftaran p ON p.id=b.pendaftaran_id JOIN jenis_pendaftaran jt ON jt.id=p.jenis_id JOIN events e ON e.id=jt.event_id WHERE b.gambar_path=? AND (p.user_id=? OR e.pemilik_id=? OR ?=1) LIMIT 1',
+    'SELECT b.id FROM bukti_pembayaran b JOIN pendaftaran p ON p.id=b.pendaftaran_id JOIN jenis_pendaftaran jt ON jt.id=p.jenis_id JOIN acara e ON e.id=jt.event_id WHERE b.gambar_path=? AND (p.user_id=? OR e.pemilik_id=? OR ?=1) LIMIT 1',
     [stored,req.user.id,req.user.id,isAdmin?1:0]
   );
   const [verificationRows] = await db.execute(
