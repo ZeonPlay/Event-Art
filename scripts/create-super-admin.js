@@ -28,9 +28,12 @@ const db = await mysql.createConnection({
 
 try {
   await db.beginTransaction();
-  const [existing] = await db.execute('SELECT id FROM pengguna WHERE email=? OR username=? LIMIT 1', [email, username]);
+  const [existing] = await db.execute('SELECT id,email,username FROM pengguna WHERE email=? OR username=? LIMIT 1', [email, username]);
   let userId;
   if (existing[0]) {
+    if (existing[0].email !== email || existing[0].username !== username) {
+      throw new Error('Email atau username Super Admin sudah dipakai akun lain. Periksa konfigurasi .env.');
+    }
     userId = existing[0].id;
   } else {
     const hash = await bcrypt.hash(password, 12);
@@ -45,8 +48,8 @@ try {
     await db.execute('INSERT IGNORE INTO pengguna_peran (user_id,role_id) VALUES (?,?)', [userId, role.id]);
   }
   await db.commit();
-  process.stdout.write('Super Admin siap. Login memakai email/username yang dikonfigurasi.\\n');
-  process.stdout.write('Kata sandi wajib diganti saat login pertama.\\n');
+  process.stdout.write('Super Admin siap. Login memakai email/username yang dikonfigurasi.\n');
+  process.stdout.write('Kata sandi wajib diganti saat login pertama.\n');
 } catch (error) {
   await db.rollback();
   throw error;
