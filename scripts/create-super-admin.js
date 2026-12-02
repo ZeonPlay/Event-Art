@@ -28,21 +28,21 @@ const db = await mysql.createConnection({
 
 try {
   await db.beginTransaction();
-  const [existing] = await db.execute('SELECT id FROM users WHERE email=? OR username=? LIMIT 1', [email, username]);
+  const [existing] = await db.execute('SELECT id FROM pengguna WHERE email=? OR username=? LIMIT 1', [email, username]);
   let userId;
   if (existing[0]) {
     userId = existing[0].id;
   } else {
     const hash = await bcrypt.hash(password, 12);
     const [result] = await db.execute(
-      'INSERT INTO users (nama,username,email,password_hash,wajib_ganti_sandi) VALUES (?,?,?,?,1)',
+      'INSERT INTO pengguna (nama,username,email,password_hash,wajib_ganti_sandi) VALUES (?,?,?,?,1)',
       [name, username, email, hash]
     );
     userId = result.insertId;
   }
-  const [roles] = await db.execute("SELECT id,nama FROM roles WHERE nama IN ('pengguna','super_admin')");
+  const [roles] = await db.execute("SELECT id,nama FROM peran WHERE nama IN ('pengguna','super_admin')");
   for (const role of roles) {
-    await db.execute('INSERT IGNORE INTO user_roles (user_id,role_id) VALUES (?,?)', [userId, role.id]);
+    await db.execute('INSERT IGNORE INTO pengguna_peran (user_id,role_id) VALUES (?,?)', [userId, role.id]);
   }
   await db.commit();
   process.stdout.write('Super Admin siap. Login memakai email/username yang dikonfigurasi.\\n');
