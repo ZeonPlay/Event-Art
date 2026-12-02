@@ -16,20 +16,19 @@ EventArt membutuhkan Node.js 22 atau lebih baru. Pasang paket jika belum tersedi
 sudo pacman -S --needed nodejs npm mariadb
 ```
 
-Aktifkan MariaDB:
-
-```bash
-sudo systemctl enable --now mariadb
-```
-
-Jika MariaDB benar-benar baru dipasang dan datadir belum pernah dibuat, inisialisasi satu kali:
+Jika ini pertama kali memasang MariaDB dan datadir belum diinisialisasi, jalankan satu kali:
 
 ```bash
 sudo mariadb-install-db --user=mysql --basedir=/usr --datadir=/var/lib/mysql
+```
+
+Setelah itu aktifkan servicenya:
+
+```bash
 sudo systemctl enable --now mariadb
 ```
 
-**Jangan jalankan `mariadb-install-db` jika MariaDB sudah pernah digunakan atau datadir sudah berisi database.**
+**Jangan jalankan `mariadb-install-db` jika MariaDB sudah pernah digunakan atau datadir sudah berisi database.** Jika service sudah berjalan di laptopmu, lewati inisialisasi dan cukup pastikan service aktif.
 
 ## 2. Pahami nama database dan akun
 
