@@ -1,0 +1,173 @@
+/** Postingan, beranda, komentar, suka, simpan, dan laporan. */
+import { Router } from 'express';
+import { query, satu } from '../db.js';
+import { galat, teks, idDari } from '../galat.js';
+import { wajibLogin } from '../auth.js';
+import { simpanDataUrl } from '../berkas.js';
+import { KOLOM_POSTINGAN, GABUNG_POSTINGAN, petaPostingan, syaratTampil, polaCari, penulis } from '../kueri.js';
+
+const r = Router();
+const PER_HALAMAN = 20;
+
+/** Ambil daftar postingan dengan syarat tambahan. */
+async function daftarPostingan(penontonId, { where = '', params = [], urut = 'p.dibuat_pada DESC', batas = PER_HALAMAN, lewati = 0 }) {
+  const tampil = syaratTampil(penontonId);
+  const rows = await query(
+    `SELECT ${KOLOM_POSTINGAN} ${GABUNG_POSTINGAN}
+      WHERE ${tampil.sql} ${where ? 'AND ' + where : ''}
+      ORDER BY ${urut} LIMIT ? OFFSET ?`,
+    [penontonId, penontonId, penontonId, ...tampil.params, ...params, batas, lewati]
+  );
+  return rows.map(petaPostingan);
+}
+
+async function postinganTerlihat(id, penontonId) {
+  const [hasil] = await daftarPostingan(penontonId, { where: 'p.id = ?', params: [id], batas: 1 });
+  if (!hasil) throw galat(404, 'Postingan tidak ditemukan');
+  return hasil;
+}
+
+/** Beranda: tab untukmu | terbaru | mengikuti, dengan pencarian opsional. */
+r.get('/postingan', async (req, res) => {
+  const saya = req.pengguna?.id || 0;
+  const tab = ['untukmu', 'terbaru', 'mengikuti'].includes(req.query.tab) ? req.query.tab : 'untukmu';
+  const halaman = Math.max(0, Number.parseInt(req.query.halaman, 10) || 0);
+  const syarat = [];
+  const params = [];
+
+  if (tab === 'mengikuti') {
+    if (!saya) return res.json({ postingan: [], ada_lagi: false });
+    syarat.push('(p.pengguna_id = ? OR p.pengguna_id IN (SELECT diikuti_id FROM mengikuti WHERE pengikut_id = ?))');
+    params.push(saya, saya);
+  }
+  const kata = String(req.query.q || '').trim().slice(0, 80);
+  if (kata) {
+    syarat.push('(p.isi LIKE ? OR u.nama LIKE ? OR u.username LIKE ? OR a.judul LIKE ? OR a.deskripsi LIKE ? OR a.tempat LIKE ? OR ko.nama LIKE ?)');
+    params.push(...Array(7).fill(polaCari(kata)));
+  }
+  // "Untukmu": postingan populer dan masih segar naik ke atas.
+  const urut = tab === 'untukmu'
+    ? '(jumlah_suka + 2 * jumlah_komentar + 3) / POW(GREATEST(TIMESTAMPDIFF(HOUR, p.dibuat_pada, UTC_TIMESTAMP()), 0) + 2, 1.5) DESC, p.id DESC'
+    : 'p.dibuat_pada DESC, p.id DESC';
+  const postingan = await daftarPostingan(saya, {
+    where: syarat.join(' AND '), params, urut, batas: PER_HALAMAN + 1, lewati: halaman * PER_HALAMAN
+  });
+  res.json({ postingan: postingan.slice(0, PER_HALAMAN), ada_lagi: postingan.length > PER_HALAMAN });
+});
+
+/** Postingan milik satu akun (tab profil). */
+r.get('/pengguna/:username/postingan', async (req, res) => {
+  const saya = req.pengguna?.id || 0;
+  const hanyaMedia = req.query.tab === 'media';
+  const postingan = await daftarPostingan(saya, {
+    where: `u.username = ? AND p.acara_id IS NULL ${hanyaMedia ? 'AND p.gambar_path IS NOT NULL' : ''}`,
+    params: [String(req.params.username).toLowerCase()], batas: 100
+  });
+  res.json({ postingan });
+});
+
+r.get('/saya/simpanan', wajibLogin, async (req, res) => {
+  const postingan = await daftarPostingan(req.pengguna.id, {
+    where: 'EXISTS (SELECT 1 FROM simpanan s2 WHERE s2.postingan_id = p.id AND s2.pengguna_id = ?)',
+    params: [req.pengguna.id], batas: 100
+  });
+  res.json({ postingan });
+});
+
+/** Detail postingan + semua komentarnya. */
+r.get('/postingan/:id', async (req, res) => {
+  const saya = req.pengguna?.id || 0;
+  const postingan = await postinganTerlihat(idDari(req.params.id), saya);
+  const komentar = await query(
+    `SELECT c.id, c.induk_id, c.isi, c.dibuat_pada,
+            u.id AS penulis_id, u.nama AS penulis_nama, u.username AS penulis_username, u.peran AS penulis_peran,
+            (SELECT COUNT(*) FROM suka_komentar s WHERE s.komentar_id = c.id) AS jumlah_suka,
+            EXISTS (SELECT 1 FROM suka_komentar s WHERE s.komentar_id = c.id AND s.pengguna_id = ?) AS disukai
+       FROM komentar c JOIN pengguna u ON u.id = c.pengguna_id
+      WHERE c.postingan_id = ? AND u.aktif
+        AND NOT EXISTS (SELECT 1 FROM blokir b WHERE (b.pemblokir_id = ? AND b.diblokir_id = u.id)
+                                                 OR (b.pemblokir_id = u.id AND b.diblokir_id = ?))
+      ORDER BY c.dibuat_pada DESC, c.id DESC`,
+    [saya, postingan.id, saya, saya]
+  );
+  res.json({
+    postingan,
+    komentar: komentar.map(c => ({
+      id: c.id, induk_id: c.induk_id, isi: c.isi, dibuat_pada: c.dibuat_pada,
+      penulis: penulis(c), jumlah_suka: c.jumlah_suka, disukai: !!c.disukai
+    }))
+  });
+});
+
+r.post('/postingan', wajibLogin, async (req, res) => {
+  const isi = teks(req.body.isi, { label: 'Isi postingan', maks: 2000 });
+  let kategoriId = null;
+  if (req.body.topik) {
+    const kategori = await satu('SELECT id FROM kategori WHERE kode = ?', [String(req.body.topik)]);
+    if (!kategori) throw galat(400, 'Topik tidak dikenal');
+    kategoriId = kategori.id;
+  }
+  const gambar = req.body.gambar
+    ? await simpanDataUrl(req.body.gambar, { folder: 'postingan', label: 'Foto' })
+    : null;
+  const hasil = await query('INSERT INTO postingan (pengguna_id, kategori_id, isi, gambar_path) VALUES (?, ?, ?, ?)',
+    [req.pengguna.id, kategoriId, isi, gambar]);
+  res.status(201).json({ id: hasil.insertId });
+});
+
+/* ---------- Suka, simpan, komentar ---------- */
+
+const tombolDuaArah = (tabel, kolom) => {
+  r.post(`/postingan/:id/${tabel === 'suka_postingan' ? 'suka' : 'simpan'}`, wajibLogin, async (req, res) => {
+    const postingan = await postinganTerlihat(idDari(req.params.id), req.pengguna.id);
+    await query(`INSERT IGNORE INTO ${tabel} (pengguna_id, ${kolom}) VALUES (?, ?)`, [req.pengguna.id, postingan.id]);
+    res.json({ ok: true });
+  });
+  r.delete(`/postingan/:id/${tabel === 'suka_postingan' ? 'suka' : 'simpan'}`, wajibLogin, async (req, res) => {
+    await query(`DELETE FROM ${tabel} WHERE pengguna_id = ? AND ${kolom} = ?`, [req.pengguna.id, idDari(req.params.id)]);
+    res.json({ ok: true });
+  });
+};
+tombolDuaArah('suka_postingan', 'postingan_id');
+tombolDuaArah('simpanan', 'postingan_id');
+
+r.post('/postingan/:id/komentar', wajibLogin, async (req, res) => {
+  const postingan = await postinganTerlihat(idDari(req.params.id), req.pengguna.id);
+  const isi = teks(req.body.isi, { label: 'Komentar', maks: 300 });
+  let indukId = null;
+  if (req.body.induk_id != null) {
+    const induk = await satu('SELECT id FROM komentar WHERE id = ? AND postingan_id = ?', [idDari(req.body.induk_id), postingan.id]);
+    if (!induk) throw galat(400, 'Komentar yang dibalas tidak ditemukan');
+    indukId = induk.id;
+  }
+  const hasil = await query('INSERT INTO komentar (postingan_id, pengguna_id, induk_id, isi) VALUES (?, ?, ?, ?)',
+    [postingan.id, req.pengguna.id, indukId, isi]);
+  res.status(201).json({ id: hasil.insertId });
+});
+
+r.post('/komentar/:id/suka', wajibLogin, async (req, res) => {
+  const komentar = await satu('SELECT postingan_id FROM komentar WHERE id = ?', [idDari(req.params.id)]);
+  if (!komentar) throw galat(404, 'Komentar tidak ditemukan');
+  await postinganTerlihat(komentar.postingan_id, req.pengguna.id);
+  await query('INSERT IGNORE INTO suka_komentar (pengguna_id, komentar_id) VALUES (?, ?)', [req.pengguna.id, idDari(req.params.id)]);
+  res.json({ ok: true });
+});
+
+r.delete('/komentar/:id/suka', wajibLogin, async (req, res) => {
+  await query('DELETE FROM suka_komentar WHERE pengguna_id = ? AND komentar_id = ?', [req.pengguna.id, idDari(req.params.id)]);
+  res.json({ ok: true });
+});
+
+/* ---------- Laporan ---------- */
+
+r.post('/postingan/:id/laporan', wajibLogin, async (req, res) => {
+  const postingan = await postinganTerlihat(idDari(req.params.id), req.pengguna.id);
+  if (postingan.penulis.id === req.pengguna.id) throw galat(400, 'Tidak bisa melaporkan postingan sendiri');
+  const alasan = teks(req.body.alasan, { label: 'Alasan', maks: 300 });
+  const sudah = await satu("SELECT 1 FROM laporan WHERE pelapor_id = ? AND postingan_id = ? AND status = 'baru'", [req.pengguna.id, postingan.id]);
+  if (sudah) throw galat(409, 'Kamu sudah melaporkan postingan ini');
+  await query('INSERT INTO laporan (pelapor_id, postingan_id, alasan) VALUES (?, ?, ?)', [req.pengguna.id, postingan.id, alasan]);
+  res.status(201).json({ ok: true });
+});
+
+export default r;
