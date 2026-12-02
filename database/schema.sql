@@ -1,11 +1,12 @@
 -- EventArt V1 production schema for MariaDB.
--- Import once with: mariadb -u root -p < database/schema.sql
+-- Import from the repository root: sudo mariadb < database/schema.sql
+-- Intended for a fresh/empty EventArt database. It does not migrate old schemas.
 
 CREATE DATABASE IF NOT EXISTS eventart
   CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE eventart;
 
-CREATE TABLE IF NOT EXISTS users (
+CREATE TABLE IF NOT EXISTS IF NOT EXISTS pengguna (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   nama VARCHAR(60) NOT NULL,
   username VARCHAR(24) NOT NULL UNIQUE,
@@ -18,20 +19,20 @@ CREATE TABLE IF NOT EXISTS users (
   diubah_pada DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
 
-CREATE TABLE IF NOT EXISTS roles (
+CREATE TABLE IF NOT EXISTS peran (
   id TINYINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   nama VARCHAR(20) NOT NULL UNIQUE
 ) ENGINE=InnoDB;
 
-INSERT IGNORE INTO roles (nama) VALUES
+INSERT IGNORE INTO peran (nama) VALUES
   ('pengguna'), ('penyelenggara'), ('admin'), ('super_admin');
 
-CREATE TABLE IF NOT EXISTS user_roles (
+CREATE TABLE IF NOT EXISTS pengguna_peran (
   user_id INT UNSIGNED NOT NULL,
   role_id TINYINT UNSIGNED NOT NULL,
   PRIMARY KEY (user_id, role_id),
-  CONSTRAINT fk_user_roles_user FOREIGN KEY (user_id) REFERENCES users(id),
-  CONSTRAINT fk_user_roles_role FOREIGN KEY (role_id) REFERENCES roles(id)
+  CONSTRAINT fk_user_roles_user FOREIGN KEY (user_id) REFERENCES pengguna(id),
+  CONSTRAINT fk_user_roles_role FOREIGN KEY (role_id) REFERENCES peran(id)
 ) ENGINE=InnoDB;
 
 CREATE TABLE IF NOT EXISTS verifikasi_penyelenggara (
@@ -45,19 +46,19 @@ CREATE TABLE IF NOT EXISTS verifikasi_penyelenggara (
   dibuat_pada DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   ditinjau_pada DATETIME NULL,
   INDEX idx_verifikasi_status (status, dibuat_pada),
-  CONSTRAINT fk_verifikasi_user FOREIGN KEY (user_id) REFERENCES users(id),
-  CONSTRAINT fk_verifikasi_reviewer FOREIGN KEY (peninjau_id) REFERENCES users(id)
+  CONSTRAINT fk_verifikasi_user FOREIGN KEY (user_id) REFERENCES pengguna(id),
+  CONSTRAINT fk_verifikasi_reviewer FOREIGN KEY (peninjau_id) REFERENCES pengguna(id)
 ) ENGINE=InnoDB;
 
-CREATE TABLE IF NOT EXISTS kategori (
+CREATE TABLE IF NOT EXISTS kategori_acara (
   id SMALLINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   nama VARCHAR(40) NOT NULL UNIQUE
 ) ENGINE=InnoDB;
 
-INSERT IGNORE INTO kategori (nama) VALUES
+INSERT IGNORE INTO kategori_acara (nama) VALUES
   ('Musik'), ('Seni'), ('Pop culture'), ('Komunitas'), ('Pasar kreatif');
 
-CREATE TABLE IF NOT EXISTS events (
+CREATE TABLE IF NOT EXISTS acara (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   pemilik_id INT UNSIGNED NOT NULL,
   kategori_id SMALLINT UNSIGNED NOT NULL,
@@ -71,13 +72,14 @@ CREATE TABLE IF NOT EXISTS events (
   tempat VARCHAR(100) NOT NULL,
   aturan_refund VARCHAR(500) NULL,
   dibatalkan_pada DATETIME NULL,
+  alasan_pembatalan VARCHAR(300) NULL,
   dihapus_pada DATETIME NULL,
   dibuat_pada DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   diubah_pada DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   INDEX idx_events_date (mulai_pada),
   INDEX idx_events_owner (pemilik_id, dibuat_pada),
-  CONSTRAINT fk_events_owner FOREIGN KEY (pemilik_id) REFERENCES users(id),
-  CONSTRAINT fk_events_category FOREIGN KEY (kategori_id) REFERENCES kategori(id)
+  CONSTRAINT fk_events_owner FOREIGN KEY (pemilik_id) REFERENCES pengguna(id),
+  CONSTRAINT fk_events_category FOREIGN KEY (kategori_id) REFERENCES kategori_acara(id)
 ) ENGINE=InnoDB;
 
 -- Acara tanpa jenis_pendaftaran berarti bebas datang / tanpa tiket.
@@ -98,25 +100,25 @@ CREATE TABLE IF NOT EXISTS jenis_pendaftaran (
     (berbayar = 0 AND harga IS NULL)
   ),
   CONSTRAINT chk_jenis_kuota CHECK (kuota IS NULL OR kuota > 0),
-  CONSTRAINT fk_jenis_event FOREIGN KEY (event_id) REFERENCES events(id)
+  CONSTRAINT fk_jenis_event FOREIGN KEY (event_id) REFERENCES acara(id)
 ) ENGINE=InnoDB;
 
-CREATE TABLE IF NOT EXISTS event_fields (
+CREATE TABLE IF NOT EXISTS pertanyaan_pendaftaran (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   jenis_id INT UNSIGNED NOT NULL,
   label VARCHAR(60) NOT NULL,
-  tipe ENUM('teks','angka','pilihan','checkbox','file') NOT NULL,
+  tipe ENUM('teks','angka','pilihan','checkbox') NOT NULL,
   wajib TINYINT(1) NOT NULL DEFAULT 1,
   urutan SMALLINT UNSIGNED NOT NULL DEFAULT 1,
   INDEX idx_event_fields_order (jenis_id, urutan),
   CONSTRAINT fk_event_fields_type FOREIGN KEY (jenis_id) REFERENCES jenis_pendaftaran(id)
 ) ENGINE=InnoDB;
 
-CREATE TABLE IF NOT EXISTS event_field_opsi (
+CREATE TABLE IF NOT EXISTS opsi_pertanyaan (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   field_id INT UNSIGNED NOT NULL,
   teks VARCHAR(80) NOT NULL,
-  CONSTRAINT fk_event_field_options FOREIGN KEY (field_id) REFERENCES event_fields(id)
+  CONSTRAINT fk_event_field_options FOREIGN KEY (field_id) REFERENCES pertanyaan_pendaftaran(id)
 ) ENGINE=InnoDB;
 
 CREATE TABLE IF NOT EXISTS pendaftaran (
@@ -138,34 +140,33 @@ CREATE TABLE IF NOT EXISTS pendaftaran (
   INDEX idx_registration_type_status (jenis_id, status),
   INDEX idx_registration_user (user_id, dibuat_pada),
   CONSTRAINT fk_registration_type FOREIGN KEY (jenis_id) REFERENCES jenis_pendaftaran(id),
-  CONSTRAINT fk_registration_user FOREIGN KEY (user_id) REFERENCES users(id)
+  CONSTRAINT fk_registration_user FOREIGN KEY (user_id) REFERENCES pengguna(id)
 ) ENGINE=InnoDB;
 
-CREATE TABLE IF NOT EXISTS pendaftaran_jawaban (
+CREATE TABLE IF NOT EXISTS jawaban_pendaftaran (
   id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   pendaftaran_id BIGINT UNSIGNED NOT NULL,
   field_id INT UNSIGNED NOT NULL,
   nilai TEXT NULL,
   UNIQUE KEY uq_registration_answer (pendaftaran_id, field_id),
   CONSTRAINT fk_answer_registration FOREIGN KEY (pendaftaran_id) REFERENCES pendaftaran(id),
-  CONSTRAINT fk_answer_field FOREIGN KEY (field_id) REFERENCES event_fields(id)
+  CONSTRAINT fk_answer_field FOREIGN KEY (field_id) REFERENCES pertanyaan_pendaftaran(id)
 ) ENGINE=InnoDB;
 
-CREATE TABLE IF NOT EXISTS pendaftaran_jawaban_opsi (
+CREATE TABLE IF NOT EXISTS jawaban_opsi (
   jawaban_id BIGINT UNSIGNED NOT NULL,
   opsi_id INT UNSIGNED NOT NULL,
   PRIMARY KEY (jawaban_id, opsi_id),
-  CONSTRAINT fk_answer_option_answer FOREIGN KEY (jawaban_id) REFERENCES pendaftaran_jawaban(id),
-  CONSTRAINT fk_answer_option_option FOREIGN KEY (opsi_id) REFERENCES event_field_opsi(id)
+  CONSTRAINT fk_answer_option_answer FOREIGN KEY (jawaban_id) REFERENCES jawaban_pendaftaran(id),
+  CONSTRAINT fk_answer_option_option FOREIGN KEY (opsi_id) REFERENCES opsi_pertanyaan(id)
 ) ENGINE=InnoDB;
 
-CREATE TABLE IF NOT EXISTS bukti_bayar (
+CREATE TABLE IF NOT EXISTS bukti_pembayaran (
   id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   pendaftaran_id BIGINT UNSIGNED NOT NULL,
   gambar_path VARCHAR(255) NOT NULL,
-  status ENUM('menunggu','diterima','ditolak') NOT NULL DEFAULT 'menunggu',
   dibuat_pada DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  INDEX idx_payment_proof (pendaftaran_id, status),
+  UNIQUE KEY uq_bukti_per_pendaftaran (pendaftaran_id),
   CONSTRAINT fk_payment_registration FOREIGN KEY (pendaftaran_id) REFERENCES pendaftaran(id)
 ) ENGINE=InnoDB;
 
@@ -173,11 +174,10 @@ CREATE TABLE IF NOT EXISTS tiket (
   id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   pendaftaran_id BIGINT UNSIGNED NOT NULL UNIQUE,
   kode CHAR(6) NOT NULL UNIQUE,
-  status ENUM('valid','terpakai','hangus') NOT NULL DEFAULT 'valid',
   cekin_pada DATETIME NULL,
   cekin_oleh INT UNSIGNED NULL,
   CONSTRAINT fk_ticket_registration FOREIGN KEY (pendaftaran_id) REFERENCES pendaftaran(id),
-  CONSTRAINT fk_ticket_checker FOREIGN KEY (cekin_oleh) REFERENCES users(id)
+  CONSTRAINT fk_ticket_checker FOREIGN KEY (cekin_oleh) REFERENCES pengguna(id)
 ) ENGINE=InnoDB;
 
 CREATE TABLE IF NOT EXISTS postingan (
@@ -189,11 +189,11 @@ CREATE TABLE IF NOT EXISTS postingan (
   dibuat_pada DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   INDEX idx_posts_feed (tersembunyi, dibuat_pada),
   INDEX idx_posts_user (user_id, dibuat_pada),
-  CONSTRAINT fk_post_user FOREIGN KEY (user_id) REFERENCES users(id),
-  CONSTRAINT fk_post_event FOREIGN KEY (event_id) REFERENCES events(id)
+  CONSTRAINT fk_post_user FOREIGN KEY (user_id) REFERENCES pengguna(id),
+  CONSTRAINT fk_post_event FOREIGN KEY (event_id) REFERENCES acara(id)
 ) ENGINE=InnoDB;
 
-CREATE TABLE IF NOT EXISTS postingan_media (
+CREATE TABLE IF NOT EXISTS media_postingan (
   id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   postingan_id BIGINT UNSIGNED NOT NULL,
   path VARCHAR(255) NOT NULL,
@@ -205,31 +205,29 @@ CREATE TABLE IF NOT EXISTS komentar (
   id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   postingan_id BIGINT UNSIGNED NOT NULL,
   user_id INT UNSIGNED NOT NULL,
-  induk_id BIGINT UNSIGNED NULL,
   isi VARCHAR(300) NOT NULL,
   dibuat_pada DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   INDEX idx_comments_post (postingan_id, dibuat_pada),
   CONSTRAINT fk_comment_post FOREIGN KEY (postingan_id) REFERENCES postingan(id),
-  CONSTRAINT fk_comment_user FOREIGN KEY (user_id) REFERENCES users(id),
-  CONSTRAINT fk_comment_parent FOREIGN KEY (induk_id) REFERENCES komentar(id)
+  CONSTRAINT fk_comment_user FOREIGN KEY (user_id) REFERENCES pengguna(id)
 ) ENGINE=InnoDB;
 
-CREATE TABLE IF NOT EXISTS suka (
+CREATE TABLE IF NOT EXISTS suka_postingan (
   postingan_id BIGINT UNSIGNED NOT NULL,
   user_id INT UNSIGNED NOT NULL,
   dibuat_pada DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (postingan_id, user_id),
   CONSTRAINT fk_like_post FOREIGN KEY (postingan_id) REFERENCES postingan(id),
-  CONSTRAINT fk_like_user FOREIGN KEY (user_id) REFERENCES users(id)
+  CONSTRAINT fk_like_user FOREIGN KEY (user_id) REFERENCES pengguna(id)
 ) ENGINE=InnoDB;
 
-CREATE TABLE IF NOT EXISTS simpan (
+CREATE TABLE IF NOT EXISTS simpan_postingan (
   postingan_id BIGINT UNSIGNED NOT NULL,
   user_id INT UNSIGNED NOT NULL,
   dibuat_pada DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (postingan_id, user_id),
   CONSTRAINT fk_save_post FOREIGN KEY (postingan_id) REFERENCES postingan(id),
-  CONSTRAINT fk_save_user FOREIGN KEY (user_id) REFERENCES users(id)
+  CONSTRAINT fk_save_user FOREIGN KEY (user_id) REFERENCES pengguna(id)
 ) ENGINE=InnoDB;
 
 CREATE TABLE IF NOT EXISTS laporan (
@@ -245,10 +243,10 @@ CREATE TABLE IF NOT EXISTS laporan (
   CONSTRAINT chk_report_one_target CHECK (
     (postingan_id IS NOT NULL) + (user_id IS NOT NULL) + (event_id IS NOT NULL) = 1
   ),
-  CONSTRAINT fk_reporter FOREIGN KEY (pelapor_id) REFERENCES users(id),
+  CONSTRAINT fk_reporter FOREIGN KEY (pelapor_id) REFERENCES pengguna(id),
   CONSTRAINT fk_report_post FOREIGN KEY (postingan_id) REFERENCES postingan(id),
-  CONSTRAINT fk_report_user FOREIGN KEY (user_id) REFERENCES users(id),
-  CONSTRAINT fk_report_event FOREIGN KEY (event_id) REFERENCES events(id)
+  CONSTRAINT fk_report_user FOREIGN KEY (user_id) REFERENCES pengguna(id),
+  CONSTRAINT fk_report_event FOREIGN KEY (event_id) REFERENCES acara(id)
 ) ENGINE=InnoDB;
 
 CREATE TABLE IF NOT EXISTS log_moderasi (
@@ -260,5 +258,5 @@ CREATE TABLE IF NOT EXISTS log_moderasi (
   alasan VARCHAR(300) NOT NULL,
   dibuat_pada DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   INDEX idx_moderation_time (dibuat_pada),
-  CONSTRAINT fk_moderation_actor FOREIGN KEY (admin_id) REFERENCES users(id)
+  CONSTRAINT fk_moderation_actor FOREIGN KEY (admin_id) REFERENCES pengguna(id)
 ) ENGINE=InnoDB;
