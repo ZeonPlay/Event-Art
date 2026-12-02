@@ -2,7 +2,7 @@
 import { api, kirim } from '../core/api.js';
 import { sesi, currentMode, profileInitials, avatarClass } from '../core/store.js';
 import { escapeHtml, icon, openModal, closeModal, toast, compactImageData, readFileData } from '../core/dom.js';
-import { formatAcara, rupiah, jam } from '../core/waktu.js';
+import { formatAcara, rupiah } from '../core/waktu.js';
 import { requireLogin } from './auth.js';
 
 let acaraList = [];
@@ -87,10 +87,8 @@ function posterHtml(acara) {
 }
 
 const STATUS_SAYA = {
-  menunggu_bayar: 'Menunggu pembayaran',
   menunggu_approval: 'Menunggu persetujuan',
-  disetujui: 'Terdaftar',
-  diblokir: 'Tidak bisa daftar'
+  disetujui: 'Terdaftar'
 };
 
 function jenisNote(jenis) {
@@ -168,12 +166,45 @@ export function startRegistration(jenisId) {
 
   closeModal('eventModal');
   const paymentNotice = jenis.harga
-    ? `<div class="notice">Tempat langsung ditahan setelah kamu menekan Daftar. Unggah bukti pembayaran dalam 1 jam agar pendaftaran tidak kedaluwarsa.</div><div class="registration-total"><span>Total pembayaran</span><strong>${rupiah(jenis.harga)}</strong></div>`
+    ? `<div class="notice">Setelah mengisi formulir, bayar lewat QRIS lalu unggah buktinya. Pendaftaran baru terkirim bersama bukti pembayaran.</div><div class="registration-total"><span>Total pembayaran</span><strong>${rupiah(jenis.harga)}</strong></div>`
     : '<div class="notice">Pendaftaran ini gratis. Penyelenggara akan memeriksa lalu menyetujui; tiket terbit setelah disetujui.</div>';
   const content = document.getElementById('registerContent');
   content.innerHTML = `<form id="registrationForm"><p class="form-intro">${escapeHtml(acara.judul)} · ${escapeHtml(jenis.nama)}</p><div class="field"><label for="displayName">Nama yang akan ditampilkan</label><input id="displayName" required maxlength="60" placeholder="Nama peserta atau kreator" value="${escapeHtml(sesi.pengguna.nama)}"></div>${jenis.pertanyaan.map(fieldHtml).join('')}${paymentNotice}<button class="button-primary button-block" type="submit">${jenis.harga ? 'Daftar dan lanjut ke pembayaran' : 'Daftar'}</button></form>`;
   openModal('registerModal');
   document.getElementById('registrationForm').addEventListener('submit', event => submitRegistration(event, acara, jenis));
+}
+
+/** Kumpulkan jawaban formulir (berkas dibaca sebagai data URL). */
+async function bacaFormulir(form, jenis) {
+  const jawaban = [];
+  for (const q of jenis.pertanyaan) {
+    const input = form.querySelector(`[data-q="${q.id}"]`);
+    if (q.tipe === 'checkbox') jawaban.push({ pertanyaan_id: q.id, nilai: input.checked });
+    else if (q.tipe === 'pilihan') jawaban.push({ pertanyaan_id: q.id, opsi_id: input.value ? Number(input.value) : null });
+    else if (q.tipe === 'file') {
+      const file = input.files?.[0];
+      if (file) {
+        if (file.size > 5 * 1024 * 1024) throw new Error(`Berkas "${q.label}" maksimal 5 MB`);
+        const data = file.type.startsWith('image/') ? await compactImageData(file) : await readFileData(file);
+        jawaban.push({ pertanyaan_id: q.id, berkas: data });
+      }
+    } else jawaban.push({ pertanyaan_id: q.id, nilai: input.value });
+  }
+  return { nama_tampil: form.querySelector('#displayName').value, jawaban };
+}
+
+async function kirimPendaftaran(jenis, data) {
+  try {
+    await kirim(`/jenis/${jenis.id}/daftar`, data);
+    closeModal('registerModal');
+    toast(data.bukti ? 'Bukti terkirim. Menunggu pemeriksaan Penyelenggara.' : 'Pendaftaran terkirim. Menunggu persetujuan Penyelenggara.');
+    window.EventArt.navigate('tickets');
+    return true;
+  } catch (error) {
+    toast(error.message);
+    if (error.kode === 'SUDAH_DAFTAR') { closeModal('registerModal'); window.EventArt.navigate('tickets'); }
+    return false;
+  }
 }
 
 async function submitRegistration(event, acara, jenis) {
@@ -182,68 +213,26 @@ async function submitRegistration(event, acara, jenis) {
   const tombol = form.querySelector('[type="submit"]');
   tombol.disabled = true;
   try {
-    const jawaban = [];
-    for (const q of jenis.pertanyaan) {
-      const input = form.querySelector(`[data-q="${q.id}"]`);
-      if (q.tipe === 'checkbox') jawaban.push({ pertanyaan_id: q.id, nilai: input.checked });
-      else if (q.tipe === 'pilihan') jawaban.push({ pertanyaan_id: q.id, opsi_id: input.value ? Number(input.value) : null });
-      else if (q.tipe === 'file') {
-        const file = input.files?.[0];
-        if (file) {
-          if (file.size > 5 * 1024 * 1024) throw new Error(`Berkas "${q.label}" maksimal 5 MB`);
-          const data = file.type.startsWith('image/') ? await compactImageData(file) : await readFileData(file);
-          jawaban.push({ pertanyaan_id: q.id, berkas: data });
-        }
-      } else jawaban.push({ pertanyaan_id: q.id, nilai: input.value });
-    }
-    const { pendaftaran } = await kirim(`/jenis/${jenis.id}/daftar`, {
-      nama_tampil: form.querySelector('#displayName').value, jawaban
-    });
-    if (pendaftaran.status === 'menunggu_bayar') {
-      showPayment({ id: pendaftaran.id, judul: acara.judul, jenis: jenis.nama, harga: pendaftaran.harga_saat_daftar, batas_bayar: pendaftaran.batas_bayar, qris: pendaftaran.qris });
-      return;
-    }
-    closeModal('registerModal');
-    toast('Pendaftaran terkirim. Menunggu persetujuan Penyelenggara.');
-    window.EventArt.navigate('tickets');
+    const data = await bacaFormulir(form, jenis);
+    if (jenis.harga) return showPayment(acara, jenis, data);
+    await kirimPendaftaran(jenis, data);
   } catch (error) {
     toast(error.message);
-    if (error.kode === 'SUDAH_DAFTAR') { closeModal('registerModal'); window.EventArt.navigate('tickets'); }
   } finally {
     tombol.disabled = false;
   }
 }
 
-/**
- * Langkah bayar: tampilkan QRIS dan unggah bukti.
- * Dipakai setelah daftar, dan dari halaman Tiket saya ("Unggah bukti").
- */
-export function showPayment(item) {
-  const qris = item.qris
-    ? `<div class="qris-demo"><div class="qris-wordmark">QRIS</div><img class="qris-img" src="${escapeHtml(item.qris)}" alt="QRIS pembayaran"><strong>${rupiah(item.harga)}</strong></div>`
-    : `<div class="qris-demo"><div class="qris-wordmark">QRIS <span>EventArt</span></div><div class="fake-qr" role="img" aria-label="QRIS simulasi"></div><small>QRIS simulasi · penyelenggara belum mengunggah QRIS</small><strong>${rupiah(item.harga)}</strong></div>`;
-  document.getElementById('registerContent').innerHTML = `<p class="form-intro">${escapeHtml(item.judul)} · ${escapeHtml(item.jenis)}</p>${qris}<div class="notice">Pembayaran dilakukan di luar EventArt. Bukti diperiksa manual oleh Penyelenggara. Batas unggah bukti: <b>${jam(item.batas_bayar)}</b>.</div><div class="upload-box">Unggah bukti pembayaran<input type="file" accept="image/*" id="paymentProof" aria-label="Bukti pembayaran"></div><div class="form-actions"><button class="button-secondary" type="button" id="payLater">Nanti</button><button class="button-primary" type="button" id="paySend">Kirim bukti</button></div>`;
-  openModal('registerModal');
-  document.getElementById('payLater').addEventListener('click', () => {
-    closeModal('registerModal');
-    toast('Bukti bisa diunggah dari halaman Tiket saya');
-    window.EventArt.navigate('tickets');
-  });
+/** Langkah bayar: tampilkan QRIS penyelenggara, lalu kirim formulir bersama bukti. */
+function showPayment(acara, jenis, data) {
+  const qris = `<div class="qris-demo"><div class="qris-wordmark">QRIS</div><img class="qris-img" src="${escapeHtml(jenis.qris || '')}" alt="QRIS pembayaran"><strong>${rupiah(jenis.harga)}</strong></div>`;
+  document.getElementById('registerContent').innerHTML = `<p class="form-intro">${escapeHtml(acara.judul)} · ${escapeHtml(jenis.nama)}</p>${qris}<div class="notice">Pembayaran dilakukan di luar EventArt. Bukti diperiksa manual oleh Penyelenggara.</div><div class="upload-box">Unggah bukti pembayaran<input type="file" accept="image/*" id="paymentProof" aria-label="Bukti pembayaran"></div><button class="button-primary button-block" type="button" id="paySend">Kirim bukti dan daftar</button>`;
   document.getElementById('paySend').addEventListener('click', async event => {
     const file = document.getElementById('paymentProof').files?.[0];
     if (!file) return toast('Pilih foto bukti pembayaran terlebih dahulu');
     event.target.disabled = true;
-    try {
-      const bukti = await compactImageData(file, 1280, 0.8);
-      if (!bukti) throw new Error('Gambar bukti tidak bisa dibaca');
-      await kirim(`/pendaftaran/${item.id}/bukti`, { bukti });
-      closeModal('registerModal');
-      toast('Bukti terkirim. Menunggu pemeriksaan Penyelenggara.');
-      window.EventArt.navigate('tickets');
-      window.EventArt.renderTickets();
-    } catch (error) {
-      toast(error.message);
-      event.target.disabled = false;
-    }
+    const bukti = await compactImageData(file, 1280, 0.8);
+    if (!bukti) { event.target.disabled = false; return toast('Gambar bukti tidak bisa dibaca'); }
+    if (!(await kirimPendaftaran(jenis, { ...data, bukti }))) event.target.disabled = false;
   });
 }

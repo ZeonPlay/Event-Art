@@ -6,9 +6,7 @@ import { randomInt } from 'node:crypto';
 import { galat } from './galat.js';
 
 export const SELISIH_ZONA = { WIB: 7, WITA: 8, WIT: 9 };
-export const STATUS_AKTIF = ['menunggu_bayar', 'menunggu_approval', 'disetujui'];
 export const JAM_TUTUP_GRATIS = 24;
-export const MENIT_BATAS_BAYAR = 60;
 export const JAM_KUNCI_EDIT = 48;
 
 /** Tanggal + jam lokal acara (WIB/WITA/WIT) -> Date UTC. */
@@ -24,34 +22,14 @@ export function lokalKeUtc(tanggal, jam, zona) {
   return hasil;
 }
 
-/**
- * Ubah pendaftaran yang sudah lewat batas menjadi 'kedaluwarsa' (tanpa penjadwal;
- * dipanggil setiap kali data pendaftaran dibaca atau kuota dihitung).
- *   - menunggu_bayar: batas bayar habis, atau pendaftaran sudah ditutup
- *   - menunggu_approval gratis: acara sudah mulai
- */
-export async function perbaruiKedaluwarsa(conn) {
-  await conn.query(
-    `UPDATE pendaftaran pd
-       JOIN jenis_pendaftaran j ON j.id = pd.jenis_pendaftaran_id
-       JOIN acara a ON a.id = j.acara_id
-        SET pd.status = 'kedaluwarsa'
-      WHERE (pd.status = 'menunggu_bayar'
-             AND (pd.batas_bayar <= UTC_TIMESTAMP()
-                  OR j.ditutup
-                  OR UTC_TIMESTAMP() >= a.mulai_pada - INTERVAL COALESCE(j.tutup_jam_sebelum, 12) HOUR))
-         OR (pd.status = 'menunggu_approval' AND pd.harga_saat_daftar IS NULL AND a.mulai_pada <= UTC_TIMESTAMP())`
-  );
-}
-
 /** Jumlah tempat yang sedang ditahan pada satu jenis pendaftaran (SQL). */
 export const SQL_TERISI = `(SELECT COUNT(*) FROM pendaftaran x
-  WHERE x.jenis_pendaftaran_id = j.id AND x.status IN ('menunggu_bayar','menunggu_approval','disetujui'))`;
+  WHERE x.jenis_pendaftaran_id = j.id AND x.penanda_aktif = 1)`;
 
 /** Status tiket dihitung, tidak disimpan. Butuh alias a (acara), pd (pendaftaran), t (tiket). */
 export const SQL_STATUS_TIKET = `CASE
   WHEN t.id IS NULL THEN NULL
-  WHEN a.dibatalkan_pada IS NOT NULL OR pd.status = 'diblokir' THEN 'hangus'
+  WHEN a.dibatalkan_pada IS NOT NULL THEN 'hangus'
   WHEN t.cekin_pada IS NOT NULL THEN 'terpakai'
   ELSE 'valid' END`;
 

@@ -57,20 +57,17 @@ CREATE TABLE sesi (
   INDEX ix_sesi_pengguna (pengguna_id)
 ) ENGINE=InnoDB;
 
--- Pengajuan menjadi Penyelenggara. Ditinjau oleh admin (pengguna lain).
+-- Pengajuan menjadi Penyelenggara. Siapa admin yang meninjau, kapan, dan
+-- alasannya tidak disimpan di sini, tetapi di log_moderasi (sasaran_pengajuan_id),
+-- supaya tidak tercatat dua kali.
 CREATE TABLE pengajuan_verifikasi (
-  id             INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  pengguna_id    INT UNSIGNED NOT NULL,
-  deskripsi      TEXT         NOT NULL,
-  bukti_path     VARCHAR(255) NOT NULL,
-  status         ENUM('menunggu','disetujui','ditolak','ditolak_permanen') NOT NULL DEFAULT 'menunggu',
-  peninjau_id    INT UNSIGNED NULL,
-  alasan_tinjauan VARCHAR(300) NULL,
-  dibuat_pada    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  ditinjau_pada  DATETIME     NULL,
-  CONSTRAINT fk_verifikasi_pengguna FOREIGN KEY (pengguna_id) REFERENCES pengguna(id),
-  CONSTRAINT fk_verifikasi_peninjau FOREIGN KEY (peninjau_id) REFERENCES pengguna(id),
-  CONSTRAINT ck_verifikasi_peninjau_beda CHECK (peninjau_id IS NULL OR peninjau_id <> pengguna_id)
+  id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  pengguna_id INT UNSIGNED NOT NULL,
+  deskripsi   TEXT         NOT NULL,
+  bukti_path  VARCHAR(255) NOT NULL,
+  status      ENUM('menunggu','disetujui','ditolak','ditolak_permanen') NOT NULL DEFAULT 'menunggu',
+  dibuat_pada DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_verifikasi_pengguna FOREIGN KEY (pengguna_id) REFERENCES pengguna(id)
 ) ENGINE=InnoDB;
 
 -- ---------------------------------------------------------------------
@@ -78,10 +75,9 @@ CREATE TABLE pengajuan_verifikasi (
 -- ---------------------------------------------------------------------
 
 CREATE TABLE kategori (
-  id         TINYINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  kode       VARCHAR(20) NOT NULL,   -- dipakai di URL/filter, mis. 'musik'
-  nama       VARCHAR(40) NOT NULL,
-  keterangan VARCHAR(80) NULL,
+  id   TINYINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  kode VARCHAR(20) NOT NULL,   -- dipakai untuk filter di Jelajahi, mis. 'musik'
+  nama VARCHAR(40) NOT NULL,
   CONSTRAINT uq_kategori_kode UNIQUE (kode)
 ) ENGINE=InnoDB;
 
@@ -175,33 +171,28 @@ CREATE TABLE opsi_pertanyaan (
 -- ---------------------------------------------------------------------
 
 -- Satu baris = satu kali mendaftar.
---   harga_saat_daftar : salinan harga ketika mendaftar. Sengaja disimpan
---                       karena harga jenis bisa diubah; peserta lama tetap
---                       membayar harga lama (spesifikasi bagian 9.5).
+--   status            : menunggu_approval -> disetujui / ditolak.
+--   bukti_bayar_path  : bukti transfer QRIS, wajib untuk jenis berbayar
+--                       (dikirim bersamaan dengan formulir daftar).
 --   penanda_aktif     : kolom hitungan, 1 untuk status yang menahan kuota,
---                       NULL untuk lainnya. Dengan UNIQUE di bawah, satu akun
+--                       NULL untuk 'ditolak'. Dengan UNIQUE di bawah, satu akun
 --                       hanya bisa punya satu pendaftaran aktif per jenis,
---                       tetapi boleh daftar ulang setelah ditolak/kedaluwarsa.
+--                       tetapi boleh daftar ulang setelah ditolak.
+-- Harga tidak disalin ke sini: harga jenis tidak bisa diubah setelah acara terbit.
 CREATE TABLE pendaftaran (
   id                   INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   jenis_pendaftaran_id INT UNSIGNED NOT NULL,
   pengguna_id          INT UNSIGNED NOT NULL,
   nama_tampil          VARCHAR(60)  NOT NULL,
-  status               ENUM('menunggu_bayar','menunggu_approval','disetujui','ditolak',
-                            'kedaluwarsa','dibatalkan','diblokir') NOT NULL,
-  harga_saat_daftar    INT UNSIGNED NULL,
-  batas_bayar          DATETIME     NULL,
+  status               ENUM('menunggu_approval','disetujui','ditolak') NOT NULL DEFAULT 'menunggu_approval',
   bukti_bayar_path     VARCHAR(255) NULL,
-  bukti_diunggah_pada  DATETIME     NULL,
   alasan_penolakan     VARCHAR(300) NULL,
   dibuat_pada          DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  diperbarui_pada      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  penanda_aktif        TINYINT AS (IF(status IN ('menunggu_bayar','menunggu_approval','disetujui'), 1, NULL)) PERSISTENT,
+  penanda_aktif        TINYINT AS (IF(status IN ('menunggu_approval','disetujui'), 1, NULL)) PERSISTENT,
   CONSTRAINT uq_pendaftaran_aktif UNIQUE (jenis_pendaftaran_id, pengguna_id, penanda_aktif),
   CONSTRAINT fk_pendaftaran_jenis    FOREIGN KEY (jenis_pendaftaran_id) REFERENCES jenis_pendaftaran(id),
   CONSTRAINT fk_pendaftaran_pengguna FOREIGN KEY (pengguna_id)          REFERENCES pengguna(id),
-  CONSTRAINT ck_pendaftaran_bayar CHECK ((harga_saat_daftar IS NULL AND batas_bayar IS NULL)
-                                      OR (harga_saat_daftar IS NOT NULL AND batas_bayar IS NOT NULL)),
+  CONSTRAINT ck_pendaftaran_alasan CHECK (status <> 'ditolak' OR alasan_penolakan IS NOT NULL),
   INDEX ix_pendaftaran_status (status)
 ) ENGINE=InnoDB;
 
@@ -222,9 +213,10 @@ CREATE TABLE jawaban_pendaftaran (
 ) ENGINE=InnoDB;
 
 -- Tiket terbit saat pendaftaran disetujui (1 pendaftaran : 1 tiket).
+-- Cek-in hanya bisa dilakukan penyelenggara acaranya, jadi cukup dicatat waktunya.
 -- Status tiket TIDAK disimpan, tetapi dihitung:
+--   hangus   = acara dibatalkan
 --   terpakai = cekin_pada terisi
---   hangus   = acara dibatalkan ATAU pendaftaran diblokir
 --   valid    = selain itu
 CREATE TABLE tiket (
   id             INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -232,12 +224,9 @@ CREATE TABLE tiket (
   kode           CHAR(6)      NOT NULL,   -- tanpa huruf/angka mirip (O/0, I/1/L)
   dibuat_pada    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   cekin_pada     DATETIME     NULL,
-  cekin_oleh     INT UNSIGNED NULL,
   CONSTRAINT uq_tiket_pendaftaran UNIQUE (pendaftaran_id),
   CONSTRAINT uq_tiket_kode        UNIQUE (kode),
-  CONSTRAINT fk_tiket_pendaftaran FOREIGN KEY (pendaftaran_id) REFERENCES pendaftaran(id),
-  CONSTRAINT fk_tiket_cekin_oleh  FOREIGN KEY (cekin_oleh)     REFERENCES pengguna(id),
-  CONSTRAINT ck_tiket_cekin CHECK ((cekin_pada IS NULL) = (cekin_oleh IS NULL))
+  CONSTRAINT fk_tiket_pendaftaran FOREIGN KEY (pendaftaran_id) REFERENCES pendaftaran(id)
 ) ENGINE=InnoDB;
 
 -- ---------------------------------------------------------------------
@@ -250,7 +239,7 @@ CREATE TABLE postingan (
   id                 INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   pengguna_id        INT UNSIGNED NOT NULL,
   acara_id           INT UNSIGNED NULL,
-  kategori_id        TINYINT UNSIGNED NULL,   -- topik postingan biasa (opsional)
+  kategori_id        TINYINT UNSIGNED NULL,   -- label topik di bawah postingan biasa
   isi                TEXT         NULL,
   gambar_path        VARCHAR(255) NULL,
   disembunyikan_pada DATETIME     NULL,       -- terisi = disembunyikan admin
@@ -335,7 +324,7 @@ CREATE TABLE laporan (
   pelapor_id   INT UNSIGNED NOT NULL,
   postingan_id INT UNSIGNED NOT NULL,
   alasan       VARCHAR(300) NOT NULL,
-  status       ENUM('baru','ditindak','ditutup') NOT NULL DEFAULT 'baru',
+  status       ENUM('baru','ditutup') NOT NULL DEFAULT 'baru',   -- "disembunyikan" dilihat dari postingan
   dibuat_pada  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT fk_laporan_pelapor   FOREIGN KEY (pelapor_id)   REFERENCES pengguna(id),
   CONSTRAINT fk_laporan_postingan FOREIGN KEY (postingan_id) REFERENCES postingan(id)

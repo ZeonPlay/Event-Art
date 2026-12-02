@@ -67,8 +67,9 @@ Versi 1 harus membuktikan satu alur: lihat acara, daftar lomba, bayar, disetujui
 1. Follow, bagikan, blokir antarpengguna (sudah ada di tampilan dummy; masuk V1. Jadi ini bisa di implementasikan), tandai acara di postingan.
 2. Panitia (cek-in).
 3. Batas waktu persetujuan, peringatan otomatis, pembekuan akun.
-4. Email SMTP.
-5. Dua bahasa (Indonesia, Inggris), unduh daftar peserta, verifikasi email, lupa password.
+4. Batas unggah bukti 1 jam, peserta membatalkan pendaftaran, admin hard tolak pendaftaran (lihat bagian 7).
+5. Email SMTP.
+6. Dua bahasa (Indonesia, Inggris), unduh daftar peserta, verifikasi email, lupa password.
 
 Sebelum dipakai orang luar sebaiknya sudah ada verifikasi email, lupa password, dan blokir.
 
@@ -139,41 +140,40 @@ EventArt tidak memverifikasi transaksi QRIS secara otomatis.
 
 Admin menyetujui pendaftar hanya jika Penyelenggara melewati batas waktu (aktif di Versi 1.5). [D]
 
-### Status pendaftaran
+### Status pendaftaran (Versi 1, sama dengan dummy)
 
-Daftar status ini [S], ditambah `dibatalkan` [U].
+Versi 1 hanya memakai tiga status, sesuai alur yang sudah ada di tampilan dummy. [S]
 
 | Dari | Kejadian | Menjadi |
 |---|---|---|
-| (baru) | Daftar berbayar | menunggu_bayar |
-| (baru) | Daftar gratis | menunggu_approval |
-| menunggu_bayar | Unggah bukti | menunggu_approval |
-| menunggu_bayar | Batas bayar habis atau pendaftaran ditutup | kedaluwarsa |
-| menunggu_bayar | Peserta membatalkan | dibatalkan |
-| menunggu_approval | Disetujui | disetujui |
-| menunggu_approval | Ditolak Penyelenggara | ditolak |
-| menunggu_approval (gratis) | Acara mulai | kedaluwarsa [U] |
-| status mana pun | Admin hard tolak | diblokir |
+| (baru) | Daftar gratis, atau daftar berbayar bersama bukti bayar | menunggu_approval |
+| menunggu_approval | Disetujui Penyelenggara | disetujui (tiket terbit) |
+| menunggu_approval | Ditolak Penyelenggara (dengan alasan) | ditolak |
 
 ### Aturan
 
-1. Tempat ditahan sejak menekan Daftar. Dilepas jika ditolak, diblokir, kedaluwarsa, atau dibatalkan. [S]
-2. Jika penuh, pendaftaran ditutup. [S]
-3. Batas unggah bukti: bawaan 1 jam; lewat itu kedaluwarsa dan kuota dilepas. [S]
-4. Pendaftaran berbayar ditutup sebelum hari-H; bawaan 12 jam, bisa diatur Penyelenggara. [S]
-5. Pendaftaran gratis ditutup 24 jam sebelum acara mulai. [S]
-6. Peserta boleh membatalkan pendaftaran berbayar selama belum mengunggah bukti. [S]
-7. Pendaftaran gratis boleh dibatalkan sebelum disetujui. [U]
-8. Ditolak biasa boleh daftar ulang; diblokir tidak boleh. [D]
-9. Kedaluwarsa dan dibatalkan boleh daftar ulang selama masih dibuka. [U]
-10. Penolakan disertai alasan. [U]
+1. Pendaftaran berbayar: isi formulir, bayar lewat QRIS, unggah bukti. Pendaftaran baru tersimpan bersama buktinya, jadi tempat ditahan sejak bukti dikirim. [S]
+2. Tempat ditahan oleh status menunggu_approval dan disetujui; dilepas jika ditolak. Jika penuh, pendaftaran ditutup. [S]
+3. Pendaftaran berbayar ditutup sebelum hari-H; bawaan 12 jam, bisa diatur Penyelenggara. [S]
+4. Pendaftaran gratis ditutup 24 jam sebelum acara mulai. [S]
+5. Ditolak boleh daftar ulang selama masih dibuka. [S]
+6. Penolakan disertai alasan. [S]
+
+### Dipindah ke Versi 1.5 (belum ada di dummy)
+
+Supaya database Versi 1 hanya berisi yang benar-benar dipakai, aturan berikut ditunda bersama status dan kolomnya:
+
+1. Tempat ditahan sejak menekan Daftar, status `menunggu_bayar`, dan batas unggah bukti 1 jam (lewat itu `kedaluwarsa`).
+2. Peserta membatalkan pendaftaran sendiri (status `dibatalkan`).
+3. Pendaftaran gratis yang belum disetujui menjadi kedaluwarsa saat acara mulai.
+4. Admin "hard tolak" pendaftaran (status `diblokir`, tidak boleh daftar lagi, tiket hangus).
 
 ## 8. Tiket dan cek-in
 
 1. Semua pendaftaran disetujui mendapat tiket (QR dan kode), gratis maupun berbayar. [D]
 2. Satu pendaftaran satu tiket, sekali cek-in. [S]
 3. Cek-in scan QR; ketik kode sebagai cadangan. [S] Versi 1 dilakukan Penyelenggara.
-4. Tiket **hangus** jika acara dibatalkan atau peserta diblokir. [S]
+4. Tiket **hangus** jika acara dibatalkan. [S]
 5. Hasil scan: sah, sudah dipakai (tampilkan jam), hangus, atau tidak dikenal. [U]
 6. Kode pendek tanpa karakter mirip (O dan 0). [U]
 7. Butuh internet; kamera di browser butuh HTTPS. [U]

@@ -24,10 +24,13 @@ async function catat(conn, adminId, tindakan, sasaran, alasan) {
 
 r.get('/admin/verifikasi', async (req, res) => {
   const rows = await query(
-    `SELECT v.id, v.deskripsi, v.bukti_path, v.status, v.alasan_tinjauan, v.dibuat_pada, v.ditinjau_pada,
-            u.id AS pengguna_id, u.nama, u.username, pn.nama AS peninjau
+    // Peninjau dan alasannya diambil dari log_moderasi (satu pengajuan ditinjau sekali).
+    `SELECT v.id, v.deskripsi, v.bukti_path, v.status, v.dibuat_pada,
+            u.id AS pengguna_id, u.nama, u.username,
+            pn.nama AS peninjau, g.alasan AS alasan_tinjauan, g.dibuat_pada AS ditinjau_pada
        FROM pengajuan_verifikasi v JOIN pengguna u ON u.id = v.pengguna_id
-       LEFT JOIN pengguna pn ON pn.id = v.peninjau_id
+       LEFT JOIN log_moderasi g ON g.sasaran_pengajuan_id = v.id
+       LEFT JOIN pengguna pn ON pn.id = g.admin_id
       ORDER BY v.status = 'menunggu' DESC, v.dibuat_pada DESC LIMIT 200`);
   res.json({ pengajuan: rows.map(v => ({ ...v, bukti: urlBerkas(v.bukti_path), bukti_path: undefined })) });
 });
@@ -45,9 +48,7 @@ r.post('/admin/verifikasi/:id', async (req, res) => {
     if (!v) throw galat(404, 'Pengajuan tidak ditemukan');
     if (v.pengguna_id === req.pengguna.id) throw galat(403, 'Tidak boleh meninjau pengajuan sendiri');
     if (v.status !== 'menunggu') throw galat(409, 'Pengajuan ini sudah ditinjau');
-    await conn.query(
-      'UPDATE pengajuan_verifikasi SET status = ?, peninjau_id = ?, alasan_tinjauan = ?, ditinjau_pada = UTC_TIMESTAMP() WHERE id = ?',
-      [keputusan, req.pengguna.id, alasan, v.id]);
+    await conn.query('UPDATE pengajuan_verifikasi SET status = ? WHERE id = ?', [keputusan, v.id]);
     if (keputusan === 'disetujui') {
       await conn.query("UPDATE pengguna SET peran = 'penyelenggara' WHERE id = ? AND peran = 'pengguna'", [v.pengguna_id]);
     }
@@ -88,7 +89,7 @@ r.post('/admin/laporan/:id', async (req, res) => {
     if (tindakan === 'sembunyikan') {
       await conn.query('UPDATE postingan SET disembunyikan_pada = UTC_TIMESTAMP() WHERE id = ?', [l.postingan_id]);
       // Semua laporan baru untuk postingan yang sama ikut selesai.
-      await conn.query("UPDATE laporan SET status = 'ditindak' WHERE postingan_id = ? AND status = 'baru'", [l.postingan_id]);
+      await conn.query("UPDATE laporan SET status = 'ditutup' WHERE postingan_id = ? AND status = 'baru'", [l.postingan_id]);
       await catat(conn, req.pengguna.id, 'postingan_disembunyikan', { laporan: l.id }, alasan);
     } else {
       await conn.query("UPDATE laporan SET status = 'ditutup' WHERE id = ?", [l.id]);

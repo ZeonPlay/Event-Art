@@ -184,7 +184,9 @@ r.get('/saya/blokir', wajibLogin, async (req, res) => {
 
 r.get('/saya/verifikasi', wajibLogin, async (req, res) => {
   const terakhir = await satu(
-    'SELECT status, alasan_tinjauan, dibuat_pada FROM pengajuan_verifikasi WHERE pengguna_id = ? ORDER BY id DESC LIMIT 1',
+    `SELECT v.status, g.alasan AS alasan_tinjauan, v.dibuat_pada FROM pengajuan_verifikasi v
+       LEFT JOIN log_moderasi g ON g.sasaran_pengajuan_id = v.id
+      WHERE v.pengguna_id = ? ORDER BY v.id DESC LIMIT 1`,
     [req.pengguna.id]);
   const permanen = await satu("SELECT 1 FROM pengajuan_verifikasi WHERE pengguna_id = ? AND status = 'ditolak_permanen'", [req.pengguna.id]);
   res.json({ terakhir, ditolak_permanen: !!permanen });

@@ -4,12 +4,9 @@
 
 SET NAMES utf8mb4;
 
-INSERT INTO kategori (kode, nama, keterangan) VALUES
-  ('musik',     'Musik',         'Temukan gigs dan konser'),
-  ('seni',      'Seni',          'Karya dan pameran'),
-  ('pop',       'Pop culture',   'Cosplay, komik, dan anime'),
-  ('komunitas', 'Komunitas',     'Kumpul, belajar, dan berbagi'),
-  ('pasar',     'Pasar kreatif', 'Zine, print, dan tenant');
+INSERT INTO kategori (kode, nama) VALUES
+  ('musik', 'Musik'), ('seni', 'Seni'), ('pop', 'Pop culture'),
+  ('komunitas', 'Komunitas'), ('pasar', 'Pasar kreatif');
 
 -- 38 provinsi di Indonesia.
 INSERT INTO provinsi (nama) VALUES

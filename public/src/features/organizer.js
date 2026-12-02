@@ -40,7 +40,7 @@ function listHtml() {
 /* ---------- Kelola satu acara ---------- */
 
 function regRowHtml(reg) {
-  const paid = reg.harga_saat_daftar != null;
+  const paid = reg.harga != null;
   const lines = reg.jawaban.map(answer => {
     const value = answer.berkas
       ? `<a href="${escapeHtml(answer.berkas)}" target="_blank" rel="noopener">Lihat berkas</a>`
@@ -49,16 +49,12 @@ function regRowHtml(reg) {
   }).join('');
   const proof = paid
     ? (reg.bukti_bayar
-      ? `<div class="org-proof"><a href="${escapeHtml(reg.bukti_bayar)}" target="_blank" rel="noopener"><img src="${escapeHtml(reg.bukti_bayar)}" alt="Bukti pembayaran ${escapeHtml(reg.nama_tampil)}"></a><small class="muted">${rupiah(reg.harga_saat_daftar)}</small></div>`
-      : `<p class="muted">Bukti pembayaran belum ada${reg.status === 'menunggu_bayar' ? ` (batas ${jam(reg.batas_bayar)})` : ''}.</p>`)
+      ? `<div class="org-proof"><a href="${escapeHtml(reg.bukti_bayar)}" target="_blank" rel="noopener"><img src="${escapeHtml(reg.bukti_bayar)}" alt="Bukti pembayaran ${escapeHtml(reg.nama_tampil)}"></a><small class="muted">${rupiah(reg.harga)}</small></div>`
+      : '<p class="muted">Bukti pembayaran tidak ada.</p>')
     : '';
   const STATE = {
-    menunggu_bayar: badge('Menunggu pembayaran', 'wait'),
     menunggu_approval: badge('Menunggu persetujuan', 'wait'),
-    ditolak: badge('Ditolak', 'bad'),
-    kedaluwarsa: badge('Kedaluwarsa', 'bad'),
-    dibatalkan: badge('Dibatalkan peserta', 'bad'),
-    diblokir: badge('Diblokir', 'bad')
+    ditolak: badge('Ditolak', 'bad')
   };
   let state = STATE[reg.status] || '';
   if (reg.status === 'disetujui') {
@@ -159,7 +155,7 @@ async function doCheckin(code) {
     const [tone, title] = HASIL[hasil];
     let detail = 'Kode ini tidak ada untuk acara ini.';
     if (tiket) detail = `${tiket.nama_tampil} · ${tiket.jenis}` + (hasil === 'sudah_dipakai' ? ` · cek-in ${jam(tiket.cekin_pada)}` : '');
-    if (hasil === 'hangus') detail = 'Tiket hangus (acara dibatalkan atau peserta diblokir).';
+    if (hasil === 'hangus') detail = 'Tiket hangus karena acara dibatalkan.';
     checkinResult = { tone, title, detail };
     navigator.vibrate?.(hasil === 'sah' ? 80 : [60, 60, 60]);
   } catch (error) {
@@ -274,10 +270,6 @@ async function onOrganizerClick(event) {
       toast('Pendaftaran ditolak');
     } else if (action === 'toggle-type') {
       const tutup = target.dataset.closed !== '1';
-      if (tutup) {
-        const ok = await confirmDialog({ title: 'Tutup pendaftaran', message: 'Pendaftar yang belum mengunggah bukti bayar akan kedaluwarsa. Lanjutkan?', confirmLabel: 'Tutup' });
-        if (!ok) return;
-      }
       await ubah(`/jenis/${target.dataset.type}`, { ditutup: tutup });
       toast(tutup ? 'Pendaftaran ditutup' : 'Pendaftaran dibuka');
     } else if (action === 'edit') {

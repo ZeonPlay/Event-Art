@@ -70,7 +70,7 @@ server/
   db.js             pool koneksi MariaDB dan helper transaksi
   auth.js           sesi (cookie + tabel sesi), cek login dan peran
   sandi.js          hash kata sandi (scrypt)
-  aturan.js         aturan bisnis: kuota, kedaluwarsa, batas tutup, kode tiket
+  aturan.js         aturan bisnis: kuota, batas tutup, status tiket, kode tiket
   berkas.js         simpan unggahan (cek isi berkas), publik vs privat
   kueri.js          potongan SQL bersama (postingan, acara)
   rute/             akun, postingan, acara, pendaftaran, admin, berkas

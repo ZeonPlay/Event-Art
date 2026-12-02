@@ -19,7 +19,7 @@ const button = (action, id, label, style = 'button-secondary', extra = '') =>
   `<button type="button" class="${style} button-small" data-action="${action}" data-id="${escapeHtml(id)}"${extra}>${label}</button>`;
 
 const STATUS_VERIF = { menunggu: 'Menunggu', disetujui: 'Disetujui', ditolak: 'Ditolak', ditolak_permanen: 'Ditolak permanen' };
-const STATUS_LAPORAN = { baru: 'Baru', ditindak: 'Postingan disembunyikan', ditutup: 'Ditutup' };
+const STATUS_LAPORAN = { baru: 'Baru', ditutup: 'Ditutup' };
 const TINDAKAN = {
   verifikasi_disetujui: 'Verifikasi disetujui', verifikasi_ditolak: 'Verifikasi ditolak',
   verifikasi_ditolak_permanen: 'Verifikasi ditolak permanen', postingan_disembunyikan: 'Postingan disembunyikan',
@@ -44,7 +44,7 @@ async function laporanHtml() {
   const { laporan } = await api('/admin/laporan');
   if (!laporan.length) return '<p class="muted">Belum ada laporan.</p>';
   return laporan.map(l => `<article class="org-reg">
-    <div class="org-reg-head"><div><strong>${escapeHtml(l.penulis_nama)} (@${escapeHtml(l.penulis_username)})</strong><small class="muted">Dilaporkan @${escapeHtml(l.pelapor)} · ${tanggalJam(l.dibuat_pada)}</small></div><span class="org-badge">${STATUS_LAPORAN[l.status]}</span></div>
+    <div class="org-reg-head"><div><strong>${escapeHtml(l.penulis_nama)} (@${escapeHtml(l.penulis_username)})</strong><small class="muted">Dilaporkan @${escapeHtml(l.pelapor)} · ${tanggalJam(l.dibuat_pada)}</small></div><span class="org-badge">${l.disembunyikan ? 'Postingan disembunyikan' : STATUS_LAPORAN[l.status]}</span></div>
     <p>${escapeHtml(l.cuplikan)}</p><p class="muted">Alasan pelapor: ${escapeHtml(l.alasan)}</p>
     <p><a class="profile-link" href="../#/post/${l.postingan_id}" target="_blank" rel="noopener">Buka postingan</a></p>
     ${l.status === 'baru' ? `<div class="org-actions">${button('laporan', l.id, 'Sembunyikan postingan', 'button-primary', ' data-tindakan="sembunyikan"')}${button('laporan', l.id, 'Tutup tanpa tindakan', 'button-secondary', ' data-tindakan="tutup"')}</div>` : ''}

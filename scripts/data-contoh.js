@@ -5,6 +5,9 @@
  */
 import { sambung } from './koneksi.js';
 import { hashSandi } from '../server/sandi.js';
+import { mkdir, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import QRCode from 'qrcode';
 
 const SANDI = 'contoh123';
 const hari = n => new Date(Date.now() + n * 86400000);
@@ -65,14 +68,21 @@ try {
     'Sesi gambar santai di ruang terbuka. Bawa sketchbook sendiri, gambar apa pun yang menarik perhatian, lalu ngobrol dengan peserta lain.',
     'Taman Gajah', jamWib(32, 15), lalu(3000));
 
+  // Gambar QRIS contoh (bukan kode pembayaran sungguhan) untuk jenis berbayar.
+  const qris = 'publik/qris/contoh-qris.svg';
+  const folderUnggahan = path.resolve(process.env.UPLOAD_DIR || 'uploads');
+  await mkdir(path.join(folderUnggahan, 'publik/qris'), { recursive: true });
+  await writeFile(path.join(folderUnggahan, qris),
+    await QRCode.toString('CONTOH QRIS EVENTART - BUKAN PEMBAYARAN SUNGGUHAN', { type: 'svg', margin: 2 }));
+
   const cosplay = await conn.query(
-    'INSERT INTO jenis_pendaftaran (acara_id, nama, harga, kuota, tutup_jam_sebelum) VALUES (?, ?, 35000, 40, 12)', [otaku.acara, 'Lomba Cosplay Solo']);
+    'INSERT INTO jenis_pendaftaran (acara_id, nama, harga, kuota, tutup_jam_sebelum, qris_path) VALUES (?, ?, 35000, 40, 12, ?)', [otaku.acara, 'Lomba Cosplay Solo', qris]);
   await conn.query("INSERT INTO pertanyaan (jenis_pendaftaran_id, label, tipe, wajib, urutan) VALUES (?, 'Karakter yang dibawakan', 'teks', TRUE, 1)", [cosplay.insertId]);
   const ukuran = await conn.query("INSERT INTO pertanyaan (jenis_pendaftaran_id, label, tipe, wajib, urutan) VALUES (?, 'Kategori', 'pilihan', TRUE, 2)", [cosplay.insertId]);
   for (const [i, t] of ['Anime', 'Game', 'Original'].entries()) {
     await conn.query('INSERT INTO opsi_pertanyaan (pertanyaan_id, teks, urutan) VALUES (?, ?, ?)', [ukuran.insertId, t, i + 1]);
   }
-  await conn.query('INSERT INTO jenis_pendaftaran (acara_id, nama, harga, kuota, tutup_jam_sebelum) VALUES (?, ?, 100000, 20, 24)', [otaku.acara, 'Daftar Stan Kreator']);
+  await conn.query('INSERT INTO jenis_pendaftaran (acara_id, nama, harga, kuota, tutup_jam_sebelum, qris_path) VALUES (?, ?, 100000, 20, 24, ?)', [otaku.acara, 'Daftar Stan Kreator', qris]);
   await conn.query('INSERT INTO jenis_pendaftaran (acara_id, nama, kuota) VALUES (?, ?, 30)', [otaku.acara, 'Lomba Menggambar (gratis)']);
 
   const pos = async (penulis, isi, kat, menit) =>

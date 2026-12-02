@@ -15,28 +15,22 @@ Diagram relasi lengkap, daftar kunci asing, dan penjelasan normalisasi ada di [D
 
 ### Daftar (satu transaksi)
 1. Kunci baris jenis_pendaftaran (`SELECT ... FOR UPDATE`).
-2. Tolak jika: acara batal, jenis ditutup, lewat batas tutup (berbayar), atau pengguna pernah diblokir di jenis itu.
-3. Hitung status menunggu_bayar, menunggu_approval, disetujui. Jika sudah sama dengan kuota, tolak. [S]
-4. Simpan pendaftaran. Berbayar: menunggu_bayar, batas_bayar = sekarang + 1 jam, harga_saat_daftar disalin. Gratis: menunggu_approval. [S]
+2. Tolak jika: acara batal, jenis ditutup, lewat batas tutup, atau pengguna masih punya pendaftaran aktif di jenis itu.
+3. Hitung pendaftaran menunggu_approval dan disetujui. Jika sudah sama dengan kuota, tolak. [S]
+4. Berbayar: bukti bayar wajib ikut dikirim. Simpan pendaftaran dengan status menunggu_approval. [S]
 
 ### Status
 | Dari | Kejadian | Menjadi |
 |---|---|---|
-| menunggu_bayar | unggah bukti sebelum batas | menunggu_approval |
-| menunggu_bayar | lewat batas / ditutup | kedaluwarsa |
-| menunggu_bayar | peserta batal | dibatalkan [U] |
+| (baru) | daftar (berbayar: bersama bukti) | menunggu_approval |
 | menunggu_approval | disetujui pemilik acara | disetujui, tiket dibuat |
-| menunggu_approval | ditolak (dengan alasan [U]) | ditolak |
-| menunggu_approval (gratis) | acara mulai | kedaluwarsa [U] |
-| mana pun | hard tolak admin | diblokir, tiket hangus |
+| menunggu_approval | ditolak (dengan alasan) | ditolak |
 
-Pendaftaran gratis ditutup 24 jam sebelum acara mulai. [S]
-
-Kedaluwarsa diperiksa server setiap kali data pendaftaran dibaca atau kuota dihitung, tanpa penjadwal. [S]
+Pendaftaran gratis ditutup 24 jam sebelum acara mulai; berbayar sesuai pengaturan (bawaan 12 jam). [S]
 
 ### Cek-in
 1. Hanya pemilik acara. [S]
-2. `UPDATE tiket SET cekin_pada=..., cekin_oleh=... WHERE kode=? AND cekin_pada IS NULL` (status tiket dihitung, tidak disimpan), dibatasi ke acara tersebut. Satu baris berubah = sah.
+2. `UPDATE tiket SET cekin_pada=... WHERE kode=? AND cekin_pada IS NULL` (status tiket dihitung, tidak disimpan), dibatasi ke acara tersebut. Satu baris berubah = sah.
 3. Nol baris: baca tiketnya untuk menentukan "sudah dipakai", "hangus", atau "tidak dikenal". [U]
 
 ### Batalkan acara
@@ -69,4 +63,4 @@ Semua usulan [U] di dokumen ini dan di spesifikasi dipakai apa adanya. Keputusan
 
 Tambahan teknis: satu akun satu peran (kolom `pengguna.peran`); pendaftaran berbayar wajib punya gambar QRIS dari penyelenggara; status tiket hangus/terpakai dihitung dari data lain.
 
-Belum dibuat di Versi 1: tindakan admin "hard tolak" pendaftaran (status `diblokir` sudah ada di skema, tetapi belum ada tombolnya), dan admin menyetujui pendaftar yang terlambat (Versi 1.5).
+Patokan database (keputusan 2 Desember 2026): hanya fitur yang ada di tampilan dummy, ditambah login. Karena itu batas bayar 1 jam, kedaluwarsa, peserta membatalkan, dan admin hard tolak pendaftaran dipindah ke Versi 1.5 (lihat spesifikasi bagian 7), beserta status dan kolomnya.

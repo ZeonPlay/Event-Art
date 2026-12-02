@@ -14,7 +14,7 @@ export const ROLE_LABEL = {
 
 export const sesi = {
   pengguna: null,   // akun yang sedang masuk, atau null untuk tamu
-  kategori: []      // [{ kode, nama, keterangan }]
+  kategori: []      // [{ kode, nama }]
 };
 
 export async function muatSesi() {

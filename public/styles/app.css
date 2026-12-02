@@ -23,7 +23,6 @@
 /* Tiket */
 .tk-qrwrap { display: inline-flex; }
 .tk-qrwrap.is-dead { opacity: .3; filter: grayscale(1); }
-.tk-actions { display: flex; justify-content: flex-end; gap: 12px; }
 .tk-status.bad::before { background: var(--danger); }
 
 /* Cek-in dengan kamera */

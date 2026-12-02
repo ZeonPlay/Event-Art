@@ -6,7 +6,7 @@ import { wajibLogin, wajibPeran } from '../auth.js';
 import { simpanDataUrl, urlBerkas } from '../berkas.js';
 import { KOLOM_ACARA, GABUNG_ACARA, petaAcara } from '../kueri.js';
 import {
-  lokalKeUtc, perbaruiKedaluwarsa, SQL_TERISI, SQL_STATUS_TIKET, alasanTutup, waktuTutup,
+  lokalKeUtc, SQL_TERISI, SQL_STATUS_TIKET, alasanTutup, waktuTutup,
   terbitkanTiket, JAM_KUNCI_EDIT
 } from '../aturan.js';
 
@@ -16,7 +16,7 @@ const TIPE_PERTANYAAN = ['teks', 'angka', 'pilihan', 'checkbox', 'file'];
 /* ---------- Data pendukung form ---------- */
 
 r.get('/kategori', async (req, res) => {
-  res.json({ kategori: await query('SELECT kode, nama, keterangan FROM kategori ORDER BY id') });
+  res.json({ kategori: await query('SELECT kode, nama FROM kategori ORDER BY id') });
 });
 
 r.get('/provinsi', async (req, res) => {
@@ -75,16 +75,13 @@ async function jenisAcara(conn, acaraId) {
 
 r.get('/acara/:id', async (req, res) => {
   const row = await ambilAcara(idDari(req.params.id));
-  const jenis = await transaksi(async conn => {
-    await perbaruiKedaluwarsa(conn);
-    return jenisAcara(conn, row.acara_id);
-  });
+  const jenis = await transaksi(conn => jenisAcara(conn, row.acara_id));
   let milikSaya = [];
   if (req.pengguna) {
     milikSaya = await query(
       `SELECT pd.jenis_pendaftaran_id, pd.status FROM pendaftaran pd
          JOIN jenis_pendaftaran j ON j.id = pd.jenis_pendaftaran_id
-        WHERE j.acara_id = ? AND pd.pengguna_id = ? AND (pd.penanda_aktif = 1 OR pd.status = 'diblokir')`,
+        WHERE j.acara_id = ? AND pd.pengguna_id = ? AND pd.penanda_aktif = 1`,
       [row.acara_id, req.pengguna.id]);
   }
   const sekarang = new Date();
@@ -269,7 +266,6 @@ r.delete('/acara/:id', wajibLogin, wajibPeran('penyelenggara'), async (req, res)
 /* ---------- Halaman Penyelenggara ---------- */
 
 r.get('/penyelenggara/acara', wajibLogin, wajibPeran('penyelenggara'), async (req, res) => {
-  await transaksi(perbaruiKedaluwarsa);
   const rows = await query(
     `SELECT ${KOLOM_ACARA}, p.id AS postingan_id,
        (SELECT COUNT(*) FROM pendaftaran pd JOIN jenis_pendaftaran j ON j.id = pd.jenis_pendaftaran_id
@@ -283,10 +279,9 @@ r.get('/penyelenggara/acara', wajibLogin, wajibPeran('penyelenggara'), async (re
 r.get('/acara/:id/pendaftar', wajibLogin, wajibPeran('penyelenggara'), async (req, res) => {
   const acara = await acaraMilikSaya(req);
   const { jenis, pendaftar, jawaban } = await transaksi(async conn => {
-    await perbaruiKedaluwarsa(conn);
     const jenis = await jenisAcara(conn, acara.id);
     const pendaftar = await conn.query(
-      `SELECT pd.id, pd.jenis_pendaftaran_id, pd.nama_tampil, pd.status, pd.harga_saat_daftar, pd.batas_bayar,
+      `SELECT pd.id, pd.jenis_pendaftaran_id, pd.nama_tampil, pd.status, j.harga,
               pd.bukti_bayar_path, pd.alasan_penolakan, pd.dibuat_pada, j.nama AS jenis_nama,
               u.username, t.kode, t.cekin_pada, ${SQL_STATUS_TIKET} AS status_tiket
          FROM pendaftaran pd
@@ -346,7 +341,6 @@ async function pendaftaranUntukPemilik(conn, req) {
 
 r.post('/pendaftaran/:id/setujui', wajibLogin, wajibPeran('penyelenggara'), async (req, res) => {
   const kode = await transaksi(async conn => {
-    await perbaruiKedaluwarsa(conn);
     const pd = await pendaftaranUntukPemilik(conn, req);
     await conn.query("UPDATE pendaftaran SET status = 'disetujui' WHERE id = ?", [pd.id]);
     return terbitkanTiket(conn, pd.id);
@@ -373,9 +367,9 @@ r.post('/acara/:id/cekin', wajibLogin, wajibPeran('penyelenggara'), async (req, 
        JOIN pendaftaran pd ON pd.id = t.pendaftaran_id
        JOIN jenis_pendaftaran j ON j.id = pd.jenis_pendaftaran_id
        JOIN acara a ON a.id = j.acara_id
-        SET t.cekin_pada = UTC_TIMESTAMP(), t.cekin_oleh = ?
+        SET t.cekin_pada = UTC_TIMESTAMP()
       WHERE t.kode = ? AND a.id = ? AND t.cekin_pada IS NULL AND a.dibatalkan_pada IS NULL AND pd.status = 'disetujui'`,
-    [req.pengguna.id, kode, acara.id]);
+    [kode, acara.id]);
   const tiket = await satu(
     `SELECT t.cekin_pada, pd.nama_tampil, j.nama AS jenis_nama, ${SQL_STATUS_TIKET} AS status_tiket
        FROM tiket t JOIN pendaftaran pd ON pd.id = t.pendaftaran_id
