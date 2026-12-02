@@ -603,7 +603,7 @@ app.get('/api/organizer', signedIn, route(async (req,res)=>{
        LEFT JOIN jawaban_opsi ao ON ao.jawaban_id=a.id
        LEFT JOIN opsi_pertanyaan o ON o.id=ao.opsi_id
        WHERE a.pendaftaran_id IN (${marks})
-       GROUP BY a.id`,
+       GROUP BY a.id,a.pendaftaran_id,f.label,a.nilai`,
       ids
     );
     const byRegistration=new Map(registrations.map(item=>[item.id,item]));
