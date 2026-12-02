@@ -1,58 +1,44 @@
-# Catatan audit refactor EventArt
+# Catatan migrasi frontend dummy ke Node.js
 
-Dokumen ini mencatat keputusan pemisahan dan pembersihan saat memecah implementasi satu HTML/CSS/JS menjadi modul.
+## Tujuan
 
-## Ruang lingkup
+Mengganti prototipe yang sebelumnya menyimpan seluruh state di localStorage menjadi aplikasi server-rendered-static frontend + Express API + MariaDB. Browser menjadi client; otorisasi, status, dan data persisten diputuskan oleh server.
 
-Audit dilakukan pada file HTML, CSS, dan JavaScript yang menjadi dasar paket modular ini. Tujuannya menjaga perilaku demo yang sudah ada sambil memisahkan tanggung jawab. Ini bukan audit keamanan atau uji penerimaan browser penuh.
+## Struktur saat migrasi
 
-## Keputusan struktur
+- server.js: Express API, session, autentikasi, otorisasi role, upload, aturan acara, pendaftaran, tiket, check-in, dan moderasi.
+- database/schema.sql: schema MariaDB dan seed role/kategori.
+- public/index.html, public/app.js, public/app.css: UI yang berkomunikasi dengan API.
+- scripts/create-super-admin.js: bootstrap akun Super Admin tanpa password default.
+- docs/DEPLOYMENT-ARCHLINUX.md: setup MariaDB dan Node.js di Arch Linux.
 
-- `src/app.js` hanya menjadi composition root: menyambungkan feature modules, memasang form/event listener global, dan menjalankan render awal.
-- `src/data/` menyimpan katalog acara dan konten postingan awal. Data ini bukan database.
-- `src/core/store.js` menjadi satu lapisan state/persistensi browser. Key lama `eventart-demo-v7` dipertahankan.
-- `src/core/dom.js` menampung utilitas DOM umum, bukan logika domain acara atau profil.
-- Setiap area produk punya satu modul di `src/features/`.
-- CSS ditautkan hanya melalui `styles/main.css`. Urutan `@import` dipertahankan karena sejumlah file setelah CSS dasar memang berisi refinement dan breakpoint yang menimpa aturan sebelumnya.
+## Perubahan keamanan
 
-## Duplikasi dan kode lama yang dibersihkan
+- Password di-hash dengan bcrypt.
+- Session disimpan di MariaDB; cookie HttpOnly, SameSite=Lax, dan Secure pada mode production.
+- Permintaan mutasi memakai token CSRF.
+- Login/register diberi rate limit.
+- Upload hanya menerima JPG/PNG/WebP dan memeriksa file signature, bukan hanya ekstensi.
+- Role ditetapkan server; tidak ada pilihan role dari browser.
+- Query memakai parameter mysql2.
+- Aksi moderasi menyertakan alasan dan dicatat.
 
-- Implementasi render tiket lama yang menghasilkan `.ticket-card` dihilangkan. `src/features/tickets.js` adalah satu-satunya pemilik render tiket aktif.
-- Lapisan wrapper/override untuk fungsi render dan navigasi disatukan menjadi satu implementasi per fitur. `renderPosts`, `renderTickets`, `navigate`, `applySearch`, dan `startRegistration` masing-masing punya satu definisi aktif.
-- Selektor untuk komponen yang tidak lagi dihasilkan oleh HTML/template di versi ini dibuang, termasuk `.ticket-card`, `.inline-event`, `.profile-panel`, `.composer-photo`, `.brand-mark`, dan `.button-quiet`.
-- Token CSS tema dipusatkan di `styles/tokens.css`, bukan didefinisikan ulang di beberapa blok root.
-- Penanganan klik backdrop modal dipindahkan ke satu listener dokumen di `src/app.js`; tidak ada lagi handler `backdropClose` yang terpisah.
+## Perubahan aturan kuota
 
-Pembersihan selektor dilakukan dengan mencocokkan markup statis dan template yang dipakai. Karena sebagian markup dibuat dinamis, penghapusan selector bukan hasil dari automated browser CSS-coverage penuh.
+Status menunggu_bayar ikut menahan kuota, bersama menunggu_approval dan disetujui. Pendaftaran mengunci baris jenis pendaftaran dalam transaksi dan database memiliki unique key untuk satu pendaftaran aktif per user dan jenis. Ini memperbaiki rancangan demo yang tidak bisa menjamin kuota lintas browser/perangkat.
 
-## Kompatibilitas data lokal
+## Fitur V1 yang belum lengkap
 
-- Nama key `eventart-demo-v7` tidak diganti agar data demo browser yang sudah ada tetap terbaca.
-- Versi lama menyimpan like komentar pada objek top-level `cliked`. Store memigrasikannya ke `commentLiked`, nama yang dipakai kode modular. Data lama tidak dibuang saat migrasi.
-- Postingan buatan pengguna yang tersimpan ditambahkan kembali ke daftar postingan saat aplikasi dimulai.
+- UI seluruh tipe pertanyaan tambahan pada formulir pendaftaran belum disambungkan.
+- QRIS tetap pembayaran manual; aplikasi tidak memverifikasi transaksi.
+- UI check-in memakai kode tiket; pemindaian kamera QR belum ditambahkan.
+- Verifikasi email, lupa password, email SMTP, follow, blokir, panitia, dan fitur versi berikutnya tidak diaktifkan.
+- Pengujian browser end-to-end dan uji beban database belum dijalankan di laptop pemilik.
 
-## Aksi HTML dan batas global
+## Validasi yang masih harus dilakukan lokal
 
-Beberapa tombol dan template masih memakai atribut `onclick` yang mengarah ke `window.EventArt`. Objek ini sengaja hanya menjadi jembatan ke fungsi modul, bukan tempat logika bisnis. Ini menjaga kompatibilitas markup yang sudah ada saat refactor dilakukan. Tahap berikutnya dapat menggantinya dengan `data-action` dan event delegation agar coupling ke global browser makin kecil.
-
-## Status perilaku
-
-Masih berupa demo frontend:
-
-- katalog acara, postingan awal, dan komentar awal berasal dari data statis;
-- profil, postingan pengguna, like, simpan, ikuti, blokir, komentar, serta pendaftaran disimpan di `localStorage`;
-- QRIS, bukti pembayaran, QR tiket, persetujuan, dan pengajuan verifikasi adalah simulasi;
-- belum ada autentikasi, pembayaran nyata, validasi admin, API, atau database server.
-
-## Pemeriksaan yang dilakukan
-
-- `node --check` untuk seluruh file JavaScript;
-- pemeriksaan resolusi semua relative import JavaScript;
-- pemeriksaan referensi file lokal HTML dan seluruh import CSS;
-- parsing semua file CSS dan pengecekan referensi custom property (variabel dengan fallback seperti `--cv-ratio` memang boleh disediakan saat runtime);
-- pemeriksaan referensi `window.EventArt` dari HTML/template terhadap API yang dipasang oleh `src/app.js`;
-- pemeriksaan bahwa implementasi fitur utama tidak dideklarasikan ganda;
-- uji migrasi data lama `cliked` ke `commentLiked` menggunakan mock `localStorage`;
-- HTTP 200 untuk halaman dan beberapa file CSS/JS utama melalui server statis lokal.
-
-Uji visual dan end-to-end melalui browser headless tidak berhasil diselesaikan di lingkungan pembuatan paket karena proses browser macet sebelum halaman dimuat. Karena itu, tampilan dan seluruh alur klik tetap perlu diuji di browser lokal.
+1. npm run check.
+2. Import schema MariaDB, jalankan bootstrap Super Admin.
+3. npm start dan cek /api/health.
+4. Uji daftar, login, verifikasi penyelenggara, terbitkan acara, pendaftaran, bukti bayar, persetujuan, QR, check-in, dan moderasi dengan dua browser/akun berbeda.
+5. Uji backup dan restore database serta storage/uploads.

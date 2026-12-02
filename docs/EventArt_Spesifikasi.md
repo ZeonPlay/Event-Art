@@ -13,7 +13,7 @@ Instruksi untuk asisten/developer:
 1. File ini menggantikan EventArt_Spesifikasi_final.md dan eventart_revisi.txt.
 2. Kerjakan hanya **Versi 1**.
 3. Jangan mengarang aturan. Jika belum tertulis, tanyakan.
-4. Status: tampilan dummy sedang dibuat (lihat ../README.md), rancangan database ada di eventart_v1.sql dan DESAIN-LOGIKA.md, backend belum ada.
+4. Status implementasi: frontend dummy diganti aplikasi Node.js + Express + MariaDB. Lihat ../README.md dan DESAIN-LOGIKA.md. Beberapa fitur V1 masih perlu penyambungan dan uji penerimaan.
 
 ## 1. Apa itu EventArt
 
@@ -203,13 +203,13 @@ Daftar status ini [S], ditambah `dibatalkan` [U].
 ## 11. Acuan developer
 
 - Database MariaDB. Gambar disimpan sebagai file; database menyimpan path. [D]
-- Palet warna: #e3c0d3, #95818d, #576066, #2c514c, #122932. [D] Tampilan dummy saat ini belum memakai palet ini.
-- Rancangan tabel: eventart_v1.sql. [U]
+- Palet warna: #e3c0d3, #95818d, #576066, #2c514c, #122932. [D]
+- Skema database implementasi: ../database/schema.sql.
 - Aturan data: satu pengguna maksimal satu pendaftaran aktif per jenis; sisa kuota dihitung, bukan disimpan; pengecekan kuota memakai transaksi. [U]
 
 ## 12. Belum diputuskan
 
-1. Teknologi website. Node pernah disebut.
+1. Teknologi website diputuskan untuk implementasi: Node.js + Express + MariaDB.
 2. Follow, bagikan, blokir, dan suka komentar masuk Versi 1 atau tetap 1.5.
 3. Postingan lama milik akun nonaktif tetap tampil atau disembunyikan.
 4. Tipe "pilihan" satu atau banyak (lihat 6.9).

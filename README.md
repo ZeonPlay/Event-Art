@@ -1,64 +1,106 @@
-# EventArt (versi dummy)
+# EventArt
 
-Media sosial untuk acara. Ini baru tampilan: HTML, CSS, dan JavaScript ES Modules tanpa framework atau build. Belum ada backend, login, atau database yang tersambung.
+EventArt adalah media sosial untuk menemukan acara kreatif, menerbitkan acara, mendaftar, mendapatkan tiket, dan melakukan check-in.
 
-## Dokumen
+Repository ini sekarang menggunakan **Node.js + Express + MariaDB**. phpMyAdmin hanya menjadi antarmuka untuk mengelola MariaDB; ia bukan database atau backend aplikasi.
 
-1. [Spesifikasi produk](docs/EventArt_Spesifikasi.md)
-2. [Desain logika](docs/DESAIN-LOGIKA.md)
-3. [Rancangan database MariaDB](docs/eventart_v1.sql) (belum diuji)
-4. [Catatan audit refactor](docs/REFACTOR-AUDIT.md) (catatan lama, sebelum fitur peran)
+## Stack
 
-## Menjalankan
+- Node.js 22+
+- Express 5
+- MariaDB + mysql2
+- Session login tersimpan di tabel MariaDB
+- bcrypt untuk hash kata sandi
+- Multer + pemeriksaan signature file untuk unggahan gambar
+- QR Code untuk tiket
+- HTML, CSS, dan JavaScript tanpa framework frontend/build step
 
-```bash
-python -m http.server 8000
-```
+## Jalankan di Arch Linux
 
-Buka `http://localhost:8000`. Area admin ada di `http://localhost:8000/admin/`. Jangan membuka `index.html` lewat `file://`.
+Panduan lengkap ada di [docs/DEPLOYMENT-ARCHLINUX.md](docs/DEPLOYMENT-ARCHLINUX.md).
 
-## Mode dummy
+Ringkasnya:
 
-Peran dipilih lewat tombol "Khusus dummy": Pengguna, Penyelenggara, Admin, Super Admin. Siapa pun bisa memilih peran apa saja, jadi **jangan dipublikasikan sebagai aplikasi sungguhan**.
+1. Siapkan MariaDB dan buat database/user aplikasi.
+2. Import database/schema.sql.
+3. Salin .env.example menjadi .env dan isi kredensial database serta SESSION_SECRET.
+4. Jalankan npm install.
+5. Isi SUPER_ADMIN_PASSWORD pada .env, lalu jalankan npm run bootstrap:admin.
+6. Jalankan npm start, lalu buka http://localhost:3000.
 
-Alur uji:
+~~~bash
+cp .env.example .env
+openssl rand -base64 48
+npm install
+npm run bootstrap:admin
+npm start
+~~~
 
-1. Pengguna: Profil, ajukan verifikasi penyelenggara.
-2. Super Admin: area admin, setujui pengajuan.
-3. Penyelenggara: buat acara.
-4. Pengguna: daftar ke acara.
-5. Penyelenggara: setujui pendaftar, lalu cek-in dengan kode tiket.
-6. Laporkan postingan, tangani di area admin.
+Super Admin pertama diwajibkan mengganti kata sandi pada login pertama. Tidak ada password default atau akun demo di repository.
+
+## Fitur yang disediakan
+
+- Tamu dapat melihat beranda dan acara.
+- Registrasi, login, logout, session cookie HttpOnly, dan pergantian kata sandi.
+- Profil sederhana, postingan teks/foto, suka, komentar, dan simpan.
+- Pencarian acara dan kategori.
+- Pengajuan serta pemeriksaan verifikasi Penyelenggara.
+- Pembuatan acara dengan satu jenis pendaftaran melalui antarmuka saat ini; API dan skema mendukung beberapa jenis.
+- Pendaftaran gratis atau berbayar; kuota ditahan saat mendaftar.
+- QRIS penyelenggara, unggah bukti pembayaran, dan persetujuan manual.
+- Tiket QR dan kode teks unik serta check-in satu kali dengan kode.
+- Area administrasi terpisah, laporan, penyembunyian postingan, penonaktifan akun, dan log moderasi.
+- Penambahan Admin oleh Super Admin.
+
+## Batasan yang masih ada
+
+- QRIS adalah pembayaran manual di luar EventArt. Aplikasi tidak memverifikasi transaksi bank/QRIS atau memproses refund.
+- Antarmuka pembuat acara saat ini baru membuat satu jenis pendaftaran sekaligus. API/database bisa menyimpan beberapa jenis.
+- Tipe pertanyaan tambahan disimpan oleh skema dan API pembuatan acara, tetapi UI pertanyaan dan jawaban pendaftaran belum tersambung.
+- Edit acara, penghapusan/sembunyikan acara oleh pemilik, dan aturan kunci edit 48 jam belum tersedia di antarmuka/API.
+- Check-in saat ini memakai kode teks. Pemindaian kamera QR belum diimplementasikan.
+- Belum ada verifikasi email, email notifikasi, dan lupa password; ketiganya tercatat sebagai ruang lingkup V1.5 pada spesifikasi produk.
+- Follow, blokir antarpengguna, chat, Story, panitia acara, dan versi mobile tidak termasuk implementasi ini.
+- Aplikasi dapat dijalankan dari laptop, tetapi laptop harus tetap hidup, terhubung internet, dan tidak sleep agar situs tetap tersedia. Untuk layanan publik yang stabil, gunakan VPS/hosting.
+
+Jangan menyebut aplikasi siap menerima pembayaran asli sebelum menambahkan verifikasi transaksi, kebijakan refund, proses dukungan, HTTPS, backup terjadwal, dan peninjauan keamanan operasional.
 
 ## Struktur
 
-```text
-index.html          aplikasi pengguna dan penyelenggara
-admin/index.html    area admin
-src/app.js          titik masuk aplikasi
-src/admin.js        area admin
-src/core/           dom.js, store.js (localStorage), rules.js (kuota dan batas daftar)
-src/data/           acara dan postingan contoh
-src/features/       events, feed, navigation, organizer, profile, search, tickets
-styles/             main.css mengimpor file lain; roles.css untuk penyelenggara dan admin
-docs/               spesifikasi dan rancangan
-```
+~~~text
+.
+├── database/
+│   └── schema.sql
+├── docs/
+│   ├── DEPLOYMENT-ARCHLINUX.md
+│   ├── DESAIN-LOGIKA.md
+│   ├── EventArt_Spesifikasi.md
+│   └── REFACTOR-AUDIT.md
+├── public/
+│   ├── admin/
+│   │   └── index.html
+│   ├── admin.css
+│   ├── admin.js
+│   ├── app.css
+│   └── app.js
+├── scripts/
+│   └── create-super-admin.js
+├── storage/
+│   ├── private/        # bukti pembayaran/verifikasi; akses via API
+│   └── uploads/        # foto post dan QRIS; dibuat otomatis
+├── .env.example
+├── .gitignore
+├── package.json
+└── server.js
+~~~
 
-## Data
+## Pemeriksaan
 
-Semua data tersimpan di `localStorage` browser (key `eventart-demo-v7`). Acara dan postingan contoh masih ada, gambarnya memakai URL Unsplash.
+~~~bash
+npm run check
+curl http://localhost:3000/api/health
+~~~
 
-## Belum ada atau belum sesuai spesifikasi
+/api/health harus mengembalikan {"ok":true,"database":"connected"}.
 
-1. Login dan mode tamu.
-2. Halaman pengaturan.
-3. Edit acara (termasuk kunci 48 jam).
-4. Scan QR; QR di tiket hanya gambar contoh.
-5. Batas unggah bukti 1 jam. Tempat baru ditahan setelah bukti dikirim, padahal seharusnya sejak menekan Daftar.
-6. Status menunggu_bayar, kedaluwarsa, dibatalkan, dan diblokir; peserta belum bisa membatalkan.
-7. Aplikasi masih memuat data contoh, belum kosong.
-8. "Tambah admin" hanya mencatat nama dan email.
-
-## Catatan kode
-
-`window.EventArt` (di `src/app.js`) menjembatani atribut `onclick` pada HTML dan template. Jangan menaruh logika bisnis di sana.
+Jangan commit .env, folder storage/, data pengguna, bukti pembayaran, atau backup database.

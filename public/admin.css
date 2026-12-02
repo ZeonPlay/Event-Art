@@ -1,0 +1,30 @@
+.admin-shell{width:min(1060px,100% - 36px);margin:0 auto;min-height:100vh}
+.admin-header{min-height:76px;display:flex;justify-content:space-between;align-items:center;gap:16px;border-bottom:1px solid var(--line)}
+.admin-header .brand small{display:block;color:var(--muted);font-size:9px;letter-spacing:1.2px;margin-top:3px}
+.admin-header-actions{display:flex;gap:8px;align-items:center}
+.admin-content{padding:42px 0 70px}
+.admin-title{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:24px}
+.admin-title h1,.admin-auth h1{font-size:32px;letter-spacing:-1px;margin:6px 0}
+.admin-title p:not(.eyebrow){margin:0}
+.role-pill{border:1px solid var(--line);border-radius:30px;padding:8px 12px;color:var(--accent);font-size:11px;font-weight:750}
+.admin-card{margin:16px 0;padding:21px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+.admin-card h2{font-size:16px;margin:0 0 16px}
+.admin-section-heading{display:flex;align-items:center;justify-content:space-between}
+.admin-item{display:flex;justify-content:space-between;gap:18px;padding:17px 0;border-top:1px solid var(--line)}
+.admin-item-main{display:grid;gap:6px;min-width:0}
+.admin-item-main b{font-size:13px}
+.admin-item-main b small,.admin-item-main small{color:var(--muted);font-size:10px;font-weight:400}
+.admin-item-main p{font-size:12px;line-height:1.55;margin:0;color:var(--muted)}
+.admin-item-main a{font-size:11px}
+.admin-actions{display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start;justify-content:flex-end}
+.admin-add-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.admin-add-form label{display:grid;gap:6px;font-size:11px;color:var(--muted)}
+.admin-add-form button{align-self:end}
+.admin-log{padding:12px 0;border-top:1px solid var(--line)}
+.admin-log b{font-size:12px}
+.admin-log small{display:block;color:var(--muted);font-size:10px;margin-top:4px}
+.admin-log p{font-size:11px;color:var(--muted);margin:5px 0}
+.admin-auth{width:min(430px,100%);margin:8vh auto;padding:28px;border:1px solid var(--line);border-radius:15px;background:var(--surface)}
+.admin-auth>h1{font-size:27px}
+.admin-auth>.muted{margin-bottom:24px}
+@media(max-width:650px){.admin-shell{width:calc(100% - 26px)}.admin-header{align-items:flex-start;padding:15px 0;flex-direction:column}.admin-header-actions{width:100%;flex-wrap:wrap}.admin-title{align-items:flex-start;flex-direction:column}.admin-item{flex-direction:column}.admin-actions{justify-content:flex-start}.admin-add-form{grid-template-columns:1fr}.admin-content{padding-top:28px}}
