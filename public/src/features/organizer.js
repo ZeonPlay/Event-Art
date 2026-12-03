@@ -1,7 +1,7 @@
 /** Halaman Penyelenggara: daftar acara, pendaftar, cek-in (scan QR), pengaturan, buat dan edit acara. */
 import { api, kirim, ubah, ganti, hapus } from '../core/api.js';
-import { sesi, muatKategori } from '../core/store.js';
-import { escapeHtml, icon, openModal, closeModal, toast, askReason, compactImageData, confirmDialog, avatarHtml } from '../core/dom.js';
+import { sesi, muatKategori, NAMA_TIKET } from '../core/store.js';
+import { escapeHtml, icon, openModal, closeModal, toast, askReason, compactImageData, confirmDialog, avatarHtml, simpanGulir } from '../core/dom.js';
 import { formatAcaraPendek, nilaiInput, rupiah, jam, relatif, rentangJam } from '../core/waktu.js';
 
 const ZONES = ['WIB', 'WITA', 'WIT'];
@@ -39,6 +39,7 @@ const TAB_KELOLA = ['pendaftar', 'cekin', 'pengaturan'];
 function syncHash(push = true) {
   const hash = manageId ? `#/organizer/${manageId}${manageTab !== 'pendaftar' ? '/' + manageTab : ''}` : '#/organizer';
   if (location.hash === hash) return;
+  if (push) simpanGulir();
   history[push ? 'pushState' : 'replaceState']({}, '', hash);
 }
 
@@ -558,6 +559,18 @@ const blankType = () => ({ name: '', quota: '', hasQuota: false, fee: null, sche
 const blankField = (preset = {}) => ({ label: '', kind: 'teks', required: true, options: '', ...preset });
 const todayValue = () => new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
 const nilaiForm = id => document.getElementById(id)?.value || '';
+/** Tiket masuk ('tiket') atau lomba/stan ke-n, dari atribut data-ti. */
+const jenisDari = ti => ti === 'tiket' ? draft?.tiket : draft?.types[Number(ti)];
+
+/** "Sab, 5 Des · mulai 09.00 WIB" dari tanggal dan jam acara di formulir. */
+function jamAcaraTeks() {
+  const tanggal = nilaiForm('ceDate'), jamMulai = nilaiForm('ceTime'), zona = nilaiForm('ceZone') || 'WIB';
+  if (!jamMulai) return 'Ikut tanggal dan jam acara di atas';
+  const hari = tanggal ? new Date(tanggal + 'T00:00').toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short' }) + ' · ' : '';
+  return `${hari}mulai ${jamMulai.replace(':', '.')} ${zona}`;
+}
+const perbaruiJamAcara = () => document.querySelectorAll('[data-jam-acara]').forEach(el => { el.textContent = jamAcaraTeks(); });
+
 const tombolX = (aksi, label, index) => `<button type="button" class="ce-x" data-ce="${aksi}"${index == null ? '' : ` data-ti="${index}"`} aria-label="${label}">${icon('close')}</button>`;
 
 /** Panel opsional di dalam jenis pendaftaran (jam, biaya, kuota): judul + tombol hapus + isi. */
@@ -575,14 +588,34 @@ function scheduleHtml(type, index) {
     <small class="ce-help">Di hari acara, zona ${escapeHtml(zona)}. Ditampilkan ke peserta di halaman acara dan di tiket.</small>`);
 }
 
-function feeHtml(type, index) {
-  const fee = type.fee;
-  return panel('Biaya pendaftaran', 'remove-fee', 'Hapus biaya, jadikan gratis', index, `
+function feeIsi(fee, labelTutup = 'Tutup pendaftaran') {
+  return `
     <div class="field-grid two">
       <div class="field"><label>Biaya (Rp)</label><input data-t="price" type="number" inputmode="numeric" min="1" step="1" required placeholder="Contoh: 35000" value="${escapeHtml(fee.price)}"></div>
-      <div class="field"><label>Tutup pendaftaran</label><div class="ce-suffix"><input data-t="closeHours" type="number" inputmode="numeric" min="1" max="720" step="1" required value="${escapeHtml(fee.closeHours)}"><span>jam sebelum acara</span></div></div>
+      <div class="field"><label>${labelTutup}</label><div class="ce-suffix"><input data-t="closeHours" type="number" inputmode="numeric" min="1" max="720" step="1" required value="${escapeHtml(fee.closeHours)}"><span>jam sebelum acara</span></div></div>
     </div>
-    <div class="field"><label>Gambar QRIS untuk pembayaran</label><input data-t="qris" type="file" accept="image/*"${fee.qrisFile ? '' : ' required'}><small class="ce-help">${fee.qrisFile ? 'Dipilih: ' + escapeHtml(fee.qrisFile.name) : 'Peserta membayar lewat QRIS ini di luar EventArt, lalu mengunggah buktinya.'}</small></div>`);
+    <div class="field"><label>Gambar QRIS untuk pembayaran</label><input data-t="qris" type="file" accept="image/*"${fee.qrisFile ? '' : ' required'}><small class="ce-help">${fee.qrisFile ? 'Dipilih: ' + escapeHtml(fee.qrisFile.name) : 'Peserta membayar lewat QRIS ini di luar EventArt, lalu mengunggah buktinya.'}</small></div>`;
+}
+
+const feeHtml = (type, index) => panel('Biaya pendaftaran', 'remove-fee', 'Hapus biaya, jadikan gratis', index, feeIsi(type.fee));
+
+const tombolPilih = (aksi, label, aktif) =>
+  `<button type="button" class="ce-seg-btn${aktif ? ' on' : ''}" data-ce="${aksi}" aria-pressed="${aktif}">${label}</button>`;
+
+/** Bagian "Cara masuk": bebas datang, atau pakai tiket yang berlaku di jam acara. */
+function tiketHtml() {
+  const tiket = draft.tiket;
+  const pilihan = `<div class="ce-seg" role="group" aria-label="Cara masuk">${tombolPilih('masuk-bebas', 'Bebas datang', !tiket)}${tombolPilih('masuk-tiket', 'Pakai tiket', !!tiket)}</div>`;
+  if (!tiket) return `${pilihan}<small class="ce-help">Pengunjung langsung datang tanpa mendaftar, tanpa tiket, dan tidak dicatat.</small>`;
+  const kuota = tiket.hasQuota ? quotaHtml(tiket, 'tiket')
+    : `<div class="ce-addons"><div><button type="button" class="ce-chip" data-ce="add-quota" data-ti="tiket">${icon('add')}Batas kuota</button></div><small class="ce-help">Tanpa batas kuota.</small></div>`;
+  return `${pilihan}
+  <div class="ce-type ce-tiket" data-ti="tiket">
+    <p class="ce-berlaku">${icon('event')}<span><strong data-jam-acara>${escapeHtml(jamAcaraTeks())}</strong><small>Berlaku di hari acara, ikut tanggal dan jam acara di atas</small></span></p>
+    <div class="field"><label>Harga tiket</label><div class="ce-seg" role="group" aria-label="Harga tiket">${tombolPilih('remove-fee', 'Gratis', !tiket.fee)}${tombolPilih('add-fee', 'Berbayar', !!tiket.fee)}</div></div>
+    ${tiket.fee ? `<div class="ce-panel">${feeIsi(tiket.fee, 'Tutup penjualan')}</div>` : '<small class="ce-help">Tiket gratis tetap perlu diambil lewat EventArt, paling lambat 24 jam sebelum acara.</small>'}
+    ${kuota}
+  </div>`;
 }
 
 function quotaHtml(type, index) {
@@ -628,15 +661,15 @@ function typeHtml(type, index) {
     !type.hasQuota && `<button type="button" class="ce-chip" data-ce="add-quota" data-ti="${index}">${icon('add')}Batas kuota</button>`
   ].filter(Boolean).join('');
   const ringkas = [
-    type.schedule ? '' : 'Tanpa jam khusus (mengikuti jam acara)',
+    type.schedule ? '' : `ikut jam acara (<span data-jam-acara>${escapeHtml(jamAcaraTeks())}</span>)`,
     type.fee ? '' : 'gratis, ditutup 24 jam sebelum acara',
     type.hasQuota ? '' : 'tanpa batas kuota'
   ].filter(Boolean).join(', ');
   return `<div class="ce-type" data-ti="${index}">
-    <div class="ce-type-head"><strong>Jenis pendaftaran ${index + 1}</strong>${tombolX('remove-type', 'Hapus jenis pendaftaran', index)}</div>
+    <div class="ce-type-head"><strong>Lomba atau stan ${index + 1}</strong>${tombolX('remove-type', 'Hapus lomba atau stan', index)}</div>
     <div class="field"><label>Nama</label><input data-t="name" required maxlength="60" placeholder="Contoh: Lomba Menggambar, Daftar Stan" value="${escapeHtml(type.name)}"></div>
     ${type.schedule ? scheduleHtml(type, index) : ''}${type.fee ? feeHtml(type, index) : ''}${type.hasQuota ? quotaHtml(type, index) : ''}
-    ${addons ? `<div class="ce-addons"><div>${addons}</div>${ringkas ? `<small class="ce-help">${ringkas.charAt(0).toUpperCase() + ringkas.slice(1)}.</small>` : ''}</div>` : ''}
+    ${addons ? `<div class="ce-addons"><div>${addons}</div>${ringkas ? `<small class="ce-help">${ringkas.charAt(0).toUpperCase() + ringkas.slice(1)}</small>` : ''}</div>` : ''}
     ${questionsHtml(type, index)}
   </div>`;
 }
@@ -645,7 +678,8 @@ function renderTypes() {
   const box = document.getElementById('ceTypes');
   if (!box || !draft) return;
   box.innerHTML = draft.types.map(typeHtml).join('');
-  const hasFee = draft.types.some(type => type.fee) || draft.editHasFee;
+  document.getElementById('ceTiket').innerHTML = tiketHtml();
+  const hasFee = draft.types.some(type => type.fee) || !!draft.tiket?.fee || draft.editHasFee;
   document.getElementById('ceRefundWrap').hidden = !hasFee;
   document.getElementById('ceRefund').required = hasFee;
 }
@@ -655,7 +689,8 @@ function createFormHtml(acara) {
   const zones = ZONES.map(zone => `<option${acara?.zona_waktu === zone ? ' selected' : ''}>${zone}</option>`).join('');
   const provinces = provinsiList.map(p => `<option value="${p.id}"${acara?.provinsi_id === p.id ? ' selected' : ''}>${escapeHtml(p.nama)}</option>`).join('');
   const waktu = acara ? nilaiInput(acara.mulai_pada, acara.zona_waktu) : { tanggal: '', jam: '' };
-  const registration = acara ? '' : `<section class="ce-registration"><h4>Pendaftaran</h4><p class="muted">Secara bawaan pengunjung bebas datang tanpa tiket dan tidak dicatat. Tambahkan jenis pendaftaran kalau ada lomba atau stan.</p><div id="ceTypes"></div><button type="button" class="button-secondary" data-ce="add-type">Tambah Jenis Pendaftaran</button></section>`;
+  const registration = acara ? '' : `<section class="ce-registration"><h4>Cara masuk</h4><div id="ceTiket"></div></section>
+<section class="ce-registration"><h4>Lomba atau stan <span class="ce-opt">(opsional)</span></h4><p class="muted">Kegiatan yang perlu daftar sendiri. Masing-masing boleh punya jam, biaya, kuota, dan pertanyaan sendiri.</p><div id="ceTypes"></div><button type="button" class="button-secondary" data-ce="add-type">Tambah lomba atau stan</button></section>`;
   return `<div class="field"><label for="ceTitle">Nama acara</label><input id="ceTitle" required maxlength="80" value="${escapeHtml(acara?.judul || '')}"></div>
 <div class="field"><label for="ceCategory">Kategori</label><select id="ceCategory" required>${categories}</select></div>
 <div class="field-grid"><div class="field"><label for="ceDate">Tanggal</label><input id="ceDate" type="date" required min="${todayValue()}" value="${waktu.tanggal}"></div><div class="field"><label for="ceTime">Jam mulai</label><input id="ceTime" type="time" required value="${waktu.jam}"></div><div class="field"><label for="ceZone">Zona waktu</label><select id="ceZone">${zones}</select></div></div>
@@ -689,7 +724,7 @@ async function openEventForm(acara = null) {
   } catch (error) {
     return toast(error.message);
   }
-  draft = { types: [], editId: acara?.id || null, editHasFee: !!acara?.aturan_refund };
+  draft = { types: [], tiket: null, editId: acara?.id || null, editHasFee: !!acara?.aturan_refund };
   form.innerHTML = createFormHtml(acara);
   document.getElementById('createEventTitle').textContent = acara ? 'Edit acara' : 'Buat acara';
   if (acara) {
@@ -706,9 +741,10 @@ async function openEventForm(acara = null) {
 function onDraftInput(event) {
   if (!draft) return;
   const input = event.target;
+  if (['ceDate', 'ceTime', 'ceZone'].includes(input.id)) return perbaruiJamAcara();
   const typeEl = input.closest('[data-ti]');
   if (!typeEl) return;
-  const type = draft.types[Number(typeEl.dataset.ti)];
+  const type = jenisDari(typeEl.dataset.ti);
   if (!type) return;
 
   if (input.dataset.t) {
@@ -741,14 +777,16 @@ function focusIn(typeIndex, selector) {
 function onDraftClick(event) {
   const button = event.target.closest('[data-ce]');
   if (!button || !draft) return;
-  const typeIndex = Number(button.dataset.ti ?? button.closest('.ce-type')?.dataset.ti);
-  const type = draft.types[typeIndex];
+  const typeIndex = button.dataset.ti ?? button.closest('.ce-type')?.dataset.ti;
+  const type = jenisDari(typeIndex);
   switch (button.dataset.ce) {
+    case 'masuk-bebas': draft.tiket = null; renderTypes(); break;
+    case 'masuk-tiket': if (!draft.tiket) { draft.tiket = { ...blankType(), name: NAMA_TIKET }; renderTypes(); } break;
     case 'add-type': draft.types.push(blankType()); renderTypes(); focusIn(draft.types.length - 1, '[data-t="name"]'); break;
     case 'remove-type': draft.types.splice(typeIndex, 1); renderTypes(); break;
     case 'add-schedule': if (type) { type.schedule = { start: nilaiForm('ceTime'), end: '' }; renderTypes(); focusIn(typeIndex, '[data-t="start"]'); } break;
     case 'remove-schedule': if (type) { type.schedule = null; renderTypes(); } break;
-    case 'add-fee': if (type) { type.fee = { price: '', closeHours: '12', qrisFile: null }; renderTypes(); focusIn(typeIndex, '[data-t="price"]'); } break;
+    case 'add-fee': if (type && !type.fee) { type.fee = { price: '', closeHours: '12', qrisFile: null }; renderTypes(); focusIn(typeIndex, '[data-t="price"]'); } break;
     case 'remove-fee': if (type) { type.fee = null; renderTypes(); } break;
     case 'add-quota': if (type) { type.hasQuota = true; renderTypes(); focusIn(typeIndex, '[data-t="quota"]'); } break;
     case 'remove-quota': if (type) { type.hasQuota = false; type.quota = ''; renderTypes(); } break;
@@ -773,6 +811,12 @@ function onDraftClick(event) {
 async function buildTypes() {
   const result = [];
   for (const type of draft.types) {
+    if (type.name.trim().toLowerCase() === NAMA_TIKET.toLowerCase()) {
+      throw new Error(`Nama "${NAMA_TIKET}" dipakai untuk tiket. Pilih "Pakai tiket" di Cara masuk.`);
+    }
+  }
+  // Tiket masuk disimpan lebih dulu, jadi tampil paling atas di halaman acara.
+  for (const type of [draft.tiket, ...draft.types].filter(Boolean)) {
     const jenis = {
       nama: type.name.trim(), kuota: type.hasQuota ? type.quota : null, harga: null, pertanyaan: [],
       jam_mulai: type.schedule?.start || null, jam_selesai: type.schedule?.end || null

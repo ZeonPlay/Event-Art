@@ -4,7 +4,7 @@ import { resetPostDetail, openPost, renderPosts } from './feed.js';
 import { renderOrganizer, stopScan, setOrganizerRoute } from './organizer.js';
 import { renderTickets } from './tickets.js';
 import { currentMode } from '../core/store.js';
-import { IKON } from '../core/dom.js';
+import { IKON, simpanGulir } from '../core/dom.js';
 
 const allowedViews = ['home', 'explore', 'tickets', 'profile', 'organizer'];
 const pageTitles = {
@@ -22,6 +22,7 @@ export function navigate(view, updateHistory = true, username = null, keepOrgani
     renderPosts();
     return;
   }
+  if (updateHistory) simpanGulir();   // sebelum halaman berganti, selagi posisi gulir masih utuh
   resetPostDetail();
   stopScan();
   document.querySelectorAll('[data-view-panel]').forEach(panel => {

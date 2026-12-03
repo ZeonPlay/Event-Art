@@ -27,6 +27,7 @@ window.addEventListener('popstate', event => {
  * tunggu dulu sebelum pindah halaman, kalau tidak history.back() ikut membatalkan pindahnya.
  */
 export function tutupDenganKembali(tutup) {
+  simpanGulir();
   history.pushState({ lapisan: true }, '', location.href);
   lapisan.push(tutup);
   return () => {
@@ -35,6 +36,40 @@ export function tutupDenganKembali(tutup) {
     lapisan.splice(i, 1);
     return new Promise(resolve => { menungguPop.push(resolve); history.back(); });
   };
+}
+
+/* ---------- Posisi gulir per entri riwayat ----------
+ * Pemulihan bawaan browser saat Kembali terjadi sebelum halaman tujuan tampil lagi, dan ikut
+ * scroll-behavior: smooth. Akibatnya di PC halaman terpotong ke atas, di HP bergulir dari atas.
+ * Jadi posisi gulir disimpan di history.state dan dipulihkan sendiri (pulihkanGulir).
+ */
+history.scrollRestoration = 'manual';
+let jedaGulir;
+
+/** Catat posisi gulir ke entri riwayat saat ini. Panggil tepat sebelum history.pushState. */
+export function simpanGulir() {
+  clearTimeout(jedaGulir);
+  history.replaceState({ ...history.state, gulir: window.scrollY }, '');
+}
+// Juga dicatat setelah berhenti menggulir, supaya Muat ulang dan Maju/Kembali browser ikut benar.
+window.addEventListener('scroll', () => { clearTimeout(jedaGulir); jedaGulir = setTimeout(simpanGulir, 150); }, { passive: true });
+
+/**
+ * Langsung (tanpa animasi) ke posisi `y`. Kalau isi halaman belum cukup panjang (masih dimuat),
+ * dicoba lagi tiap frame sampai 1,5 detik, dan berhenti begitu pengguna menggulir sendiri.
+ */
+export function pulihkanGulir(y = 0) {
+  const batas = performance.now() + 1500;
+  const peristiwa = ['wheel', 'touchstart', 'keydown'];
+  let batal = false;
+  const henti = () => { batal = true; };
+  peristiwa.forEach(nama => window.addEventListener(nama, henti, { passive: true, once: true }));
+  const coba = () => {
+    if (!batal) window.scrollTo({ top: y, behavior: 'instant' });
+    if (!batal && Math.abs(window.scrollY - y) > 1 && performance.now() < batas) return requestAnimationFrame(coba);
+    peristiwa.forEach(nama => window.removeEventListener(nama, henti));
+  };
+  coba();
 }
 
 /** Skala tampilan desktop: layar lebar diperbesar seperti 1366x700 (variabel --z, dipakai html { zoom }). */
@@ -272,4 +307,17 @@ export function lencana(peran) {
   const judul = LENCANA[peran];
   if (!judul) return '';
   return `<span class="lencana is-${peran}" title="${judul}" role="img" aria-label="${judul}"><svg aria-hidden="true" viewBox="0 0 24 24"><use class="lencana-gerigi" href="${IKON}#lencana-gerigi"></use><use href="${IKON}#lencana-centang"></use></svg></span>`;
+}
+
+/**
+ * Animasi "burst" di tombol aksi (suka, komentar, bagikan, simpan): ikon memantul,
+ * cincin dan percikan menyebar dari tengah ikon. Gayanya di feed.css (.is-burst).
+ */
+export function semburkan(tombol) {
+  if (!tombol) return;
+  tombol.classList.remove('is-burst');
+  void tombol.offsetWidth;   // mulai ulang animasi kalau diklik beruntun
+  tombol.classList.add('is-burst');
+  clearTimeout(tombol._burst);
+  tombol._burst = setTimeout(() => tombol.classList.remove('is-burst'), 700);
 }

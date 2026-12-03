@@ -1,12 +1,13 @@
 import { api, kirim, aturPenanganSesi } from './core/api.js';
 import { sesi, muatSesi, muatKategori, currentMode, adalahAdmin } from './core/store.js';
-import { compactImageData, closeAllModals, closeModal, openModal, toast, fitMedia, escapeHtml, fitScreen } from './core/dom.js';
+import { compactImageData, closeAllModals, closeModal, openModal, toast, fitMedia, escapeHtml, fitScreen, pulihkanGulir } from './core/dom.js';
 import { initOrganizer, renderOrganizer } from './features/organizer.js';
 import { loadEvents, openEvent, cvLoaded, startRegistration } from './features/events.js';
 import { renderPosts, setFeedTab, syncFeedTabs, openPost, renderDetail, getDetailId, closeMenus, toggleReport, reportPost } from './features/feed.js';
 import { renderProfile, setProfileTab, syncAccountChrome, initialiseProfileEditor } from './features/profile.js';
 import { renderTickets } from './features/tickets.js';
 import { applySearch, browseCategory, setActiveFilter } from './features/search.js';
+import { cariAkun, initialiseCariAkun, modeAkun } from './features/cari-akun.js';
 import { navigate, handleRoute, toggleTheme, syncThemeIcons } from './features/navigation.js';
 import { openAuth, requireLogin, handleSessionError } from './features/auth.js';
 
@@ -186,6 +187,7 @@ function initialiseSearch() {
 
   searchForm?.addEventListener('submit', event => {
     event.preventDefault();
+    if (modeAkun(globalSearch.value)) return;   // Enter di mode akun ditangani cari-akun.js
     const query = globalSearch.value.toLowerCase().trim();
     applySearch();
     const anyEvent = query && document.querySelector('#exploreEventGrid .xp-card:not([hidden])');
@@ -194,14 +196,17 @@ function initialiseSearch() {
   globalSearch?.addEventListener('input', () => {
     if (mobileSearch) mobileSearch.value = globalSearch.value;
     applySearch();
+    cariAkun(globalSearch.value);
   });
   mobileSearch?.addEventListener('input', () => {
     if (globalSearch) globalSearch.value = mobileSearch.value;
     applySearch();
+    cariAkun(mobileSearch.value);
   });
   document.querySelectorAll('[data-filter]').forEach(button => {
     button.addEventListener('click', () => setActiveFilter(button.dataset.filter));
   });
+  initialiseCariAkun();
 }
 
 function initialiseStaticControls() {
@@ -233,7 +238,8 @@ function initialiseStaticControls() {
     document.getElementById('authModal')?.remove();
   });
 
-  window.addEventListener('popstate', handleRoute);
+  // Kembali/Maju: tampilkan halamannya dulu, baru kembalikan posisi gulir yang dicatat di entri itu.
+  window.addEventListener('popstate', event => { handleRoute(); pulihkanGulir(event.state?.gulir ?? 0); });
   window.addEventListener('resize', fitScreen);
 }
 

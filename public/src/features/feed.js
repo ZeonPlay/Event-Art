@@ -1,7 +1,7 @@
 /** Beranda, kartu postingan, detail postingan, komentar, suka, simpan, ikuti, blokir, laporan. */
 import { api, kirim, hapus } from '../core/api.js';
 import { sesi, adalahSaya, adalahAdmin } from '../core/store.js';
-import { escapeHtml, icon, lencana, actionIcon, createElement, toast, askReason, confirmDialog, mediaStyle, avatarHtml, tutupDenganKembali, skalaLayar } from '../core/dom.js';
+import { escapeHtml, icon, lencana, actionIcon, createElement, toast, askReason, confirmDialog, mediaStyle, avatarHtml, tutupDenganKembali, skalaLayar, semburkan, simpanGulir } from '../core/dom.js';
 import { relatif } from '../core/waktu.js';
 import { inlineEventCard } from './events.js';
 import { requireLogin } from './auth.js';
@@ -124,16 +124,31 @@ async function blockAccount(post) {
   else window.EventArt.refresh();
 }
 
+const sedangDiproses = new Set();   // "idPostingan:kunci" yang permintaannya belum selesai
+
 async function toggleFlag(post, key) {
   if (!requireLogin()) return;
+  const kunci = `${post.id}:${key}`;
+  if (sedangDiproses.has(kunci)) return;   // klik beruntun tidak mengirim permintaan bertabrakan
   const path = key === 'disukai' ? 'suka' : 'simpan';
   const on = post[key];
+  const setel = nyala => {
+    post[key] = nyala;
+    if (key === 'disukai') post.jumlah_suka += nyala ? 1 : -1;
+    redecorateAll();
+  };
+  // Langsung perbarui tampilan (dan animasinya), lalu kembalikan kalau server menolak.
+  setel(!on);
+  if (!on) document.querySelectorAll(`.post[data-post-id="${post.id}"] [data-act="${key === 'disukai' ? 'heart' : 'mark'}"]`).forEach(semburkan);
+  sedangDiproses.add(kunci);
   try {
     await (on ? hapus : kirim)(`/postingan/${post.id}/${path}`);
-  } catch (error) { return toast(error.message); }
-  post[key] = !on;
-  if (key === 'disukai') post.jumlah_suka += on ? -1 : 1;
-  redecorateAll();
+  } catch (error) {
+    setel(on);
+    return toast(error.message);
+  } finally {
+    sedangDiproses.delete(kunci);
+  }
   if (key === 'disimpan') toast(on ? 'Dihapus dari simpanan' : 'Disimpan');
 }
 
@@ -171,7 +186,8 @@ export function decoratePost(postElement) {
     button.type = 'button';
     button.setAttribute('aria-label', accessibleName);
     button.dataset.act = name;
-    button.addEventListener('click', callback);
+    // Suka dan simpan memutar animasinya sendiri setelah tombol digambar ulang.
+    button.addEventListener('click', () => { if (name === 'chat' || name === 'share') semburkan(button); callback(); });
     bar.append(button);
   };
   addAction('heart', post.jumlah_suka ? post.jumlah_suka.toLocaleString('id-ID') : '', 'Suka', post.disukai, () => toggleFlag(post, 'disukai'));
@@ -300,6 +316,7 @@ export function openPost(id, push = true) {
     sorotId = null;
   }
   detailId = id;
+  if (push) simpanGulir();   // sebelum halaman berganti, selagi posisi gulir masih utuh
   showPanel('post');
   document.querySelectorAll('[data-nav]').forEach(item => item.classList.remove('active'));
   if (push && location.hash !== '#/post/' + id) history.pushState({}, '', '#/post/' + id);
@@ -559,6 +576,7 @@ function renderComments(list, comments, post) {
       comment.disukai = !on;
       comment.jumlah_suka += on ? -1 : 1;
       rerender();
+      if (!on) semburkan(list.querySelector(`[data-cid="${comment.id}"] .c-like`));
       try {
         await (on ? hapus : kirim)(`/komentar/${comment.id}/suka`);
       } catch (error) {
