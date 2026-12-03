@@ -23,12 +23,12 @@ export function formatAcara(iso, zona) {
   };
 }
 
-/** Versi ringkas untuk kartu acara: { hari: 'Sab', tanggal: '12', bulan: 'Des', teks: 'Sab, 12 Des 2026 · 16.00 WIB' } */
+/** Versi ringkas untuk kartu acara: { hari: 'Sab', tanggal: '12', bulan: 'Des', jam: '16.00', teks: 'Sab, 12 Des 2026 · 16.00 WIB' } */
 export function formatAcaraPendek(iso, zona) {
   const w = lokal(iso, zona);
   const hari = HARI[w.hari].slice(0, 3);
   const bulan = BULAN[w.bulan].slice(0, 3);
-  return { hari, tanggal: String(w.tanggal), bulan, teks: `${hari}, ${w.tanggal} ${bulan} ${w.tahun} · ${w.jam}.${w.menit} ${zona}` };
+  return { hari, tanggal: String(w.tanggal), bulan, jam: `${w.jam}.${w.menit}`, teks: `${hari}, ${w.tanggal} ${bulan} ${w.tahun} · ${w.jam}.${w.menit} ${zona}` };
 }
 
 /** Nilai untuk input <input type=date> dan <input type=time> di zona acara. */

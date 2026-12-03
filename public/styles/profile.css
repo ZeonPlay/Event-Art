@@ -125,3 +125,24 @@ button.profile-stat:hover span { color: var(--brand); }
 .profile-guest { justify-content: center; padding: 0 20px 24px; }
 .profile-guest-tema { margin: 18px 0 0; text-align: center; }
 @media (min-width: 681px) { .profile-guest-tema { display: none; } }
+
+/* Daftar "Mengikuti" (mengikuti.js) */
+.modal.fl-modal { width: min(420px, 100%); max-height: min(calc(80vh / var(--z)), 640px); display: flex; flex-direction: column; overflow: hidden; padding: 0; }
+.fl-head { position: relative; padding: 16px 52px 2px 20px; }
+.fl-head h3 { margin: 0; font-size: 17px; font-weight: 600; }
+.fl-head .tk-close { top: 8px; right: 10px; }
+.fl-sub { margin: 0; padding: 0 20px 12px; color: var(--muted); font-size: 13px; border-bottom: 1px solid var(--line); }
+.fl-body { overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
+.fl-info { margin: 0; padding: 28px 20px; color: var(--muted); font-size: 14px; text-align: center; }
+.fl-list { margin: 0; padding: 6px 0; list-style: none; }
+.fl-row { display: flex; align-items: center; gap: 10px; padding: 0 16px 0 0; }
+.fl-row:hover { background: var(--surface-soft); }
+.fl-user { flex: 1; min-width: 0; display: flex; align-items: center; gap: 11px; padding: 9px 0 9px 20px; color: inherit; }
+.fl-text { min-width: 0; display: grid; }
+.fl-text strong { display: flex; align-items: center; min-width: 0; font-size: 14px; font-weight: 600; }
+.fl-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fl-text .lencana { width: 15px; height: 15px; margin-left: 4px; flex: none; }
+.fl-text small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 13px; }
+.fl-follow { flex: none; min-height: 32px; padding: 0 14px; border: 1px solid var(--line); border-radius: 16px; background: transparent; color: var(--ink); font-size: 13px; font-weight: 600; }
+.fl-follow.is-primary { border-color: transparent; background: var(--ink); color: var(--bg); }
+.fl-follow:disabled { opacity: .5; }

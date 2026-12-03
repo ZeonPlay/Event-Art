@@ -12,9 +12,9 @@ export function escapeHtml(value) {
  * Listener ini terpasang sebelum router di app.js, jadi bisa menahan popstate.
  */
 const lapisan = [];
-let abaikanPop = 0;
+const menungguPop = [];   // lapisan yang ditutup lewat kode: popstate dari history.back() miliknya diabaikan
 window.addEventListener('popstate', event => {
-  if (abaikanPop) { abaikanPop--; event.stopImmediatePropagation(); return; }
+  if (menungguPop.length) { menungguPop.shift()(); event.stopImmediatePropagation(); return; }
   const tutup = lapisan.pop();
   if (tutup) { event.stopImmediatePropagation(); tutup(); }
 });
@@ -22,17 +22,18 @@ window.addEventListener('popstate', event => {
 /**
  * Daftarkan lapisan yang baru dibuka. `tutup` dipanggil kalau pengguna menekan Kembali.
  * Kembalikan fungsi yang wajib dipanggil saat lapisan ditutup dengan cara lain
- * (tombol tutup, Esc, klik di luar) supaya entri riwayatnya ikut dibuang.
+ * (tombol tutup, Esc, klik di luar) supaya entri riwayatnya ikut dibuang. Fungsi itu
+ * mengembalikan Promise yang selesai setelah entri riwayatnya benar-benar dibuang;
+ * tunggu dulu sebelum pindah halaman, kalau tidak history.back() ikut membatalkan pindahnya.
  */
 export function tutupDenganKembali(tutup) {
   history.pushState({ lapisan: true }, '', location.href);
   lapisan.push(tutup);
   return () => {
     const i = lapisan.indexOf(tutup);
-    if (i === -1) return;            // sudah ditutup lewat tombol Kembali
+    if (i === -1) return Promise.resolve();   // sudah ditutup lewat tombol Kembali
     lapisan.splice(i, 1);
-    abaikanPop++;
-    history.back();
+    return new Promise(resolve => { menungguPop.push(resolve); history.back(); });
   };
 }
 

@@ -31,7 +31,7 @@ Ada **22 tabel** dalam 5 kelompok.
 | `suka_postingan` | tombol suka postingan | Beranda, detail postingan |
 | `suka_komentar` | tombol suka komentar | Detail postingan |
 | `simpanan` | postingan yang disimpan | Tombol Simpan, Profil → Disimpan |
-| `mengikuti` | ikuti akun lain | Tombol Ikuti, tab Mengikuti di beranda, jumlah pengikut di Profil |
+| `mengikuti` | ikuti akun lain | Tombol Ikuti, tab Mengikuti di beranda, jumlah pengikut di Profil, daftar "Mengikuti" (klik angka Mengikuti di Profil) |
 | `blokir` | blokir akun lain | Menu postingan → Blokir, Profil → Akun yang diblokir |
 | **Moderasi** | | |
 | `laporan` | laporan postingan | Menu postingan → Laporkan; admin → Laporan |

@@ -116,14 +116,17 @@ r.get('/pengguna/:username', async (req, res) => {
   const p = await satu(
     `SELECT u.id, u.nama, u.username, u.bio, u.foto_path, u.peran, u.aktif,
        (SELECT COUNT(*) FROM postingan p WHERE p.pengguna_id = u.id AND p.disembunyikan_pada IS NULL AND p.acara_id IS NULL) AS jumlah_postingan,
-       (SELECT COUNT(*) FROM mengikuti m WHERE m.pengikut_id = u.id) AS jumlah_mengikuti,
+       (SELECT COUNT(*) FROM mengikuti m JOIN pengguna d ON d.id = m.diikuti_id
+         WHERE m.pengikut_id = u.id AND d.aktif
+           AND NOT EXISTS (SELECT 1 FROM blokir b WHERE (b.pemblokir_id = ? AND b.diblokir_id = d.id) OR (b.pemblokir_id = d.id AND b.diblokir_id = ?))
+       ) AS jumlah_mengikuti,   -- sama dengan isi daftar GET /pengguna/:username/mengikuti
        (SELECT COUNT(*) FROM mengikuti m WHERE m.diikuti_id = u.id) AS jumlah_pengikut,
        (SELECT COUNT(*) FROM pendaftaran d WHERE d.pengguna_id = u.id) AS jumlah_pendaftaran,
        EXISTS (SELECT 1 FROM mengikuti m WHERE m.pengikut_id = ? AND m.diikuti_id = u.id) AS diikuti,
        EXISTS (SELECT 1 FROM blokir b WHERE b.pemblokir_id = ? AND b.diblokir_id = u.id) AS diblokir,
        EXISTS (SELECT 1 FROM blokir b WHERE b.pemblokir_id = u.id AND b.diblokir_id = ?) AS memblokir_saya
      FROM pengguna u WHERE u.username = ?`,
-    [saya, saya, saya, String(req.params.username).toLowerCase()]
+    [saya, saya, saya, saya, saya, String(req.params.username).toLowerCase()]
   );
   if (!p || (!p.aktif && p.id !== saya) || p.memblokir_saya) throw galat(404, 'Akun tidak ditemukan');
   res.json({
@@ -135,6 +138,37 @@ r.get('/pengguna/:username', async (req, res) => {
       // Jumlah pendaftaran hanya untuk pemilik akun.
       jumlah_pendaftaran: p.id === saya ? p.jumlah_pendaftaran : null
     }
+  });
+});
+
+/**
+ * Daftar akun yang diikuti satu akun. Akun nonaktif dan akun yang saling blokir
+ * dengan penonton tidak ditampilkan. `diikuti` = penonton mengikuti akun itu.
+ */
+r.get('/pengguna/:username/mengikuti', async (req, res) => {
+  const saya = req.pengguna?.id || 0;
+  const pemilik = await satu(
+    `SELECT u.id FROM pengguna u
+     WHERE u.username = ? AND (u.aktif OR u.id = ?)
+       AND NOT EXISTS (SELECT 1 FROM blokir b WHERE b.pemblokir_id = u.id AND b.diblokir_id = ?)`,
+    [String(req.params.username).toLowerCase(), saya, saya]
+  );
+  if (!pemilik) throw galat(404, 'Akun tidak ditemukan');
+  const rows = await query(
+    `SELECT u.id, u.nama, u.username, u.foto_path, u.peran,
+       EXISTS (SELECT 1 FROM mengikuti s WHERE s.pengikut_id = ? AND s.diikuti_id = u.id) AS diikuti
+     FROM mengikuti m JOIN pengguna u ON u.id = m.diikuti_id
+     WHERE m.pengikut_id = ? AND u.aktif
+       AND NOT EXISTS (SELECT 1 FROM blokir b
+         WHERE (b.pemblokir_id = ? AND b.diblokir_id = u.id) OR (b.pemblokir_id = u.id AND b.diblokir_id = ?))
+     ORDER BY m.dibuat_pada DESC
+     LIMIT 500`,
+    [saya, pemilik.id, saya, saya]
+  );
+  res.json({
+    akun: rows.map(u => ({
+      id: u.id, nama: u.nama, username: u.username, foto: urlBerkas(u.foto_path), peran: u.peran, diikuti: !!u.diikuti
+    }))
   });
 });
 

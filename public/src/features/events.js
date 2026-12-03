@@ -20,11 +20,6 @@ export async function loadEvents() {
 const posterClass = acara => `poster-${escapeHtml(acara.kategori.kode)}`;
 const tempatLengkap = acara => [acara.tempat, acara.kota].filter(Boolean).join(', ');
 
-function statusLabel(acara) {
-  if (acara.dibatalkan) return 'Dibatalkan';
-  return acara.jumlah_jenis ? 'Pendaftaran tersedia' : 'Bebas datang';
-}
-
 function searchText(acara) {
   return [acara.judul, acara.kategori.nama, acara.tempat, acara.kota, acara.provinsi, acara.penyelenggara.nama, acara.deskripsi]
     .join(' ').toLowerCase();
@@ -141,13 +136,27 @@ function renderEvents() {
   if (upcoming) {
     const next = mendatang.slice(0, 3);
     upcoming.innerHTML = next.length
-      ? next.map(acara => {
-        const waktu = formatAcara(acara.mulai_pada, acara.zona_waktu);
-        return `<button class="event-mini" type="button" onclick="window.EventArt.openEvent(${acara.id})"><span class="date-ticket"><small>${waktu.month}</small><strong>${waktu.day}</strong></span><span class="event-mini-text"><strong>${escapeHtml(acara.judul)}</strong><span>${escapeHtml(tempatLengkap(acara))}</span><em>${statusLabel(acara)}</em></span></button>`;
-      }).join('')
-      : '<p class="muted" style="font-size:13px">Belum ada acara mendatang.</p>';
+      ? next.map(miniHtml).join('')
+      : '<p class="event-mini-empty">Belum ada acara mendatang</p>';
   }
   window.EventArt?.applySearch?.();
+}
+
+/**
+ * Satu baris "Acara mendatang" di kolom kanan: poster mini, judul, waktu, tempat dan harga.
+ * Acara yang dibatalkan tidak masuk daftar ini (lihat `mendatang` di renderEvents).
+ */
+function miniHtml(acara) {
+  const w = formatAcaraPendek(acara.mulai_pada, acara.zona_waktu);
+  const cadangan = `<span class="event-mini-fallback ${posterClass(acara)}">${icon('event', 'material-icon')}</span>`;
+  const poster = acara.poster
+    ? `<img src="${escapeHtml(acara.poster)}" alt="" loading="lazy" onerror="this.insertAdjacentHTML('afterend', this.dataset.cadangan);this.remove()" data-cadangan="${escapeHtml(cadangan)}">`
+    : cadangan;
+  const keterangan = [acara.tempat || acara.kota, labelHarga(acara.harga)].filter(Boolean).map(escapeHtml).join(' · ');
+  return `<button class="event-mini" type="button" onclick="window.EventArt.openEvent(${acara.id})">
+    <span class="event-mini-poster">${poster}</span>
+    <span class="event-mini-text"><strong>${escapeHtml(acara.judul)}</strong><time datetime="${escapeHtml(acara.mulai_pada)}">${w.hari}, ${w.tanggal} ${w.bulan} · ${w.jam}</time><span>${keterangan}</span></span>
+  </button>`;
 }
 
 /* ---------- Detail acara ---------- */

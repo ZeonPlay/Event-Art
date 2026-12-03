@@ -4,6 +4,7 @@ import { sesi, ROLE_LABEL, avatarClass, adalahSaya } from '../core/store.js';
 import { escapeHtml, icon, lencana, createElement, openModal, closeModal, toast, confirmDialog, isiAvatar, warnaiSampul } from '../core/dom.js';
 import { postCard, decoratePost, rememberPosts, openPost, openLightbox } from './feed.js';
 import { aturFoto } from './atur-foto.js';
+import { bukaDaftarMengikuti } from './mengikuti.js';
 import { requireLogin, logout, openGantiSandi } from './auth.js';
 import { toggleTheme, syncThemeIcons } from './navigation.js';
 
@@ -217,6 +218,9 @@ export async function renderProfile() {
 
   document.getElementById('profilePostCount').textContent = p.jumlah_postingan.toLocaleString('id-ID');
   document.getElementById('profileFollowingCount').textContent = p.jumlah_mengikuti.toLocaleString('id-ID');
+  // Klik "Mengikuti": daftar akun yang diikuti. Kalau ada yang di-ikuti/berhenti diikuti, angka profil dimuat ulang.
+  document.getElementById('profileFollowingStat').onclick = () =>
+    bukaDaftarMengikuti(p, berubah => { if (berubah && profileData?.id === p.id) renderProfile(); });
   const second = document.getElementById('profileTicketStat');
   second.querySelector('strong').textContent = (own ? p.jumlah_pendaftaran : p.jumlah_pengikut).toLocaleString('id-ID');
   second.querySelector('span').textContent = own ? 'Pendaftaran' : 'Pengikut';
