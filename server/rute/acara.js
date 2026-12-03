@@ -286,7 +286,7 @@ r.get('/acara/:id/pendaftar', wajibLogin, wajibPeran('penyelenggara'), async (re
     const pendaftar = await conn.query(
       `SELECT pd.id, pd.jenis_pendaftaran_id, pd.nama_tampil, pd.status, j.harga,
               pd.bukti_bayar_path, pd.alasan_penolakan, pd.dibuat_pada, j.nama AS jenis_nama,
-              u.username, t.kode, t.cekin_pada, ${SQL_STATUS_TIKET} AS status_tiket
+              u.id AS pengguna_id, u.username, u.foto_path, t.kode, t.cekin_pada, ${SQL_STATUS_TIKET} AS status_tiket
          FROM pendaftaran pd
          JOIN jenis_pendaftaran j ON j.id = pd.jenis_pendaftaran_id
          JOIN acara a ON a.id = j.acara_id
@@ -309,6 +309,8 @@ r.get('/acara/:id/pendaftar', wajibLogin, wajibPeran('penyelenggara'), async (re
       ...p,
       bukti_bayar: urlBerkas(p.bukti_bayar_path),
       bukti_bayar_path: undefined,
+      foto: urlBerkas(p.foto_path),
+      foto_path: undefined,
       jawaban: jawaban.filter(j => j.pendaftaran_id === p.id).map(j => ({
         label: j.label, tipe: j.tipe, nilai: j.opsi ?? j.nilai, berkas: urlBerkas(j.berkas_path)
       }))

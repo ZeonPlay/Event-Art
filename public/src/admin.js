@@ -1,7 +1,7 @@
 /** Area admin. Setiap tindakan wajib beralasan dan dicatat di log moderasi (di server). */
 import { api, kirim, aturPenanganSesi } from './core/api.js';
 import { sesi, muatSesi, ROLE_LABEL, adalahAdmin } from './core/store.js';
-import { escapeHtml, toast, askReason, icon, LOGO, lencana } from './core/dom.js';
+import { escapeHtml, toast, askReason, icon, LOGO, lencana, avatarHtml, fitScreen } from './core/dom.js';
 import { tanggalJam } from './core/waktu.js';
 import { openAuth, openGantiSandi, handleSessionError, logout } from './features/auth.js';
 
@@ -11,17 +11,10 @@ try {
   if (tema) document.documentElement.dataset.theme = tema;
 } catch { /* abaikan */ }
 
-/** Skala sama dengan situs utama (lihat fitScreen di app.js). */
-function fitScreen() {
-  const zoom = window.innerWidth < 1280
-    ? 1
-    : Math.max(1, Math.min(window.innerWidth / 1366, window.innerHeight / 700));
-  document.documentElement.style.setProperty('--z', zoom.toFixed(3));
-}
+/* Skala sama dengan situs utama. */
 fitScreen();
 window.addEventListener('resize', fitScreen);
 
-const inisial = nama => String(nama || '?').trim().split(/\s+/).slice(0, 2).map(k => k[0]).join('').toUpperCase();
 
 const root = document.getElementById('adminRoot');
 let tab = 'verifikasi';
@@ -214,7 +207,7 @@ async function render() {
       <a class="brand" href="../" aria-label="EventArt beranda"><img class="logo" src="${LOGO}" alt="" width="30" height="30"><span class="brand-word">event<span>art</span></span></a>
       <p class="adm-area-label">Area admin</p>
       <nav class="nav-list adm-nav" aria-label="Area admin">${nav}</nav>
-      <div class="adm-side-foot">${keluar}<div class="profile-chip adm-me"><span class="avatar">${escapeHtml(inisial(sesi.pengguna.nama))}</span><span><strong><span class="chip-name">${escapeHtml(sesi.pengguna.nama)}</span>${lencana(sesi.pengguna.peran)}</strong><small>${ROLE_LABEL[sesi.pengguna.peran]}</small></span></div></div>
+      <div class="adm-side-foot">${keluar}<div class="profile-chip adm-me">${avatarHtml(sesi.pengguna)}<span><strong><span class="chip-name">${escapeHtml(sesi.pengguna.nama)}</span>${lencana(sesi.pengguna.peran)}</strong><small>${ROLE_LABEL[sesi.pengguna.peran]}</small></span></div></div>
     </aside>
     <main class="adm-main"><div class="adm-main-inner" id="adminMain">
       <header class="adm-page-head"><div><h1>${TABS[tab][1]}</h1>${isi.sub ? `<p>${escapeHtml(isi.sub)}</p>` : ''}</div></header>

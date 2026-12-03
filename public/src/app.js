@@ -1,24 +1,20 @@
-import { kirim, aturPenanganSesi } from './core/api.js';
+import { api, kirim, aturPenanganSesi } from './core/api.js';
 import { sesi, muatSesi, muatKategori, currentMode, adalahAdmin } from './core/store.js';
-import { compactImageData, closeAllModals, closeModal, openModal, toast, fitMedia, escapeHtml } from './core/dom.js';
+import { compactImageData, closeAllModals, closeModal, openModal, toast, fitMedia, escapeHtml, fitScreen } from './core/dom.js';
 import { initOrganizer, renderOrganizer } from './features/organizer.js';
 import { loadEvents, openEvent, cvLoaded, startRegistration } from './features/events.js';
-import { renderPosts, setFeedTab, syncFeedTabs, openPost, renderDetail, getDetailId, getActiveFeedTab, closeMenus, toggleReport, reportPost } from './features/feed.js';
-import { renderProfile, setProfileTab, openProfileEdit, saveProfileFromForm, shareProfile, syncAccountChrome, initialiseProfileEditor } from './features/profile.js';
+import { renderPosts, setFeedTab, syncFeedTabs, openPost, renderDetail, getDetailId, closeMenus, toggleReport, reportPost } from './features/feed.js';
+import { renderProfile, setProfileTab, syncAccountChrome, initialiseProfileEditor } from './features/profile.js';
 import { renderTickets } from './features/tickets.js';
 import { applySearch, browseCategory, setActiveFilter } from './features/search.js';
 import { navigate, handleRoute, toggleTheme, syncThemeIcons } from './features/navigation.js';
-import { openAuth, requireLogin, handleSessionError, logout } from './features/auth.js';
-import { api } from './core/api.js';
+import { openAuth, requireLogin, handleSessionError } from './features/auth.js';
 
-// Jembatan untuk atribut onclick di HTML dan template. Tidak berisi logika bisnis.
+// Jembatan untuk atribut onclick di HTML dan template: hanya fungsi yang benar-benar dipanggil dari sana.
 window.EventArt = {
-  navigate, toggleTheme, openEvent, cvLoaded, startRegistration,
-  openPost, setFeedTab, setProfileTab, openProfileEdit, saveProfileFromForm,
-  shareProfile, openModal, closeModal, toast, fitMedia, browseCategory,
-  applySearch, setActiveFilter, toggleReport, reportPost, closeMenus,
-  openPostModal, openVerification, openAuth, logout, renderTickets,
-  getActiveFeedTab, refresh: null
+  navigate, openEvent, cvLoaded, startRegistration, openPost, setFeedTab, setProfileTab,
+  closeModal, fitMedia, browseCategory, applySearch, toggleReport, reportPost,
+  openPostModal, openVerification, refresh: null
 };
 
 aturPenanganSesi(handleSessionError);
@@ -47,13 +43,6 @@ export async function refresh() {
   window.scrollTo({ top: scrollPosition, behavior: 'instant' });
 }
 window.EventArt.refresh = refresh;
-
-function fitScreen() {
-  const zoom = window.innerWidth < 1280
-    ? 1
-    : Math.max(1, Math.min(window.innerWidth / 1366, window.innerHeight / 700));
-  document.documentElement.style.setProperty('--z', zoom.toFixed(3));
-}
 
 function openPostModal() {
   if (!requireLogin('Masuk dulu untuk membuat postingan.')) return;
@@ -217,7 +206,6 @@ function initialiseSearch() {
 
 function initialiseStaticControls() {
   document.getElementById('desktopThemeToggle')?.addEventListener('click', toggleTheme);
-  document.getElementById('mobileThemeToggle')?.addEventListener('click', toggleTheme);
   document.getElementById('mobileSearchToggle')?.addEventListener('click', () => {
     navigate('explore');
     document.getElementById('mobileExploreSearch')?.focus();

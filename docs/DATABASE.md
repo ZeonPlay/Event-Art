@@ -11,7 +11,7 @@ Ada **22 tabel** dalam 5 kelompok.
 | Tabel | Untuk apa | Dipakai di fitur (dummy) |
 |---|---|---|
 | **Akun** | | |
-| `pengguna` | data akun dan perannya | Profil, Edit profil, pilihan peran di dummy, area admin → Akun |
+| `pengguna` | data akun dan perannya | Profil, Edit profil (termasuk foto profil), pilihan peran di dummy, area admin → Akun |
 | `sesi` | login yang sedang aktif | Masuk / keluar (pengganti tombol "Khusus dummy") |
 | `pengajuan_verifikasi` | permintaan jadi Penyelenggara | Profil → Ajukan verifikasi; admin → Verifikasi |
 | **Acara** | | |
@@ -104,6 +104,7 @@ PK = kunci primer, FK = kunci asing, UQ = unik.
 |---|---|
 | `id` PK | |
 | `nama`, `username` UQ, `email` UQ, `bio` | Data profil. Username dicek dengan pola `^[a-z0-9._]{3,24}$`. |
+| `foto_path` | Path foto profil di folder unggahan (`publik/avatar/...`), diisi lewat Edit profil. NULL berarti avatar memakai inisial nama. Warna sampul profil diambil dari warna dominan foto ini di browser, jadi tidak perlu kolom warna. |
 | `kata_sandi_hash` | Hasil hash scrypt, bukan kata sandi asli. |
 | `peran` | `pengguna`, `penyelenggara`, `admin`, `super_admin` (empat peran yang sama dengan tombol peran di dummy). Satu akun hanya punya satu peran, jadi cukup satu kolom dan tidak perlu tabel peran. |
 | `aktif` | FALSE = dinonaktifkan admin. |

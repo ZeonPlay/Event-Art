@@ -1,54 +1,90 @@
-/* Postingan acara di beranda: kepala seperti postingan biasa + kartu acara. */
+/* Postingan acara di beranda: kepala seperti postingan biasa + kartu acara besar yang menonjol. */
 .ev-lead, .ev-card { margin-left: 48px; }
-.ev-lead { margin-top: 4px; margin-bottom: 10px; color: var(--muted); font-size: 14px; }
+.ev-lead { display: flex; align-items: center; gap: 5px; margin-top: 4px; margin-bottom: 10px; color: var(--muted); font-size: 14px; }
+.ev-lead .small-icon { width: 16px; height: 16px; color: var(--brand); }
 .ev-lead span { color: var(--ink); }
 
 .ev-card {
-  display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 16px;
-  padding: 12px; border: 1px solid var(--line); border-radius: 16px;
-  cursor: pointer; transition: background-color .15s ease, border-color .15s ease;
+  container-type: inline-size; overflow: hidden; cursor: pointer;
+  border: 1px solid color-mix(in srgb, var(--brand) 38%, var(--line));
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--brand) 6%, var(--bg));
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--brand) 20%, transparent);
+  transition: border-color .15s ease, background-color .15s ease;
 }
-.ev-card:hover { background: var(--surface-soft); }
+.ev-card:hover { border-color: color-mix(in srgb, var(--brand) 60%, var(--line)); background: color-mix(in srgb, var(--brand) 9%, var(--bg)); }
 .ev-card:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 
-/* Poster 4:5; tanpa poster tampil kotak kalender */
-.ev-poster { position: relative; aspect-ratio: 4 / 5; overflow: hidden; border-radius: 10px; background: var(--surface-soft); }
-.ev-poster img { width: 100%; height: 100%; object-fit: cover; }
-.ev-cal { display: none; }
-.ev-poster.is-date { display: grid; place-items: center; background: var(--brand-soft); }
-.ev-poster.is-date .ev-cal { display: grid; justify-items: center; color: var(--brand); line-height: 1.1; }
-.ev-cal small { font-size: 13px; font-weight: 600; }
-.ev-cal strong { font-size: 40px; font-weight: 600; line-height: 1.1; }
-.ev-flag {
-  position: absolute; left: 8px; top: 8px; padding: 2px 8px; border-radius: 6px;
-  background: rgba(15, 17, 20, .82); color: #fff; font-size: 12px; font-weight: 600;
+/* Poster selebar kartu; tinggi mengikuti rasio poster (lihat rasioFoto), maksimal --media-tinggi.
+   Poster tampil utuh, sisi yang kosong diisi versi buram poster yang sama. */
+.ev-poster {
+  --r: 1.7778;
+  position: relative; overflow: hidden; height: min(calc(100cqw / var(--r)), var(--media-tinggi));
+  background: var(--surface-soft); border-bottom: 1px solid var(--line);
 }
+.ev-poster .ev-img { position: relative; width: 100%; height: 100%; object-fit: contain; }
+.ev-blur { position: absolute; inset: -20px; width: calc(100% + 40px); height: calc(100% + 40px); object-fit: cover; filter: blur(22px) saturate(1.2); opacity: .7; }
+.ev-poster.is-empty { --r: 2.4; }
+.ev-fallback { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; padding: 18px 20px; }
+.ev-fallback .material-icon { width: 26px; height: 26px; opacity: .85; }
+.ev-fallback strong { font-size: clamp(22px, 6cqw, 32px); line-height: 1.05; letter-spacing: -.6px; font-weight: 600; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.ev-poster .xp-date { top: 12px; left: 12px; }
 
-.ev-info { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 2px 0; }
-.ev-date { color: var(--highlight); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ev-info { display: grid; gap: 6px; padding: 14px 16px 16px; min-width: 0; }
 .ev-title {
-  font-size: 17px; font-weight: 600; line-height: 1.35;
+  font-size: 20px; font-weight: 600; line-height: 1.3; letter-spacing: -.3px;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
-.ev-place { display: flex; align-items: center; gap: 4px; color: var(--muted); font-size: 14px; min-width: 0; }
-.ev-place span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ev-place .small-icon { width: 16px; height: 16px; flex: none; }
-.ev-foot { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 8px; }
-.ev-status { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; }
-.ev-status::before { content: ""; width: 6px; height: 6px; border-radius: 3px; background: currentColor; }
-.ev-status.is-open { color: var(--success); }
-.ev-status.is-bad { color: var(--danger); }
+.ev-line { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--muted); font-size: 14px; }
+.ev-line span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ev-line .small-icon { width: 17px; height: 17px; flex: none; }
+.ev-line:first-of-type { color: var(--highlight); font-weight: 600; }
+.ev-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.ev-chip {
+  display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: 13px;
+  background: var(--surface-soft); color: var(--muted); font-size: 13px; font-weight: 600;
+}
+.ev-chip.is-price { background: var(--brand-soft); color: var(--brand); }
+.ev-chip.is-open { color: var(--success); }
+.ev-chip.is-open::before, .ev-chip.is-bad::before { content: ""; width: 6px; height: 6px; border-radius: 3px; background: currentColor; }
+.ev-chip.is-bad { color: var(--danger); }
+.ev-cta { width: 100%; min-height: 42px; margin-top: 8px; font-size: 15px; }
 
 /* Acara dibatalkan: tetap terbaca, tapi jelas tidak aktif */
-.ev-card.is-cancelled .ev-poster img { filter: grayscale(1); opacity: .55; }
-.ev-card.is-cancelled .ev-date { color: var(--muted); text-decoration: line-through; }
+.ev-card.is-cancelled { border-color: var(--line); background: transparent; }
+.ev-card.is-cancelled .ev-poster img, .ev-card.is-cancelled .ev-fallback { filter: grayscale(1); opacity: .55; }
+.ev-card.is-cancelled .ev-line:first-of-type { color: var(--muted); text-decoration: line-through; }
 .ev-card.is-cancelled .ev-title { color: var(--muted); }
 
-/* Foto postingan biasa: tidak lebih tinggi dari 520px */
-.post .post-media img { max-height: min(calc(65vh / var(--z)), 520px); }
+/* ---------- Deretan "Acara mendatang" di atas Beranda ---------- */
+/* Desktop lebar sudah punya panel di kolom kanan; deretan ini untuk layar tanpa kolom kanan. */
+.event-strip { padding: 14px 0 16px; border-bottom: 1px solid var(--line); }
+@media (min-width: 961px) { .event-strip { display: none; } }
+.es-head { display: flex; align-items: baseline; justify-content: space-between; padding: 0 16px 10px; }
+.es-head h2 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -.3px; }
+.es-head button { border: 0; background: transparent; color: var(--brand); font-size: 14px; font-weight: 600; padding: 4px 0; }
+.es-track {
+  display: flex; gap: 10px; overflow-x: auto; padding: 0 16px; scroll-snap-type: x mandatory; scroll-padding: 0 16px;
+  scrollbar-width: none; overscroll-behavior-x: contain;
+}
+.es-track::-webkit-scrollbar { display: none; }
+.es-card { flex: 0 0 136px; display: grid; gap: 3px; align-content: start; padding: 0; border: 0; background: transparent; color: inherit; text-align: left; scroll-snap-align: start; }
+.es-cover { position: relative; display: block; aspect-ratio: 4 / 5; overflow: hidden; border-radius: 12px; background: var(--surface-soft); border: 1px solid var(--line); }
+.es-cover img { width: 100%; height: 100%; object-fit: cover; }
+.es-cover .xp-fallback { padding: 10px; }
+.es-cover .xp-fallback strong { font-size: 16px; -webkit-line-clamp: 3; }
+.es-cover .xp-date { top: 7px; left: 7px; min-width: 36px; padding: 5px 4px 4px; border-radius: 8px; }
+.es-cover .xp-date strong { font-size: 16px; }
+.es-cover .xp-date small { font-size: 10px; }
+.es-title { margin-top: 4px; font-size: 14px; font-weight: 600; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.es-sub { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.es-more .es-cover { display: grid; place-content: center; justify-items: center; gap: 8px; background: var(--brand-soft); color: var(--brand); border-color: transparent; }
+.es-more .es-cover small { font-size: 13px; font-weight: 600; text-align: center; padding: 0 10px; }
+.es-card:hover .es-title { color: var(--brand); }
+.es-card:focus-visible { outline: none; }
+.es-card:focus-visible .es-cover { outline: 2px solid var(--brand); outline-offset: 2px; }
 
 @media (max-width: 680px) {
-  .ev-card { grid-template-columns: 92px minmax(0, 1fr); gap: 12px; padding: 10px; }
-  .ev-title { font-size: 16px; }
-  .ev-cal strong { font-size: 32px; }
+  .ev-lead, .ev-card { margin-left: 0; }
+  .ev-title { font-size: 18px; }
 }

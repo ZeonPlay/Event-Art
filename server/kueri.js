@@ -17,6 +17,7 @@ export const penulis = (row, awalan = 'penulis_') => ({
   nama: row[awalan + 'nama'],
   username: row[awalan + 'username'],
   peran: row[awalan + 'peran'],
+  foto: urlBerkas(row[awalan + 'foto_path']),
   terverifikasi: row[awalan + 'peran'] === 'penyelenggara'
 });
 
@@ -27,8 +28,10 @@ export const KOLOM_ACARA = `
   k.kode AS kategori_kode, k.nama AS kategori_nama,
   ko.nama AS kota, pr.id AS provinsi_id, pr.nama AS provinsi,
   pa.id AS penyelenggara_id, pa.nama AS penyelenggara_nama, pa.username AS penyelenggara_username,
-  pa.peran AS penyelenggara_peran,
-  (SELECT COUNT(*) FROM jenis_pendaftaran jj WHERE jj.acara_id = a.id) AS jumlah_jenis`;
+  pa.peran AS penyelenggara_peran, pa.foto_path AS penyelenggara_foto_path,
+  (SELECT COUNT(*) FROM jenis_pendaftaran jj WHERE jj.acara_id = a.id) AS jumlah_jenis,
+  (SELECT MIN(IFNULL(jj.harga, 0)) FROM jenis_pendaftaran jj WHERE jj.acara_id = a.id AND NOT jj.ditutup) AS harga_min,
+  (SELECT MAX(IFNULL(jj.harga, 0)) FROM jenis_pendaftaran jj WHERE jj.acara_id = a.id AND NOT jj.ditutup) AS harga_maks`;
 
 export const GABUNG_ACARA = `
   JOIN kategori k ON k.id = a.kategori_id
@@ -53,6 +56,8 @@ export function petaAcara(row) {
     kategori: { kode: row.kategori_kode, nama: row.kategori_nama },
     penyelenggara: penulis(row, 'penyelenggara_'),
     jumlah_jenis: row.jumlah_jenis,
+    // Rentang harga jenis yang masih dibuka (0 = gratis); null kalau tidak ada yang dibuka.
+    harga: row.harga_min === null || row.harga_min === undefined ? null : { min: Number(row.harga_min), maks: Number(row.harga_maks) },
     postingan_id: row.postingan_id ?? null
   };
 }
@@ -78,6 +83,7 @@ export function syaratTampil(penontonId) {
 export const KOLOM_POSTINGAN = `
   p.id, p.isi, p.gambar_path, p.dibuat_pada, p.acara_id AS p_acara_id,
   u.id AS penulis_id, u.nama AS penulis_nama, u.username AS penulis_username, u.peran AS penulis_peran,
+  u.foto_path AS penulis_foto_path,
   kp.nama AS topik,
   (SELECT COUNT(*) FROM suka_postingan s WHERE s.postingan_id = p.id) AS jumlah_suka,
   (SELECT COUNT(*) FROM komentar c JOIN pengguna cu ON cu.id = c.pengguna_id

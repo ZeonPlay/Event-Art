@@ -3,7 +3,7 @@ import { Router } from 'express';
 import { query, satu, transaksi } from '../db.js';
 import { galat, teks, idDari } from '../galat.js';
 import { hashSandi, cocokSandi, cekSandiBaru, buatSesi, hapusSesi, wajibLogin, cekBatas, catatGagal } from '../auth.js';
-import { simpanDataUrl } from '../berkas.js';
+import { simpanDataUrl, hapusBerkas, urlBerkas } from '../berkas.js';
 
 const r = Router();
 
@@ -12,7 +12,7 @@ const POLA_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function dataSaya(p) {
   return p && {
-    id: p.id, nama: p.nama, username: p.username, email: p.email, bio: p.bio,
+    id: p.id, nama: p.nama, username: p.username, email: p.email, bio: p.bio, foto: urlBerkas(p.foto_path),
     peran: p.peran, aktif: p.aktif, wajib_ganti_sandi: p.wajib_ganti_sandi
   };
 }
@@ -95,19 +95,26 @@ r.patch('/profil', wajibLogin, async (req, res) => {
   const nama = teks(req.body.nama, { label: 'Nama', maks: 60 });
   const username = cekUsername(req.body.username);
   const bio = teks(req.body.bio, { label: 'Bio', maks: 160, wajib: false });
+  // Foto profil: kirim `foto` (data URL) untuk mengganti, `hapus_foto: true` untuk kembali ke inisial.
+  const lama = req.pengguna.foto_path;
+  let foto = lama;
+  if (req.body.foto) foto = await simpanDataUrl(req.body.foto, { folder: 'avatar', label: 'Foto profil', maksMb: 2 });
+  else if (req.body.hapus_foto) foto = null;
   try {
-    await query('UPDATE pengguna SET nama = ?, username = ?, bio = ? WHERE id = ?', [nama, username, bio, req.pengguna.id]);
+    await query('UPDATE pengguna SET nama = ?, username = ?, bio = ?, foto_path = ? WHERE id = ?', [nama, username, bio, foto, req.pengguna.id]);
   } catch (error) {
+    if (foto !== lama) await hapusBerkas(foto);   // foto baru tidak jadi dipakai
     throw galatDuplikat(error);
   }
-  res.json({ ok: true });
+  if (foto !== lama) await hapusBerkas(lama);      // foto lama tidak dirujuk lagi
+  res.json({ ok: true, foto: urlBerkas(foto) });
 });
 
 /** Profil publik satu akun, plus statistik. */
 r.get('/pengguna/:username', async (req, res) => {
   const saya = req.pengguna?.id || 0;
   const p = await satu(
-    `SELECT u.id, u.nama, u.username, u.bio, u.peran, u.aktif,
+    `SELECT u.id, u.nama, u.username, u.bio, u.foto_path, u.peran, u.aktif,
        (SELECT COUNT(*) FROM postingan p WHERE p.pengguna_id = u.id AND p.disembunyikan_pada IS NULL AND p.acara_id IS NULL) AS jumlah_postingan,
        (SELECT COUNT(*) FROM mengikuti m WHERE m.pengikut_id = u.id) AS jumlah_mengikuti,
        (SELECT COUNT(*) FROM mengikuti m WHERE m.diikuti_id = u.id) AS jumlah_pengikut,
@@ -121,7 +128,7 @@ r.get('/pengguna/:username', async (req, res) => {
   if (!p || (!p.aktif && p.id !== saya) || p.memblokir_saya) throw galat(404, 'Akun tidak ditemukan');
   res.json({
     pengguna: {
-      id: p.id, nama: p.nama, username: p.username, bio: p.bio, peran: p.peran,
+      id: p.id, nama: p.nama, username: p.username, bio: p.bio, foto: urlBerkas(p.foto_path), peran: p.peran,
       terverifikasi: p.peran === 'penyelenggara', diikuti: !!p.diikuti, diblokir: !!p.diblokir,
       jumlah_postingan: p.jumlah_postingan, jumlah_mengikuti: p.jumlah_mengikuti,
       jumlah_pengikut: p.jumlah_pengikut,

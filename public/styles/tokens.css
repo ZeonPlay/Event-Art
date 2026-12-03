@@ -1,5 +1,6 @@
 /* Design tokens: satu sumber kebenaran untuk warna, font, dan ukuran layout. */
 :root {
+  --media-tinggi: 510px;   /* tinggi maksimal foto postingan & poster, sama di HP dan PC */
   color-scheme: dark;
   --bg: #000;
   --surface: #0b0d10;
@@ -15,6 +16,7 @@
   --highlight-soft: rgba(241, 100, 62, .15);
   --success: #65bd91;
   --danger: #e47a80;
+  --like: #f4407a;
   --font: "Poppins", Inter, ui-sans-serif, system-ui, sans-serif;
   --layout-width: 1340px;
   --side-width: 224px;
@@ -28,16 +30,17 @@
   color-scheme: light;
   --bg: #fff;
   --surface: #fff;
-  --surface-soft: #eff3f4;
-  --ink: #1b2026;
-  --muted: #536471;
-  --subtle: #87919c;
-  --line: #cfd9de;
+  --surface-soft: #e8edf1;
+  --ink: #14181d;
+  --muted: #4d5b67;
+  --subtle: #66737f;
+  --line: #bcc7cf;   /* garis tepi cukup tegas di atas putih */
   --brand: #3155d9;
   --brand-solid: #3155d9;
   --brand-soft: #e9edff;
-  --highlight: #e95e39;
-  --highlight-soft: #fff0ea;
+  --highlight: #c2410c;   /* oranye cukup gelap untuk teks kecil di atas putih */
+  --highlight-soft: #ffede4;
   --success: #257452;
-  --danger: #b53f45;
+  --danger: #b3343b;
+  --like: #d61f5f;
 }

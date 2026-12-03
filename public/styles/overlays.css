@@ -6,7 +6,7 @@
 .button-secondary:hover { filter: brightness(1.08); }
 .modal-backdrop { position: fixed; inset: 0; z-index: 60; display: none; align-items: center; justify-content: center; padding: 18px; background: rgba(0,0,0,.66); }
 .modal-backdrop.open { display: flex; }
-.modal { width: min(540px, 100%); max-height: min(90vh, 780px); overflow: auto; border-radius: 14px; background: var(--surface); color: var(--ink); box-shadow: 0 22px 70px rgba(0,0,0,.38); animation: modal-in .16s ease-out; }
+.modal { width: min(540px, 100%); max-height: min(calc(90vh / var(--z)), 780px); overflow: auto; border-radius: 14px; background: var(--surface); color: var(--ink); box-shadow: 0 22px 70px rgba(0,0,0,.38); animation: modal-in .16s ease-out; }
 @keyframes modal-in { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
 .modal-head { min-height: 56px; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 18px; border-bottom: 1px solid var(--line); }
 .modal-head h3 { margin: 0; font-size: 16px; font-weight: 600; }
@@ -25,11 +25,13 @@
 .meta-line span { display: inline-flex; align-items: center; gap: 5px; }
 .meta-line .material-icon { width: 16px; height: 16px; }
 .event-description { color: var(--muted); font-size: 14px; line-height: 1.65; margin: 12px 0; }
+.event-description a { color: var(--brand); }
 .notice { padding: 10px 11px; border-radius: 8px; background: var(--brand-soft); color: var(--brand); font-size: 13px; line-height: 1.55; margin: 12px 0; }
-.registration-choice { display: grid; grid-template-columns: minmax(0,1fr) auto auto; align-items: center; gap: 10px; padding: 12px 0; border-top: 1px solid var(--line); }
+.registration-choice { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 10px; padding: 12px 0; border-top: 1px solid var(--line); }
 .registration-choice strong { display: block; font-size: 13px; }
 .registration-choice small { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; }
 .registration-choice b { font-size: 13px; white-space: nowrap; }
+.registration-choice span { grid-column: 1 / -1; }
 .button-small { min-height: 31px; padding: 0 10px; font-size: 13px; }
 .qris-demo { display: grid; justify-items: center; gap: 8px; padding: 17px; margin: 14px 0; border-radius: 10px; background: #f4f5f6; color: #111820; }
 .qris-wordmark { font-size: 20px; font-weight: 700; letter-spacing: -.8px; }
@@ -52,3 +54,20 @@
 .button-block { width: 100%; }
 .event-registration { margin-top: 18px; }
 .event-registration h3 { margin: 0 0 8px; font-size: 15px; font-weight: 600; }
+
+/* Poster di detail acara (bisa digeser bila lebih dari satu). Rasio dari rasioFoto() di dom.js. */
+.cv { position: relative; background: var(--surface-soft); }
+.cv-track { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; aspect-ratio: var(--cv-ratio, 16 / 9); max-height: var(--media-tinggi); width: 100%; outline-offset: -2px; }
+.cv-track::-webkit-scrollbar { display: none; }
+.cv-slide { position: relative; flex: 0 0 100%; scroll-snap-align: center; scroll-snap-stop: always; }
+.cv-slide img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.cv-slide.ok .event-poster-fallback { display: none; }
+/* Pengganti poster: bidang warna kategori (kelas poster-*) berisi judul */
+.event-poster-fallback { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; padding: 14px; }
+.event-poster-fallback small { font-size: 12px; font-weight: 600; }
+.event-poster-fallback strong { max-width: 240px; font-size: 30px; line-height: .98; letter-spacing: -1px; }
+@media (max-width: 680px) { .event-poster-fallback strong { font-size: 23px; } }
+
+/* Masuk / daftar */
+.auth-switch { margin: 14px 0 0; text-align: center; color: var(--muted); font-size: 13px; }
+.auth-switch button { padding: 0; border: 0; background: transparent; color: var(--brand); font-weight: 600; cursor: pointer; }

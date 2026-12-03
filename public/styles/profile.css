@@ -19,6 +19,7 @@
   height: 126px; position: relative; isolation: isolate; overflow: hidden;
   display: flex; align-items: flex-end; justify-content: space-between;
   padding: 0; background: #3155d9; border-bottom: 1px solid var(--line);
+  transition: background .3s ease;
 }
 .profile-overview { padding: 0 20px; }
 .profile-identity-row { min-height: 61px; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
@@ -26,6 +27,8 @@
   width: 88px !important; height: 88px !important; margin-top: -35px; position: relative; z-index: 1;
   border: 4px solid var(--bg); font-size: 25px !important; box-shadow: 0 1px 0 rgba(255,255,255,.06);
 }
+.profile-avatar.has-foto { cursor: zoom-in; }
+.profile-avatar.has-foto:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .profile-identity-actions { display: flex; align-items: center; gap: 8px; padding-top: 11px; }
 .profile-action {
   min-height: 36px; display: inline-flex; align-items: center; justify-content: center; gap: 7px;
@@ -49,7 +52,7 @@
 button.profile-stat { cursor: pointer; }
 button.profile-stat:hover span { color: var(--brand); }
 .profile-tabs {
-  height: 58px; display: grid; grid-template-columns: repeat(3, minmax(0,1fr));
+  height: 58px; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0,1fr);   /* tab yang tampil (2 atau 3) selalu membagi lebar rata */
   border-bottom: 1px solid var(--line); background: var(--bg);
 }
 .profile-tab {
@@ -117,3 +120,8 @@ button.profile-stat:hover span { color: var(--brand); }
   .profile-action-primary { padding-inline: 10px; }
   .profile-stats { gap: 18px; }
 }
+
+/* Tombol tema untuk tamu di HP; desktop memakai tombol di menu kiri */
+.profile-guest { justify-content: center; padding: 0 20px 24px; }
+.profile-guest-tema { margin: 18px 0 0; text-align: center; }
+@media (min-width: 681px) { .profile-guest-tema { display: none; } }

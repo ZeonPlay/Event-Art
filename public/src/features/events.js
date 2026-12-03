@@ -1,7 +1,7 @@
 /** Acara: kartu Jelajahi, kartu acara di beranda, detail acara, pendaftaran, pembayaran. */
 import { api, kirim } from '../core/api.js';
-import { sesi, currentMode, profileInitials, avatarClass } from '../core/store.js';
-import { escapeHtml, icon, lencana, openModal, closeModal, toast, compactImageData, readFileData } from '../core/dom.js';
+import { sesi, currentMode } from '../core/store.js';
+import { escapeHtml, icon, lencana, openModal, closeModal, toast, compactImageData, readFileData, avatarHtml, rasioFoto, mediaStyle } from '../core/dom.js';
 import { formatAcara, formatAcaraPendek, relatif, rupiah, rentangJam } from '../core/waktu.js';
 import { requireLogin } from './auth.js';
 
@@ -30,15 +30,21 @@ function searchText(acara) {
     .join(' ').toLowerCase();
 }
 
+/**
+ * Poster acara, atau kotak warna kategori berisi judul kalau tidak ada poster.
+ * Kalau poster gagal dimuat, gambarnya diganti kotak warna yang sama.
+ */
+function posterAtauCadangan(acara, alt) {
+  const cadangan = `<span class="xp-fallback ${posterClass(acara)}"><small>${escapeHtml(acara.kategori.nama)}</small><strong>${escapeHtml(acara.judul)}</strong></span>`;
+  if (!acara.poster) return cadangan;
+  return `<img src="${escapeHtml(acara.poster)}" alt="${escapeHtml(alt)}" loading="lazy" onerror="this.insertAdjacentHTML('afterend', this.dataset.cadangan);this.remove()" data-cadangan="${escapeHtml(cadangan)}">`;
+}
+
 /** Kartu acara di Jelajahi: poster yang diupload jadi wajah kartu. */
-export function eventCard(acara) {
+function eventCard(acara) {
   const w = formatAcaraPendek(acara.mulai_pada, acara.zona_waktu);
   const batal = acara.dibatalkan;
-  // Kotak warna kategori hanya dipakai kalau tidak ada poster (atau posternya gagal dimuat).
-  const cadangan = `<span class="xp-fallback ${posterClass(acara)}"><small>${escapeHtml(acara.kategori.nama)}</small><strong>${escapeHtml(acara.judul)}</strong></span>`;
-  const poster = acara.poster
-    ? `<img src="${escapeHtml(acara.poster)}" alt="Poster ${escapeHtml(acara.judul)}" loading="lazy" onerror="this.insertAdjacentHTML('afterend', this.dataset.cadangan);this.remove()" data-cadangan="${escapeHtml(cadangan)}">`
-    : cadangan;
+  const poster = posterAtauCadangan(acara, `Poster ${acara.judul}`);
   const status = batal
     ? '<span class="xp-flag is-bad">Dibatalkan</span>'
     : acara.jumlah_jenis ? '<span class="xp-flag is-open">Pendaftaran dibuka</span>' : '';
@@ -50,55 +56,94 @@ export function eventCard(acara) {
       <strong class="xp-title">${escapeHtml(acara.judul)}</strong>
       <span class="xp-line">${icon('event')}<span>${escapeHtml(w.teks)}</span></span>
       <span class="xp-line">${icon('location')}<span>${escapeHtml(tempatLengkap(acara))}</span></span>
-      <span class="xp-org"><span class="avatar ${avatarClass(pemilik.id)}">${escapeHtml(profileInitials(pemilik.nama))}</span><span>${escapeHtml(pemilik.nama)}</span>${lencana(pemilik.peran || 'penyelenggara')}</span>
+      <span class="xp-org">${avatarHtml(pemilik)}<span>${escapeHtml(pemilik.nama)}</span>${lencana(pemilik.peran || 'penyelenggara')}</span>
     </span>
   </button>`;
 }
 
-/** Kartu postingan acara di beranda. `post` berasal dari /api/postingan (post.acara terisi). */
-/** Postingan acara: kepala seperti postingan biasa, lalu kartu acara yang bisa diklik. */
+/** "Gratis", "Rp35.000", atau "Gratis – Rp50.000" dari rentang harga jenis yang dibuka. */
+function labelHarga(harga) {
+  if (!harga) return '';
+  const satu = nilai => nilai ? rupiah(nilai) : 'Gratis';
+  return harga.min === harga.maks ? satu(harga.min) : `${satu(harga.min)} – ${rupiah(harga.maks)}`;
+}
+
+/**
+ * Postingan acara di beranda: kepala seperti postingan biasa, lalu kartu acara besar.
+ * Poster tampil selebar kartu (utuh, sisi kosong diisi versi buram poster), lencana tanggal
+ * di pojok, lalu judul, waktu, tempat, harga, dan tombol daftar selebar kartu.
+ */
 export function inlineEventCard(post, moreMenu) {
   const acara = post.acara;
   const waktu = formatAcaraPendek(acara.mulai_pada, acara.zona_waktu);
   const pemilik = acara.penyelenggara;
   const batal = acara.dibatalkan;
   const buka = `window.EventArt.openEvent(${acara.id})`;
-  // Poster kalau ada; kalau tidak, kotak kalender berisi tanggal acara.
+  const judul = escapeHtml(acara.judul);
+  // Tanpa poster (atau poster gagal dimuat): bidang warna kategori. Judul sudah ada di bawahnya.
+  const cadangan = `<span class="ev-fallback ${posterClass(acara)}">${icon('event', 'material-icon')}<strong>${escapeHtml(acara.kategori.nama)}</strong></span>`;
   const poster = acara.poster
-    ? `<img src="${escapeHtml(acara.poster)}" alt="Poster ${escapeHtml(acara.judul)}" loading="lazy" onerror="this.parentElement.classList.add('is-date');this.remove()">`
-    : '';
-  const kalender = `<span class="ev-cal" aria-hidden="true"><small>${waktu.hari}</small><strong>${waktu.tanggal}</strong><small>${waktu.bulan}</small></span>`;
-  const status = batal
-    ? '<span class="ev-status is-bad">Dibatalkan</span>'
-    : `<span class="ev-status${acara.jumlah_jenis ? ' is-open' : ''}">${statusLabel(acara)}</span>`;
-  const tombol = batal || !acara.jumlah_jenis
-    ? `<button class="button-secondary button-small" type="button" onclick="event.stopPropagation();${buka}">Lihat acara</button>`
-    : `<button class="button-primary button-small" type="button" onclick="event.stopPropagation();${buka}">Lihat &amp; daftar</button>`;
+    ? `<img class="ev-blur" src="${escapeHtml(acara.poster)}" alt="" aria-hidden="true" loading="lazy"><img class="ev-img" src="${escapeHtml(acara.poster)}" alt="Poster ${judul}" loading="lazy" onload="window.EventArt.fitMedia(this)" onerror="this.parentElement.classList.add('is-empty');this.parentElement.insertAdjacentHTML('beforeend', this.dataset.cadangan);this.previousElementSibling.remove();this.remove()" data-cadangan="${escapeHtml(cadangan)}">`
+    : cadangan;
+  const harga = labelHarga(acara.harga);
+  const lewat = new Date(acara.mulai_pada) < new Date();
+  const info = batal
+    ? '<span class="ev-chip is-bad">Dibatalkan</span>'
+    : lewat ? '<span class="ev-chip">Acara sudah lewat</span>'
+    : acara.jumlah_jenis
+      ? `${harga ? `<span class="ev-chip is-price">${escapeHtml(harga)}</span>` : ''}<span class="ev-chip ${acara.harga ? 'is-open' : ''}">${acara.harga ? 'Pendaftaran dibuka' : 'Pendaftaran ditutup'}</span>`
+      : '<span class="ev-chip is-open">Bebas datang</span>';
+  const bisaDaftar = !batal && !lewat && acara.harga;
+  const tombol = `<button class="${bisaDaftar ? 'button-primary' : 'button-secondary'} ev-cta" type="button" onclick="event.stopPropagation();${buka}">${bisaDaftar ? 'Lihat &amp; daftar' : 'Lihat acara'}</button>`;
   return `<article class="post post-event" data-post-id="${post.id}" data-author-id="${pemilik.id}" data-search="${escapeHtml(searchText(acara) + ' ' + pemilik.username)}">
-    <div class="post-top"><a class="avatar ${avatarClass(pemilik.id)}" href="#/u/${escapeHtml(pemilik.username)}">${escapeHtml(profileInitials(pemilik.nama))}</a><div class="post-user"><strong><a href="#/u/${escapeHtml(pemilik.username)}">${escapeHtml(pemilik.nama)}</a> ${lencana(pemilik.peran || 'penyelenggara')}</strong><small>@${escapeHtml(pemilik.username)} · ${relatif(post.dibuat_pada, true)}</small></div>${moreMenu}</div>
-    <p class="ev-lead">Membagikan acara${acara.kategori?.nama ? ` di <span>${escapeHtml(acara.kategori.nama)}</span>` : ''}</p>
-    <div class="ev-card${batal ? ' is-cancelled' : ''}" role="link" tabindex="0" aria-label="Buka acara ${escapeHtml(acara.judul)}" onclick="${buka}" onkeydown="if(event.key==='Enter'){${buka}}">
-      <div class="ev-poster${acara.poster ? '' : ' is-date'}">${poster}${kalender}${batal ? '<span class="ev-flag">Dibatalkan</span>' : ''}</div>
+    <div class="post-top">${avatarHtml(pemilik, { href: `#/u/${pemilik.username}` })}<div class="post-user"><strong><a href="#/u/${escapeHtml(pemilik.username)}">${escapeHtml(pemilik.nama)}</a> ${lencana(pemilik.peran || 'penyelenggara')}</strong><small>@${escapeHtml(pemilik.username)} · ${relatif(post.dibuat_pada, true)}</small></div>${moreMenu}</div>
+    <p class="ev-lead">${icon('event')}Membagikan acara${acara.kategori?.nama ? ` di <span>${escapeHtml(acara.kategori.nama)}</span>` : ''}</p>
+    <div class="ev-card${batal ? ' is-cancelled' : ''}" role="link" tabindex="0" aria-label="Buka acara ${judul}" onclick="${buka}" onkeydown="if(event.key==='Enter'){${buka}}">
+      <div class="ev-poster${acara.poster ? '' : ' is-empty'}"${acara.poster ? mediaStyle(acara.poster) : ''}>${poster}<span class="xp-date" aria-hidden="true"><strong>${waktu.tanggal}</strong><small>${waktu.bulan}</small></span></div>
       <div class="ev-info">
-        <span class="ev-date">${escapeHtml(waktu.teks)}</span>
-        <strong class="ev-title">${escapeHtml(acara.judul)}</strong>
-        <span class="ev-place">${icon('location')}<span>${escapeHtml(tempatLengkap(acara))}</span></span>
-        <div class="ev-foot">${status}${tombol}</div>
+        <strong class="ev-title">${judul}</strong>
+        <span class="ev-line">${icon('event')}<span>${escapeHtml(waktu.teks)}</span></span>
+        <span class="ev-line">${icon('location')}<span>${escapeHtml(tempatLengkap(acara))}</span></span>
+        <div class="ev-chips">${info}</div>
+        ${tombol}
       </div>
     </div>
   </article>`;
 }
 
-export function renderEvents() {
+/** Deretan "Acara mendatang" di atas Beranda (dipakai saat kolom kanan tidak tampil). */
+function stripHtml(daftar) {
+  const kartu = daftar.map(acara => {
+    const w = formatAcaraPendek(acara.mulai_pada, acara.zona_waktu);
+    const poster = posterAtauCadangan(acara, '');
+    const harga = labelHarga(acara.harga);
+    return `<button class="es-card" type="button" onclick="window.EventArt.openEvent(${acara.id})" aria-label="${escapeHtml(acara.judul)}, ${escapeHtml(w.teks)}">
+      <span class="es-cover">${poster}<span class="xp-date" aria-hidden="true"><strong>${w.tanggal}</strong><small>${w.bulan}</small></span></span>
+      <strong class="es-title">${escapeHtml(acara.judul)}</strong>
+      <small class="es-sub">${escapeHtml(acara.kota || acara.tempat || '')}${harga ? ` · ${escapeHtml(harga)}` : ''}</small>
+    </button>`;
+  }).join('');
+  return `<div class="es-head"><h2>Acara mendatang</h2><button type="button" onclick="window.EventArt.navigate('explore')">Lihat semua</button></div>
+    <div class="es-track">${kartu}<button class="es-card es-more" type="button" onclick="window.EventArt.navigate('explore')"><span class="es-cover">${icon('explore', 'material-icon')}<small>Lihat semua acara</small></span></button></div>`;
+}
+
+function renderEvents() {
   const grid = document.getElementById('exploreEventGrid');
   const upcoming = document.getElementById('upcomingEvents');
   if (grid) grid.innerHTML = acaraList.map(eventCard).join('');
+  const mendatang = acaraList.filter(acara => !acara.dibatalkan && new Date(acara.mulai_pada) > new Date())
+    .sort((a, b) => new Date(a.mulai_pada) - new Date(b.mulai_pada));
+  const strip = document.getElementById('homeEventStrip');
+  if (strip) {
+    strip.hidden = !mendatang.length;
+    strip.innerHTML = mendatang.length ? stripHtml(mendatang.slice(0, 10)) : '';
+  }
   if (upcoming) {
-    const next = acaraList.filter(acara => !acara.dibatalkan && new Date(acara.mulai_pada) > new Date()).slice(0, 3);
+    const next = mendatang.slice(0, 3);
     upcoming.innerHTML = next.length
       ? next.map(acara => {
         const waktu = formatAcara(acara.mulai_pada, acara.zona_waktu);
-        return `<button class="event-mini" type="button" onclick="window.EventArt.openEvent(${acara.id})"><span class="date-ticket"><small>${waktu.month}</small><strong>${waktu.day}</strong></span><span><strong>${escapeHtml(acara.judul)}</strong><span>${escapeHtml(tempatLengkap(acara))}</span><em>${statusLabel(acara)}</em></span></button>`;
+        return `<button class="event-mini" type="button" onclick="window.EventArt.openEvent(${acara.id})"><span class="date-ticket"><small>${waktu.month}</small><strong>${waktu.day}</strong></span><span class="event-mini-text"><strong>${escapeHtml(acara.judul)}</strong><span>${escapeHtml(tempatLengkap(acara))}</span><em>${statusLabel(acara)}</em></span></button>`;
       }).join('')
       : '<p class="muted" style="font-size:13px">Belum ada acara mendatang.</p>';
   }
@@ -110,7 +155,7 @@ export function renderEvents() {
 export function cvLoaded(image) {
   image.parentNode?.classList.add('ok');
   if (image.naturalWidth && image.naturalHeight) {
-    image.closest('.cv')?.style.setProperty('--cv-ratio', Math.min(16 / 9, Math.max(3 / 4, image.naturalWidth / image.naturalHeight)));
+    image.closest('.cv')?.style.setProperty('--cv-ratio', rasioFoto(image));
   }
 }
 

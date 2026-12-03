@@ -155,7 +155,7 @@
 .og-scan-btn:hover { filter: brightness(1.08); }
 .og-scan-btn > .material-icon { width: 44px; height: 44px; padding: 10px; flex: none; border-radius: 50%; background: rgba(255, 255, 255, .16); }
 .og-scan-btn strong { display: block; font-size: 16px; font-weight: 600; }
-.og-scan-btn small { display: block; opacity: .8; font-size: 13px; }
+.og-scan-btn small { display: block; color: rgba(255, 255, 255, .92); font-size: 13px; }
 /* Jendela kamera: kotak bidik + status */
 .og-viewfinder { position: relative; width: 100%; max-width: 420px; aspect-ratio: 1; overflow: hidden; border-radius: 16px; background: #000; justify-self: center; }
 .og-viewfinder video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
@@ -175,7 +175,7 @@
   position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); max-width: calc(100% - 24px);
   padding: 6px 12px; border-radius: 16px; background: rgba(0, 0, 0, .6); color: #fff; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.og-scan-status[data-tone="ok"] { background: #12a26b; }
+.og-scan-status[data-tone="ok"] { background: #0b7a4f; }
 .og-scan-status[data-tone="bad"] { background: #c92a2a; }
 .org-video .button-secondary { justify-self: center; min-width: 160px; }
 .og-photo-btn {
@@ -253,3 +253,7 @@
   .og-proof, .og-proof img { width: 72px; }
   .og-proof img, .og-proof.is-missing > span { height: 90px; }
 }
+
+/* Cek-in dengan kamera */
+.org-video { display: grid; gap: 10px; }
+.org-video[hidden] { display: none; }

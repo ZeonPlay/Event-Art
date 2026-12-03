@@ -1,7 +1,7 @@
 /** Halaman Penyelenggara: daftar acara, pendaftar, cek-in (scan QR), pengaturan, buat dan edit acara. */
 import { api, kirim, ubah, ganti, hapus } from '../core/api.js';
-import { sesi, muatKategori, avatarClass, profileInitials } from '../core/store.js';
-import { escapeHtml, icon, openModal, closeModal, toast, askReason, compactImageData, confirmDialog } from '../core/dom.js';
+import { sesi, muatKategori } from '../core/store.js';
+import { escapeHtml, icon, openModal, closeModal, toast, askReason, compactImageData, confirmDialog, avatarHtml } from '../core/dom.js';
 import { formatAcaraPendek, nilaiInput, rupiah, jam, relatif, rentangJam } from '../core/waktu.js';
 
 const ZONES = ['WIB', 'WITA', 'WIT'];
@@ -130,7 +130,7 @@ function regRowHtml(reg) {
     ? `<div class="og-reg-actions">${paid ? '<small class="muted">Cek dulu uangnya sudah masuk sebelum menyetujui.</small>' : ''}<button class="button-secondary button-small" type="button" data-org="reject" data-reg="${reg.id}">Tolak</button><button class="button-primary button-small" type="button" data-org="approve" data-reg="${reg.id}" data-paid="${paid ? 1 : 0}">Setujui</button></div>`
     : '';
   return `<article class="og-reg${reg.status === 'menunggu_approval' ? ' is-wait' : ''}">
-    <div class="og-reg-head"><span class="avatar small ${avatarClass(reg.id)}">${escapeHtml(profileInitials(reg.nama_tampil))}</span><div class="og-reg-who"><strong>${escapeHtml(reg.nama_tampil)}</strong><small>@${escapeHtml(reg.username)} · ${relatif(reg.dibuat_pada, true)}</small></div>${pill(label, tone)}</div>
+    <div class="og-reg-head">${avatarHtml({ id: reg.pengguna_id ?? reg.id, nama: reg.nama_tampil, foto: reg.foto }, { kelas: 'small' })}<div class="og-reg-who"><strong>${escapeHtml(reg.nama_tampil)}</strong><small>@${escapeHtml(reg.username)} · ${relatif(reg.dibuat_pada, true)}</small></div>${pill(label, tone)}</div>
     <div class="og-reg-body"><div class="og-reg-info"><p class="og-reg-type">${escapeHtml(reg.jenis_nama)} · ${paid ? rupiah(reg.harga) : 'Gratis'}</p>${answers ? `<dl class="og-answers">${answers}</dl>` : ''}${ticket}${reason}</div>${proof}</div>
     ${actions}
   </article>`;
@@ -160,7 +160,7 @@ function cekinHtml(acara) {
   const approved = manageData.pendaftar.filter(reg => reg.status === 'disetujui');
   const done = approved.filter(reg => reg.cekin_pada).sort((a, b) => new Date(b.cekin_pada) - new Date(a.cekin_pada));
   const persen = approved.length ? Math.round(done.length / approved.length * 100) : 0;
-  const recent = done.slice(0, 8).map(reg => `<li><span class="avatar small ${avatarClass(reg.id)}">${escapeHtml(profileInitials(reg.nama_tampil))}</span><span><strong>${escapeHtml(reg.nama_tampil)}</strong><small>${escapeHtml(reg.jenis_nama)}</small></span><b>${jam(reg.cekin_pada)}</b></li>`).join('');
+  const recent = done.slice(0, 8).map(reg => `<li>${avatarHtml({ id: reg.pengguna_id ?? reg.id, nama: reg.nama_tampil, foto: reg.foto }, { kelas: 'small' })}<span><strong>${escapeHtml(reg.nama_tampil)}</strong><small>${escapeHtml(reg.jenis_nama)}</small></span><b>${jam(reg.cekin_pada)}</b></li>`).join('');
   return `<div class="og-checkin">
     <div class="og-progress"><div class="og-progress-head"><strong>${done.length}<span> / ${approved.length}</span></strong><span>tiket sudah cek-in</span></div><div class="og-bar"><i style="width:${persen}%"></i></div></div>
     <div class="og-scan">
@@ -680,7 +680,7 @@ async function loadCities() {
   } catch { /* datalist hanya bantuan */ }
 }
 
-export async function openEventForm(acara = null) {
+async function openEventForm(acara = null) {
   const form = document.getElementById('createEventForm');
   if (!form) return;
   try {

@@ -1,20 +1,15 @@
-/* Import order is intentional: later files contain refinements that override earlier base rules. */
+/* Urutan: token dan dasar dulu, lalu tata letak, lalu fitur. Tiap selector ditulis di satu file saja;
+   aturan layar kecil (@media) ditulis di file fiturnya, tata letak HP umum di responsive.css. */
 @import url("./tokens.css");
 @import url("./base.css");
 @import url("./layout.css");
 @import url("./feed.css");
-@import url("./discovery.css");
-@import url("./empty-states.css");
 @import url("./overlays.css");
 @import url("./responsive.css");
-@import url("./event-media.css");
-@import url("./feed-interactions.css");
-@import url("./layout-refinements.css");
 @import url("./tickets.css");
 @import url("./profile.css");
 @import url("./roles.css");
 @import url("./organizer.css");
 @import url("./explore.css");
-@import url("app.css");
 @import url("./editor.css");
 @import url("./post-event.css");

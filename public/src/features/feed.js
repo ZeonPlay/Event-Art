@@ -1,7 +1,7 @@
 /** Beranda, kartu postingan, detail postingan, komentar, suka, simpan, ikuti, blokir, laporan. */
 import { api, kirim, hapus } from '../core/api.js';
-import { sesi, adalahSaya, adalahAdmin, profileInitials, avatarClass } from '../core/store.js';
-import { escapeHtml, icon, lencana, actionIcon, createElement, toast, askReason, confirmDialog, mediaStyle } from '../core/dom.js';
+import { sesi, adalahSaya, adalahAdmin } from '../core/store.js';
+import { escapeHtml, icon, lencana, actionIcon, createElement, toast, askReason, confirmDialog, mediaStyle, avatarHtml, tutupDenganKembali, skalaLayar } from '../core/dom.js';
 import { relatif } from '../core/waktu.js';
 import { inlineEventCard } from './events.js';
 import { requireLogin } from './auth.js';
@@ -21,9 +21,17 @@ let mainDraft = '';
 
 /** Semua postingan yang sedang tampil, per id, supaya aksi bisa memperbarui kartunya. */
 const postIndex = new Map();
-export const rememberPosts = posts => posts.forEach(post => postIndex.set(post.id, post));
+/**
+ * Simpan postingan ke indeks. Postingan yang sudah ada diperbarui di objek yang sama (bukan diganti),
+ * karena tombol suka/simpan/ikuti di kartu yang sudah tampil memegang objek itu. Kalau diganti,
+ * klik pertama setelah membuka detail lalu kembali mengubah objek lama dan tampilannya tidak berubah.
+ */
+export const rememberPosts = posts => posts.forEach(post => {
+  const lama = postIndex.get(post.id);
+  if (lama) Object.assign(lama, post);
+  else postIndex.set(post.id, post);
+});
 
-export function getActiveFeedTab() { return activeFeedTab; }
 
 /** Penulis, admin, dan super admin boleh menghapus. Postingan acara dihapus lewat Hapus acara. */
 const bisaHapusPostingan = post => !post.acara && (adalahSaya(post.penulis.id) || adalahAdmin());
@@ -45,7 +53,7 @@ export function postCard(post) {
   if (post.acara) return inlineEventCard(post, moreMenu(post));
   const author = post.penulis;
   const image = post.gambar
-    ? `<div class="post-media" data-fallback="${escapeHtml(post.topik || 'Foto')}"><img src="${escapeHtml(post.gambar)}" alt="Foto dari ${escapeHtml(author.nama)}" loading="lazy"${mediaStyle(post.gambar)} onload="window.EventArt.fitMedia(this)" onerror="this.parentElement.classList.add('is-empty');this.remove()"></div>`
+    ? `<div class="post-media" data-fallback="${escapeHtml(post.topik || 'Foto')}"${mediaStyle(post.gambar)}><img src="${escapeHtml(post.gambar)}" alt="Foto dari ${escapeHtml(author.nama)}" loading="lazy" onload="window.EventArt.fitMedia(this)" onerror="this.parentElement.classList.add('is-empty');this.remove()"></div>`
     : '';
   const verification = lencana(author.peran);
   // Pecah per hashtag dulu, baru escape tiap bagian.
@@ -55,7 +63,7 @@ export function postCard(post) {
     .join('');
   const foot = post.topik ? `<div class="post-foot"><span class="topic-dot"></span><span>${escapeHtml(post.topik)}</span></div>` : '';
   return `<article class="post" data-post-id="${post.id}" data-author-id="${author.id}" data-search="${escapeHtml((post.isi + ' ' + author.nama + ' ' + author.username).toLowerCase())}">
-    <div class="post-top"><a class="avatar ${avatarClass(author.id)}" href="#/u/${escapeHtml(author.username)}">${escapeHtml(profileInitials(author.nama))}</a><div class="post-user"><strong><a href="#/u/${escapeHtml(author.username)}">${escapeHtml(author.nama)}</a> ${verification}</strong><small>@${escapeHtml(author.username)} · ${relatif(post.dibuat_pada, true)}</small></div>${moreMenu(post)}</div>
+    <div class="post-top">${avatarHtml(author, { href: `#/u/${author.username}` })}<div class="post-user"><strong><a href="#/u/${escapeHtml(author.username)}">${escapeHtml(author.nama)}</a> ${verification}</strong><small>@${escapeHtml(author.username)} · ${relatif(post.dibuat_pada, true)}</small></div>${moreMenu(post)}</div>
     <div class="post-copy"><p>${paragraph}</p></div>${image}${foot}
   </article>`;
 }
@@ -302,10 +310,11 @@ export function openPost(id, push = true) {
 }
 
 /** Penampil foto layar penuh. */
-function openLightbox(src, alt) {
-  const box = createElement('div', 'lightbox', `<img src="${escapeHtml(src)}" alt="${escapeHtml(alt)}" draggable="false"><button type="button" class="lightbox-close" aria-label="Tutup">${icon('close', 'material-icon')}</button><p class="lightbox-hint">Cubit, ketuk dua kali, atau scroll untuk memperbesar</p>`);
-  const close = () => { document.removeEventListener('keydown', onKey); box.remove(); };
+export function openLightbox(src, alt, kelas = '') {
+  const box = createElement('div', 'lightbox' + (kelas ? ' ' + kelas : ''), `<img src="${escapeHtml(src)}" alt="${escapeHtml(alt)}" draggable="false"><button type="button" class="lightbox-close" aria-label="Tutup">${icon('close', 'material-icon')}</button><p class="lightbox-hint">Cubit, ketuk dua kali, atau scroll untuk memperbesar</p>`);
+  const close = () => { document.removeEventListener('keydown', onKey); box.remove(); lepas(); };
   const onKey = event => { if (event.key === 'Escape') close(); };
+  const lepas = tutupDenganKembali(close);
   // Klik di luar foto menutup; klik di foto dipakai untuk zoom.
   box.addEventListener('click', event => { if (!event.target.closest('img')) close(); });
   document.addEventListener('keydown', onKey);
@@ -324,8 +333,7 @@ function zoomGambar(img) {
   const jari = new Map();                  // pointerId -> posisi terakhir (px layar)
   let awal = null;
   let ketukTerakhir = 0;
-  // html memakai zoom: var(--z) di desktop, jadi posisi layar dibagi z agar sama dengan px CSS.
-  const z = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--z')) || 1;
+  const z = skalaLayar;   // html memakai zoom di desktop
   /** Titik tengah foto sebelum digeser (px CSS). */
   const pusat = () => {
     const kotak = img.getBoundingClientRect();
@@ -540,7 +548,7 @@ function renderComments(list, comments, post) {
     const mention = parent
       ? `<button type="button" class="c-mention" data-jump="${parent.id}" title="Lihat komentar @${escapeHtml(parent.penulis.username)}">@${escapeHtml(parent.penulis.username)}</button> `
       : '';
-    const row = createElement('div', 'c-row' + (reply ? ' is-reply' : '') + (isOpen ? ' is-target' : ''), `<div class="c-av"><a class="avatar small ${avatarClass(comment.penulis.id)}" href="#/u/${escapeHtml(handle)}">${escapeHtml(profileInitials(comment.penulis.nama))}</a>${stem ? '<i class="c-stem"></i>' : ''}</div><div class="c-body"><div class="c-head"><a href="#/u/${escapeHtml(handle)}"><b>${escapeHtml(handle)}</b></a>${lencana(comment.penulis.peran)}<span class="c-time">${relatif(comment.dibuat_pada)}</span></div><p>${mention}${escapeHtml(comment.isi)}</p><div class="c-actions"><button type="button" class="c-like${comment.disukai ? ' on' : ''}" aria-label="Suka komentar" aria-pressed="${comment.disukai}">${actionIcon('heart')}<span>${comment.jumlah_suka ? comment.jumlah_suka.toLocaleString('id-ID') : ''}</span></button><button type="button" class="c-reply${isOpen ? ' on' : ''}" aria-label="Balas @${escapeHtml(handle)}">${actionIcon('chat')}<span>${threadSize || 'Balas'}</span></button>${bisaHapus(comment) ? `<button type="button" class="c-delete" aria-label="Hapus komentar">${actionIcon('trash')}<span>Hapus</span></button>` : ''}</div></div>`);
+    const row = createElement('div', 'c-row' + (reply ? ' is-reply' : '') + (isOpen ? ' is-target' : ''), `<div class="c-av">${avatarHtml(comment.penulis, { kelas: 'small', href: `#/u/${handle}` })}${stem ? '<i class="c-stem"></i>' : ''}</div><div class="c-body"><div class="c-head"><a href="#/u/${escapeHtml(handle)}"><b>${escapeHtml(handle)}</b></a>${lencana(comment.penulis.peran)}<span class="c-time">${relatif(comment.dibuat_pada)}</span></div><p>${mention}${escapeHtml(comment.isi)}</p><div class="c-actions"><button type="button" class="c-like${comment.disukai ? ' on' : ''}" aria-label="Suka komentar" aria-pressed="${comment.disukai}">${actionIcon('heart')}<span>${comment.jumlah_suka ? comment.jumlah_suka.toLocaleString('id-ID') : ''}</span></button><button type="button" class="c-reply${isOpen ? ' on' : ''}" aria-label="Balas @${escapeHtml(handle)}">${actionIcon('chat')}<span>${threadSize || 'Balas'}</span></button>${bisaHapus(comment) ? `<button type="button" class="c-delete" aria-label="Hapus komentar">${actionIcon('trash')}<span>Hapus</span></button>` : ''}</div></div>`);
     row.dataset.cid = comment.id;
     if (sorotId === comment.id) row.classList.add('is-flash');
     row.querySelector('[data-jump]')?.addEventListener('click', () => lompatKe(Number(parent.id)));

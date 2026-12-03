@@ -37,6 +37,7 @@ CREATE TABLE pengguna (
   email             VARCHAR(120) NOT NULL,
   kata_sandi_hash   VARCHAR(255) NOT NULL,
   bio               VARCHAR(160) NULL,
+  foto_path         VARCHAR(255) NULL,      -- foto profil; NULL = avatar inisial
   peran             ENUM('pengguna','penyelenggara','admin','super_admin') NOT NULL DEFAULT 'pengguna',
   aktif             BOOLEAN      NOT NULL DEFAULT TRUE,
   wajib_ganti_sandi BOOLEAN      NOT NULL DEFAULT FALSE,

@@ -37,8 +37,9 @@ r.get('/postingan', async (req, res) => {
 
   if (tab === 'mengikuti') {
     if (!saya) return res.json({ postingan: [], ada_lagi: false });
-    syarat.push('(p.pengguna_id = ? OR p.pengguna_id IN (SELECT diikuti_id FROM mengikuti WHERE pengikut_id = ?))');
-    params.push(saya, saya);
+    // Hanya akun yang diikuti; postingan sendiri tidak ikut tampil di tab ini.
+    syarat.push('p.pengguna_id IN (SELECT diikuti_id FROM mengikuti WHERE pengikut_id = ?)');
+    params.push(saya);
   }
   const kata = String(req.query.q || '').trim().slice(0, 80);
   if (kata) {
@@ -81,6 +82,7 @@ r.get('/postingan/:id', async (req, res) => {
   const komentar = await query(
     `SELECT c.id, c.induk_id, c.isi, c.dibuat_pada,
             u.id AS penulis_id, u.nama AS penulis_nama, u.username AS penulis_username, u.peran AS penulis_peran,
+            u.foto_path AS penulis_foto_path,
             (SELECT COUNT(*) FROM suka_komentar s WHERE s.komentar_id = c.id) AS jumlah_suka,
             EXISTS (SELECT 1 FROM suka_komentar s WHERE s.komentar_id = c.id AND s.pengguna_id = ?) AS disukai
        FROM komentar c JOIN pengguna u ON u.id = c.pengguna_id

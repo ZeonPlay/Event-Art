@@ -36,7 +36,7 @@
     <main class="main-lane">
       <div class="mobile-head">
         <a class="brand" href="#/home" onclick="window.EventArt.navigate('home');return false"><img class="logo" src="assets/logo.svg" alt="" width="30" height="30"><span class="brand-word">event<span>art</span></span></a>
-        <div class="mobile-head-actions"><button class="icon-action" id="mobileSearchToggle" aria-label="Cari"><svg class="material-icon"><use href="assets/ikon.svg#mi-search"/></svg></button><button class="icon-action" id="mobileThemeToggle" aria-label="Ganti tema"><svg class="material-icon" id="mobileThemeIcon"><use href="assets/ikon.svg#mi-sun"/></svg></button></div>
+        <div class="mobile-head-actions"><button class="icon-action" id="mobileSearchToggle" aria-label="Cari"><svg class="material-icon"><use href="assets/ikon.svg#mi-search"/></svg></button></div>
       </div>
       <div class="main-inner">
         <section class="page-view" data-view-panel="home">
@@ -45,8 +45,10 @@
             <button class="feed-tab" role="tab" aria-selected="false" data-feed-tab="latest" onclick="window.EventArt.setFeedTab('latest')">Terbaru</button>
             <button class="feed-tab" role="tab" aria-selected="false" data-feed-tab="following" onclick="window.EventArt.setFeedTab('following')">Mengikuti</button>
           </div>
+          <section class="event-strip" id="homeEventStrip" aria-label="Acara mendatang" hidden></section>
           <button class="composer" onclick="window.EventArt.openPostModal()" aria-label="Buat postingan">
             <span class="avatar a4" data-user-initials>AS</span><span class="composer-open">Apa yang ingin kamu bagikan?</span>
+            <span class="composer-add" aria-hidden="true"><svg class="material-icon"><use href="assets/ikon.svg#mi-add"/></svg></span>
           </button>
           <div class="post-list" id="homePostPreview"></div><p id="feedEmpty" class="muted" style="padding:24px" hidden>Belum ada postingan di sini.</p>
         </section>
@@ -125,10 +127,10 @@
       <section class="right-block">
         <div class="right-title"><h3>Jelajahi kategori</h3></div>
         <div class="topic-list">
-          <button class="topic-item" onclick="window.EventArt.browseCategory('musik')"><span>Musik</span><small>Temukan gigs dan konser</small></button>
-          <button class="topic-item" onclick="window.EventArt.browseCategory('pop')"><span>Pop culture</span><small>Cosplay, komik, dan anime</small></button>
-          <button class="topic-item" onclick="window.EventArt.browseCategory('seni')"><span>Seni dan ilustrasi</span><small>Karya dan pameran</small></button>
-          <button class="topic-item" onclick="window.EventArt.browseCategory('pasar')"><span>Pasar kreatif</span><small>Zine, print, dan tenant</small></button>
+          <button class="topic-item" onclick="window.EventArt.browseCategory('musik')"><span>Musik</span></button>
+          <button class="topic-item" onclick="window.EventArt.browseCategory('pop')"><span>Pop culture</span></button>
+          <button class="topic-item" onclick="window.EventArt.browseCategory('seni')"><span>Seni dan ilustrasi</span></button>
+          <button class="topic-item" onclick="window.EventArt.browseCategory('pasar')"><span>Pasar kreatif</span></button>
         </div>
       </section>
       <div class="right-footnote">Tentang EventArt · Panduan komunitas · Privasi<br>© 2026 EventArt</div>
@@ -173,10 +175,15 @@
       <div class="sheet-head"><button class="modal-close" type="button" onclick="window.EventArt.closeModal('profileEditModal')" aria-label="Tutup"><svg class="material-icon" aria-hidden="true"><use href="assets/ikon.svg#mi-close"/></svg></button><h3 id="profileEditTitle">Edit profil</h3><button class="button-primary sheet-save" type="submit" disabled>Simpan</button></div>
       <div class="pe-preview" aria-hidden="true">
         <div class="pe-cover"></div>
-        <div class="pe-identity"><span class="avatar a4 pe-avatar" id="pePreviewAvatar">AS</span><div><strong id="pePreviewName">Ara Saturn</strong><small id="pePreviewHandle">@ara.saturn</small></div></div>
+        <div class="pe-identity"><label class="pe-avatar-wrap" for="editProfilePhoto" tabindex="-1"><span class="avatar a4 pe-avatar" id="pePreviewAvatar">AS</span><span class="pe-avatar-cam"><svg class="material-icon"><use href="assets/ikon.svg#mi-camera"/></svg></span></label><div><strong id="pePreviewName">Ara Saturn</strong><small id="pePreviewHandle">@ara.saturn</small></div></div>
         <p class="pe-bio" id="pePreviewBio"></p>
       </div>
       <div class="pe-fields">
+        <div class="pe-photo">
+          <span class="pe-photo-text"><strong>Foto profil</strong><small>Warna sampul ikut foto ini.</small></span>
+          <label class="pe-photo-pick"><svg class="material-icon" aria-hidden="true"><use href="assets/ikon.svg#mi-camera"/></svg><span id="editProfilePhotoLabel">Pilih foto</span><input id="editProfilePhoto" class="visually-hidden" type="file" accept="image/*"></label>
+          <button class="pe-photo-remove" id="editProfilePhotoRemove" type="button" hidden>Hapus</button>
+        </div>
         <div class="pe-field"><label for="editProfileName">Nama</label><span class="pe-count" data-count-for="editProfileName"></span><input id="editProfileName" type="text" maxlength="40" required autocomplete="name"></div>
         <div class="pe-field"><label for="editProfileHandle">Username</label><span class="pe-count" data-count-for="editProfileHandle"></span><div class="pe-handle"><span aria-hidden="true">@</span><input id="editProfileHandle" type="text" maxlength="24" required pattern="[A-Za-z0-9._]{3,24}" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="editProfileHandleHint"></div></div>
         <p class="pe-hint" id="editProfileHandleHint">3–24 karakter: huruf, angka, titik, atau garis bawah</p>

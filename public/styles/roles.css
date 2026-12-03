@@ -1,9 +1,9 @@
 /* === Peran: switcher dummy, Penyelenggara, form acara, area admin === */
-.muted { color: var(--muted); }
 a.nav-item { text-decoration: none; }
 
 .button-danger { min-height: 39px; padding: 0 14px; border: 1px solid var(--danger); border-radius: 8px; background: transparent; color: var(--danger); font-size: 14px; font-weight: 600; }
-.button-primary:disabled, .button-secondary:disabled { opacity: .5; cursor: not-allowed; }
+.button-primary:disabled { opacity: .45; cursor: default; filter: none; }
+.button-secondary:disabled { opacity: .5; cursor: not-allowed; }
 .notice-danger { color: var(--danger); background: var(--surface-soft); }
 .check-row { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; }
 .field .check-row input, .check-row input { width: auto; }
@@ -81,5 +81,4 @@ a.nav-item { text-decoration: none; }
   .ce-required { min-height: 32px; }
   .ce-time-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .ce-time-sep { display: none; }
-  .mobile-bottom button { width: auto; flex: 1; }
 }

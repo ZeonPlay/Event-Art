@@ -1,7 +1,7 @@
 /** Halaman "Tiket saya": semua pendaftaran akun ini beserta tiketnya. */
 import { api } from '../core/api.js';
 import { sesi } from '../core/store.js';
-import { escapeHtml, toast, icon } from '../core/dom.js';
+import { escapeHtml, toast, icon, tutupDenganKembali } from '../core/dom.js';
 import { formatAcara, rupiah, tanggalJam, rentangJam } from '../core/waktu.js';
 
 /** Label dan warna status, digabung dari status pendaftaran dan status tiket. */
@@ -93,7 +93,7 @@ function onTicketClick(event) {
 }
 
 /** QR layar penuh berlatar putih: mudah dipindai dari layar HP. Ketuk di mana saja atau Esc untuk menutup. */
-export function openQrZoom(item) {
+function openQrZoom(item) {
   if (!item.tiket) return;
   document.getElementById('qrZoom')?.remove();
   const opener = document.activeElement;
@@ -118,7 +118,9 @@ export function openQrZoom(item) {
     overlay.remove();
     document.removeEventListener('keydown', onKey, true);
     opener?.focus?.({ preventScroll: true });
+    lepas();
   };
+  const lepas = tutupDenganKembali(close);
   // Esc hanya menutup zoom, modal tiket di belakangnya tetap terbuka.
   const onKey = event => { if (event.key === 'Escape') { event.stopImmediatePropagation(); close(); } };
   overlay.addEventListener('click', close);
@@ -127,7 +129,7 @@ export function openQrZoom(item) {
   overlay.querySelector('.qr-zoom-close').focus();
 }
 
-export function openTicket(item) {
+function openTicket(item) {
   const waktu = formatAcara(item.acara.mulai_pada, item.acara.zona_waktu);
   document.getElementById('ticketModal')?.remove();
   const backdrop = document.createElement('div');

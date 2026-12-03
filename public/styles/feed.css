@@ -1,5 +1,5 @@
 .feed-tabs {
-  height: 58px; display: grid; grid-template-columns: 1fr 1fr; position: sticky; top: 0; z-index: 20;
+  height: 58px; display: grid; grid-template-columns: repeat(3, 1fr); position: sticky; top: 0; z-index: 20;
   background: color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter: blur(14px);
   border-bottom: 1px solid var(--line);
 }
@@ -15,13 +15,23 @@
 }
 .composer-open { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--muted); text-align: left; padding: 9px 0; font-size: 16px; }
 .composer-open:hover { color: var(--ink); }
+/* Tanda "+": penegas bahwa baris ini tempat membuat postingan (klik di mana saja sama saja) */
+.composer-add {
+  flex: none; width: 36px; height: 36px; display: grid; place-items: center;
+  border-radius: 50%; background: var(--brand-soft); color: var(--brand); transition: filter .15s ease;
+}
+.composer-add .material-icon { width: 22px; height: 22px; }
+.composer:hover .composer-add { filter: brightness(1.12); }
 .avatar { width: 38px; height: 38px; flex: 0 0 auto; display: grid; place-items: center; border-radius: 50%; color: #fff; font-size: 13px; font-weight: 700; background: #53678e; letter-spacing: .02em; }
 .avatar.small { width: 31px; height: 31px; font-size: 12px; }
 .avatar.a2 { background: #3e796f; }
-.avatar.a3 { background: #ad714a; }
+.avatar.a3 { background: #9c6340; }
 .avatar.a4 { background: #526ea6; }
 .avatar.a5 { background: #a05d75; }
 .avatar.a6 { background: #6a5c99; }
+/* Foto profil di dalam avatar (semua ukuran) */
+.avatar.has-foto { overflow: hidden; background: var(--surface-soft); }
+.avatar img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
 
 .post-list { display: block; }
 .post { min-width: 0; padding: 17px 20px 20px; border-bottom: 1px solid var(--line); }
@@ -34,14 +44,9 @@
 .post-copy { padding: 8px 0 12px; font-size: 16px; line-height: 1.55; overflow-wrap: anywhere; }
 .post-copy p { margin: 0; }
 .post-copy .tag { color: var(--brand); font-weight: 500; }
-.post-media { width: 100%; min-height: 150px; max-height: 440px; overflow: hidden; border-radius: 13px; background: var(--surface-soft); }
-.post-media img { width: 100%; max-height: 440px; object-fit: cover; }
 .post-media.is-empty { min-height: 190px; position: relative; display: flex; align-items: flex-end; padding: 20px; color: var(--ink); background: var(--surface-soft); overflow: hidden; }
 .post-media.is-empty::before { content: attr(data-fallback); position: relative; z-index: 1; max-width: 320px; white-space: pre-line; font-size: clamp(25px, 4vw, 40px); line-height: .98; letter-spacing: -1.2px; text-align: left; font-weight: 700; }
 
-.post[data-post-id="nara"] .post-media.is-empty { background: #c4d1d7; color: #243748; }
-.post[data-post-id="bima"] .post-media.is-empty { background: #e1b36c; color: #33261d; }
-.post[data-post-id="sasa"] .post-media.is-empty { background: #49364f; color: #f4e7df; }
 .post-foot { display: flex; align-items: center; gap: 8px; padding-top: 9px; color: var(--subtle); font-size: 13px; }
 .post-foot .topic-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--highlight); }
 .report-menu { display: none; position: absolute; top: 32px; right: 0; z-index: 12; width: 180px; padding: 5px; border-radius: 10px; background: var(--surface); box-shadow: 0 12px 32px rgba(0,0,0,.3); border: 1px solid var(--line); }
@@ -55,15 +60,24 @@
 .post { padding: 14px 16px; }
 .post-copy, .post .post-media, .post-foot { margin-left: 48px; }
 .post-copy { padding-top: 4px; }
-.post .post-media, .post .post-media.is-empty { width: fit-content; max-width: calc(100% - 48px); min-height: 0; max-height: none; border: 1px solid var(--line); border-radius: 16px; cursor: pointer; }
-.post .post-media img { display: block; max-width: 100%; max-height: none; height: auto; object-fit: cover; }
-.post .post-media.is-empty { width: min(382px, calc(100% - 48px)); aspect-ratio: 3 / 4; }
+/* Foto postingan: lihat rasioFoto di dom.js. --r = rasio (lebar/tinggi), 4:3 sebelum foto dimuat. */
+.post .post-media {
+  --r: 1.3333;
+  width: min(calc(100% - 48px), calc(var(--media-tinggi) * var(--r))); aspect-ratio: var(--r);
+  overflow: hidden; border: 1px solid var(--line); border-radius: 16px; background: var(--surface-soft); cursor: pointer;
+}
+.post .post-media img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.post .post-media.is-empty { --r: .75; }
 
 .logo { width: 30px; height: 30px; margin-right: 8px; flex: none; }
-.feed-tabs { grid-template-columns: repeat(3, 1fr); }
 .s-follow { border: 1px solid var(--line); border-radius: 20px; background: transparent; color: var(--ink); padding: 4px 14px; font-size: 13px; font-weight: 600; }
 .s-bar { display: flex; justify-content: space-between; margin: 10px 0 0 48px; }
 .s-bar button, .c-like, .c-reply { display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent; color: var(--muted); font-size: 13px; padding: 6px 4px; }
+.s-bar svg, .c-like svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+/* Tombol aktif (disimpan/disukai): ikon terisi */
+.s-bar button.on, .c-like.on { color: var(--brand); }
+.s-bar button.on svg, .c-like.on svg { fill: currentColor; }
+.s-bar button.heart.on, .c-like.on { color: var(--like); }
 
 #detail .post { cursor: auto; } .post { cursor: pointer; }
 .d-head { display: flex; align-items: center; gap: 18px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
@@ -135,6 +149,12 @@ button.c-mention:hover { text-decoration: underline; text-underline-offset: 3px;
   border: 0; border-radius: 50%; background: rgba(255, 255, 255, .12); color: #fff;
 }
 .d-post .post-media { cursor: zoom-in; }
+/* Foto profil yang diperbesar */
+.lightbox.is-avatar img {
+  --sisi: min(520px, calc(100vw / var(--z) - 48px), calc(100vh / var(--z) - 120px));
+  width: var(--sisi); height: var(--sisi); max-width: none; max-height: none; object-fit: cover; border-radius: 50%;
+}
+.lightbox.is-avatar.is-zoomed img { border-radius: 0; }
 /* Komentar lebih rapat supaya utas panjang tidak perlu digulir jauh */
 .c-row { padding-top: 10px; }
 .c-row.is-reply { padding-top: 6px; }
@@ -168,7 +188,11 @@ button.c-mention:hover { text-decoration: underline; text-underline-offset: 3px;
 
 /* Centang peran: warnanya di luar palet tema (biru) supaya tidak menyatu */
 .lencana { --lc: #12a26b; display: inline-flex; flex: none; width: 16px; height: 16px; vertical-align: -2px; margin-left: 3px; color: var(--lc); }
-.lencana svg { width: 100%; height: 100%; display: block; }
+.lencana svg { width: 100%; height: 100%; display: block; overflow: visible; }
+/* Gerigi berputar pelan, centangnya tetap tegak */
+.lencana-gerigi { transform-box: view-box; transform-origin: 50% 50%; animation: lencana-putar 7s linear infinite; }
+@keyframes lencana-putar { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .lencana-gerigi { animation: none; } }
 .lencana.is-penyelenggara { --lc: #12a26b; }
 .lencana.is-admin { --lc: #e8590c; }
 .lencana.is-super_admin { --lc: #d4a106; }
@@ -176,3 +200,9 @@ button.c-mention:hover { text-decoration: underline; text-underline-offset: 3px;
 [data-theme="light"] .lencana.is-super_admin { --lc: #c08f00; }
 .c-head .lencana { width: 14px; height: 14px; margin-left: -1px; align-self: center; }
 .profile-member .lencana { margin-left: 5px; }
+
+/* Tautan nama dan avatar di kartu postingan */
+.post-user a { color: inherit; text-decoration: none; }
+.post-user a:hover { text-decoration: underline; text-underline-offset: 3px; }
+a.avatar { color: #fff; text-decoration: none; }   /* inisial selalu putih di atas warna avatar */
+.feed-more { display: block; margin: 16px auto 28px; }

@@ -1,6 +1,6 @@
 import { applySearch } from './search.js';
 import { renderProfile, setViewedProfile } from './profile.js';
-import { resetPostDetail, openPost } from './feed.js';
+import { resetPostDetail, openPost, renderPosts } from './feed.js';
 import { renderOrganizer, stopScan, setOrganizerRoute } from './organizer.js';
 import { renderTickets } from './tickets.js';
 import { currentMode } from '../core/store.js';
@@ -15,6 +15,13 @@ const pageTitles = {
 export function navigate(view, updateHistory = true, username = null, keepOrganizer = false) {
   if (!allowedViews.includes(view)) view = 'home';
   if (view === 'organizer' && currentMode() !== 'penyelenggara') view = 'home';
+  // Sudah di Beranda lalu menekan logo/Beranda lagi: gulung ke atas dan muat postingan terbaru.
+  const diBeranda = !document.querySelector('[data-view-panel="home"]')?.hidden;
+  if (view === 'home' && diBeranda && updateHistory) {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    renderPosts();
+    return;
+  }
   resetPostDetail();
   stopScan();
   document.querySelectorAll('[data-view-panel]').forEach(panel => {
@@ -62,11 +69,14 @@ export function toggleTheme() {
   syncThemeIcons();
 }
 
+/** Label tombol tema: menyebut mode yang akan dipilih. */
+const labelTema = () => document.documentElement.dataset.theme === 'dark' ? 'Mode terang' : 'Mode gelap';
+
 export function syncThemeIcons() {
   const dark = document.documentElement.dataset.theme === 'dark';
   const themeMeta = document.querySelector('meta[name="theme-color"]');
   if (themeMeta) themeMeta.content = dark ? '#000000' : '#ffffff';
-  ['desktopThemeIcon', 'mobileThemeIcon'].forEach(id => {
-    document.querySelector(`#${id} use`)?.setAttribute('href', `${IKON}#${dark ? 'mi-sun' : 'mi-moon'}`);
-  });
+  document.querySelector('#desktopThemeIcon use')?.setAttribute('href', `${IKON}#${dark ? 'mi-sun' : 'mi-moon'}`);
+  // Tombol tema di halaman Profil (HP) ikut berganti label.
+  document.querySelectorAll('[data-tema-label]').forEach(node => { node.textContent = labelTema(); });
 }

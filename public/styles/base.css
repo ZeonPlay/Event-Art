@@ -1,8 +1,10 @@
 * { box-sizing: border-box; }
-html { min-width: 320px; scroll-behavior: smooth; }
+/* zoom: skala desktop dari fitScreen() (dom.js). scrollbar-gutter: tata letak tidak bergeser
+   saat scrollbar disembunyikan oleh popup. */
+html { min-width: 320px; scroll-behavior: smooth; scrollbar-gutter: stable; zoom: var(--z); }
 body {
   margin: 0; min-height: 100vh; background: var(--bg); color: var(--ink);
-  font: 16px/1.55 var(--font);
+  font: 16px/1.55 var(--font); -webkit-text-size-adjust: 100%;
 }
 button, input, textarea, select { font: inherit; }
 button { cursor: pointer; }
@@ -17,20 +19,11 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .small-icon { width: 18px; height: 18px; }
 
 
-/* Popup terbuka (modal, foto, QR): halaman di belakangnya dikunci, tidak bisa di-scroll.
-   scrollbar-gutter menjaga tata letak tidak bergeser saat scrollbar disembunyikan. */
-html { scrollbar-gutter: stable; }
-html:has(.modal-backdrop.open), html:has(.lightbox), html:has(.qr-zoom) { overflow: hidden; }
+/* Popup terbuka (modal, foto, QR, atur foto): halaman di belakangnya dikunci, tidak bisa di-scroll. */
+html:has(.modal-backdrop.open), html:has(.lightbox), html:has(.qr-zoom), html:has(.crop) { overflow: hidden; }
 /* Gestur di latar popup (geser, cubit) tidak diteruskan ke halaman. Isi popup tetap bisa di-scroll. */
-.modal-backdrop, .lightbox, .qr-zoom { touch-action: none; overscroll-behavior: contain; }
+.modal-backdrop, .lightbox, .qr-zoom, .crop { touch-action: none; overscroll-behavior: contain; }
 .modal-backdrop .modal { touch-action: pan-x pan-y; overscroll-behavior: contain; }
-
-/* Skala desktop diatur oleh fitScreen() dari app.js. */
-html { zoom: var(--z); }
-.app-shell, .main-lane { min-height: calc(100vh / var(--z)); }
-.left-rail, .right-rail { height: calc(100vh / var(--z)); }
-.modal { max-height: min(calc(90vh / var(--z)), 780px); }
-body { -webkit-text-size-adjust: 100%; }
 
 /* Teks untuk pembaca layar saja */
 .visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

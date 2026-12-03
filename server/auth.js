@@ -46,7 +46,7 @@ export async function muatPengguna(req, res, next) {
   const token = bacaCookie(req.headers.cookie)[NAMA_COOKIE];
   if (token) {
     req.pengguna = await satu(
-      `SELECT p.id, p.nama, p.username, p.email, p.bio, p.peran, p.aktif, p.wajib_ganti_sandi
+      `SELECT p.id, p.nama, p.username, p.email, p.bio, p.foto_path, p.peran, p.aktif, p.wajib_ganti_sandi
          FROM sesi s JOIN pengguna p ON p.id = s.pengguna_id
         WHERE s.token_hash = ? AND s.kedaluwarsa_pada > UTC_TIMESTAMP()`,
       [hashToken(token)]
