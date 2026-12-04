@@ -158,20 +158,90 @@
 @media (max-width: 1024px) {
   .adm-split { grid-template-columns: minmax(0, 1fr); }
 }
+.adm-back, .adm-nav-pendek { display: none; }
+
+/* ---------- HP: header tipis di atas, tab di bawah (sama dengan situs utama) ---------- */
 @media (max-width: 860px) {
-  .adm { grid-template-columns: minmax(0, 1fr); }
-  .adm-side { position: static; height: auto; padding: 16px 16px 0; border-right: 0; border-bottom: 1px solid var(--adm-line); }
-  .adm-area-label { display: none; }
-  .adm-nav { display: flex; gap: 4px; overflow-x: auto; margin: 0 -16px; padding: 0 16px 12px; }
-  .adm .adm-nav .nav-item { width: auto; flex: none; }
+  .adm { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  .adm-side {
+    position: sticky; z-index: 30; height: 56px; overflow: visible;
+    flex-direction: row; align-items: center; justify-content: space-between;
+    padding: 0 8px 0 16px; border-right: 0; border-bottom: 1px solid var(--adm-line);
+    /* Tanpa backdrop-filter: itu membuat tab bawah (position: fixed) ikut menempel di header. */
+    background: var(--adm-page);
+  }
+  .adm-side .brand { margin: 0; }
+  .adm-area-label, .adm-side-foot { display: none; }
+  .adm-back {
+    display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 12px;
+    border-radius: 20px; color: var(--muted); font-size: 14px; font-weight: 500;
+  }
+  .adm-back:hover { background: var(--surface-soft); color: var(--ink); }
+
+  /* Tab bawah */
+  .adm-nav {
+    position: fixed; z-index: 35; left: 0; right: 0; bottom: 0;
+    display: flex; gap: 0; margin: 0;
+    height: calc(58px + env(safe-area-inset-bottom)); padding: 4px 4px env(safe-area-inset-bottom);
+    background: var(--adm-page);
+    border-top: 1px solid var(--adm-line);
+  }
+  .adm .adm-nav .nav-item {
+    position: relative; flex: 1; width: auto; min-width: 0; height: 48px; padding: 0;
+    display: grid; justify-items: center; align-content: center; gap: 2px;
+    border-radius: 12px; background: transparent; color: var(--muted); font-size: 12px; font-weight: 500;
+  }
+  .adm .adm-nav .nav-item:hover { background: transparent; }
+  .adm .adm-nav .nav-item.active { color: var(--brand); }
   .adm .adm-nav .nav-item span { flex: none; }
-  .adm-side-foot { display: none; }
-  .adm-main { padding: 24px 16px 48px; }
-  .adm-case { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .adm .adm-nav .ico { width: 22px; height: 22px; }
+  .adm-nav .nav-item:has(.adm-nav-pendek) > span:not(.adm-nav-pendek) { display: none; }
+  .adm-nav-pendek { display: inline; }
+  /* Jumlah antrean jadi lencana di pojok ikon */
+  .adm .adm-nav .adm-count {
+    position: absolute; top: 2px; left: calc(50% + 6px); min-width: 18px; height: 18px; padding: 0 5px;
+    border-radius: 9px; background: var(--highlight); color: #fff; font-size: 11px; line-height: 18px; text-align: center;
+    box-shadow: 0 0 0 2px var(--adm-page);
+  }
+
+  .adm-main { padding: 20px 16px calc(88px + env(safe-area-inset-bottom)); }
+  .adm-page-head { margin-bottom: 20px; }
+  .adm .adm-section-label { margin: 28px 0 12px; }
+
+  /* Kartu kasus */
+  .adm-case { grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 16px; }
+  .adm-case-text { font-size: 15px; }
+  .adm-actions { display: grid; grid-template-columns: 1fr 1fr; }
+  .adm-actions .adm-danger { grid-column: 1 / -1; justify-content: center; }
+  .adm-actions > :only-child { grid-column: 1 / -1; }
+  .adm .adm-actions button { min-height: 44px; justify-content: center; }
   .adm-proof { max-width: 160px; }
-  .adm-case.is-selesai { grid-template-columns: minmax(0, 1fr) 72px; gap: 12px; }
-  .adm-mobile-foot { display: flex; flex-wrap: wrap; }
-  .adm-mobile-foot .nav-item { width: auto; white-space: nowrap; }
+  .adm-proof img { max-height: 200px; }
+  .adm-case.is-selesai { grid-template-columns: minmax(0, 1fr) 64px; gap: 12px; padding: 14px 16px; }
+
+  /* Tabel jadi daftar bertumpuk */
+  .adm-table-wrap { overflow: visible; }
+  .adm-table { min-width: 0; }
+  .adm-table, .adm-table tbody { display: block; }
+  .adm-table thead { display: none; }
+  .adm-table tr { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 14px 16px; border-bottom: 1px solid var(--adm-line); }
+  .adm-table tr:last-child { border-bottom: 0; }
+  .adm-table td, .adm-table tr:last-child td { display: block; flex: 1 1 100%; min-width: 0; padding: 0; border: 0; }
+  .adm-table .c-email { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+  .adm-table tr td.c-peran, .adm-table tr td.c-status { flex: 0 0 auto; font-size: 13px; }
+  .adm-table .c-peran { color: var(--ink); }
+  .adm-table .end { text-align: left; }
+  .adm-table .end:empty { display: none; }
+  .adm .adm-row-actions { display: flex; flex-wrap: wrap; justify-content: flex-start; margin-top: 8px; }
+  .adm .adm-row-actions .button-small { min-height: 36px; }
+  .adm .adm-row-actions .adm-danger { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--danger) 35%, transparent); }
+  .adm-table .num { font-size: 13px; }
+  .adm-table .adm-reason p { max-width: none; }
+
+  .adm-search { max-width: none; }
+  .adm-pick li { flex-wrap: wrap; }
+  .adm-mobile-foot { display: flex; }
+  .adm-mobile-foot .nav-item { width: auto; color: var(--danger); }
 }
 
 /* Jadikan admin: hasil pencarian akun */

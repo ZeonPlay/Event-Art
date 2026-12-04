@@ -83,7 +83,7 @@
     <main class="main-lane">
       <div class="mobile-head">
         <a class="brand" href="#/home" onclick="window.EventArt.navigate('home');return false" aria-label="EventArt beranda"><img class="logo" src="assets/logo.svg" alt="" width="30" height="30"><span class="brand-word" aria-hidden="true">vent<span>art</span></span></a>
-        <div class="mobile-head-actions"><a class="icon-action" href="admin/" data-role-admin hidden aria-label="Area admin" title="Area admin"><svg class="material-icon"><use href="assets/ikon.svg#mi-tune"/></svg></a><button class="icon-action" id="mobileSearchToggle" aria-label="Cari"><svg class="material-icon"><use href="assets/ikon.svg#mi-search"/></svg></button></div>
+        <div class="mobile-head-actions"><button class="icon-action" id="mobileSearchToggle" aria-label="Cari"><svg class="material-icon"><use href="assets/ikon.svg#mi-search"/></svg></button></div>
       </div>
       <div class="main-inner">
         <section class="page-view" data-view-panel="home">
@@ -192,6 +192,7 @@
     <button data-nav="explore" onclick="window.EventArt.navigate('explore')"><svg class="material-icon"><use href="assets/ikon.svg#mi-explore"/></svg><span>Jelajahi</span></button>
     <button data-nav="tickets" onclick="window.EventArt.navigate('tickets')"><svg class="material-icon"><use href="assets/ikon.svg#mi-ticket"/></svg><span>Tiket</span></button>
     <button data-nav="organizer" data-role-organizer hidden onclick="window.EventArt.navigate('organizer')"><svg class="material-icon"><use href="assets/ikon.svg#mi-event"/></svg><span>Acaraku</span></button>
+    <button data-role-admin hidden onclick="location.href='admin/'"><svg class="material-icon"><use href="assets/ikon.svg#mi-tune"/></svg><span>Admin</span></button>
     <button data-nav="profile" onclick="window.EventArt.navigate('profile')"><svg class="material-icon"><use href="assets/ikon.svg#mi-person"/></svg><span>Profil</span></button>
   </nav>
 

@@ -130,8 +130,8 @@ async function akunHtml() {
       : button('status', p.id, 'Aktifkan lagi', 'button-secondary button-small', ' data-aktif="1"');
     const jadikan = sesi.pengguna.peran === 'super_admin' && p.peran === 'pengguna' && p.aktif
       ? button('jadikan-admin', p.id, 'Jadikan admin', 'button-secondary button-small') : '';
-    const aksi = `<div class="adm-row-actions">${jadikan}${ubahStatus}</div>`;
-    return `<tr><td><strong>${escapeHtml(p.nama)}</strong><span class="adm-meta">@${escapeHtml(p.username)}</span></td><td>${escapeHtml(p.email)}</td><td>${ROLE_LABEL[p.peran]}</td><td>${p.aktif ? status('Aktif', 'ok') : status('Nonaktif', 'bad')}</td><td class="end">${aksi}</td></tr>`;
+    const aksi = jadikan || ubahStatus ? `<div class="adm-row-actions">${jadikan}${ubahStatus}</div>` : '';
+    return `<tr><td class="c-nama"><strong>${escapeHtml(p.nama)}</strong><span class="adm-meta">@${escapeHtml(p.username)}</span></td><td class="c-email">${escapeHtml(p.email)}</td><td class="c-peran">${ROLE_LABEL[p.peran]}</td><td class="c-status">${p.aktif ? status('Aktif', 'ok') : status('Nonaktif', 'bad')}</td><td class="end">${aksi}</td></tr>`;
   }).join('');
   const form = `<form id="cariAkun" class="adm-search" role="search"><div class="adm-search-field">${ikon('cari')}<input id="cariAkunInput" value="${escapeHtml(cariAkun)}" placeholder="Nama, username, atau email" aria-label="Cari akun"></div><button class="button-secondary" type="submit">Cari</button></form>`;
   return {
@@ -160,7 +160,7 @@ async function adminHtml() {
   ]);
   const rows = admin.map(a => {
     const cabut = a.peran === 'admin' && a.id !== sesi.pengguna.id ? button('cabut-admin', a.id, 'Cabut admin', 'adm-danger button-small') : '';
-    return `<tr><td><strong>${escapeHtml(a.nama)}</strong><span class="adm-meta">@${escapeHtml(a.username)}</span></td><td>${escapeHtml(a.email)}</td><td>${ROLE_LABEL[a.peran]}</td><td>${a.aktif ? status('Aktif', 'ok') : status('Nonaktif', 'bad')}</td><td class="end">${cabut}</td></tr>`;
+    return `<tr><td class="c-nama"><strong>${escapeHtml(a.nama)}</strong><span class="adm-meta">@${escapeHtml(a.username)}</span></td><td class="c-email">${escapeHtml(a.email)}</td><td class="c-peran">${ROLE_LABEL[a.peran]}</td><td class="c-status">${a.aktif ? status('Aktif', 'ok') : status('Nonaktif', 'bad')}</td><td class="end">${cabut ? `<div class="adm-row-actions">${cabut}</div>` : ''}</td></tr>`;
   }).join('');
 
   // Hasil pencarian: hanya akun pengguna biasa yang aktif yang bisa dijadikan admin.
@@ -184,7 +184,7 @@ const TABS = {
   verifikasi: ['Verifikasi', 'Verifikasi penyelenggara', verifikasiHtml],
   laporan: ['Laporan', 'Laporan postingan', laporanHtml],
   akun: ['Akun', 'Akun', akunHtml],
-  log: ['Log moderasi', 'Log moderasi', logHtml],
+  log: ['Log moderasi', 'Log moderasi', logHtml, 'Log'],
   admin: ['Admin', 'Admin', adminHtml]
 };
 
@@ -205,7 +205,7 @@ async function render() {
   if (!antreanDimuat) await muatAntrean();
   const nav = Object.entries(TABS)
     .filter(([key]) => key !== 'admin' || sesi.pengguna.peran === 'super_admin')
-    .map(([key, [label]]) => `<button type="button" class="nav-item${tab === key ? ' active' : ''}" data-action="tab" data-id="${key}"${tab === key ? ' aria-current="page"' : ''}>${ikon(key)}<span>${label}</span>${antrean[key] ? `<small class="adm-count" aria-label="${antrean[key]} belum ditangani">${antrean[key]}</small>` : ''}</button>`).join('');
+    .map(([key, [label, , , pendek]]) => `<button type="button" class="nav-item${tab === key ? ' active' : ''}" data-action="tab" data-id="${key}"${tab === key ? ' aria-current="page"' : ''}>${ikon(key)}<span>${label}</span>${pendek ? `<span class="adm-nav-pendek" aria-hidden="true">${pendek}</span>` : ''}${antrean[key] ? `<small class="adm-count" aria-label="${antrean[key]} belum ditangani">${antrean[key]}</small>` : ''}</button>`).join('');
   let isi;
   try {
     isi = await TABS[tab][2]();
@@ -217,13 +217,14 @@ async function render() {
     <aside class="adm-side">
       <a class="brand" href="../" aria-label="EventArt beranda"><img class="logo" src="${LOGO}" alt="" width="30" height="30"><span class="brand-word" aria-hidden="true">vent<span>art</span></span></a>
       <p class="adm-area-label">Area admin</p>
+      <a class="adm-back" href="../">${ikon('kembali')}<span>EventArt</span></a>
       <nav class="nav-list adm-nav" aria-label="Area admin">${nav}</nav>
       <div class="adm-side-foot">${keluar}<div class="profile-chip adm-me">${avatarHtml(sesi.pengguna)}<span><strong><span class="chip-name">${escapeHtml(sesi.pengguna.nama)}</span>${lencana(sesi.pengguna.peran)}</strong><small>${ROLE_LABEL[sesi.pengguna.peran]}</small></span></div></div>
     </aside>
     <main class="adm-main"><div class="adm-main-inner" id="adminMain">
       <header class="adm-page-head"><div><h1>${TABS[tab][1]}</h1>${isi.sub ? `<p>${escapeHtml(isi.sub)}</p>` : ''}</div></header>
       ${isi.html}
-      <div class="adm-mobile-foot">${keluar}</div>
+      <div class="adm-mobile-foot"><button type="button" class="nav-item" data-action="keluar">${ikon('keluar')}<span>Keluar dari akun</span></button></div>
     </div></main>
   </div>`;
 }
@@ -234,7 +235,7 @@ root.addEventListener('click', async event => {
   const { action, id } = element.dataset;
   if (action === 'masuk') return openAuth('masuk');
   if (action === 'keluar') return logout();
-  if (action === 'tab') { tab = id; return render(); }
+  if (action === 'tab') { tab = id; await render(); return window.scrollTo(0, 0); }
 
   const reason = await askReason({ title: element.textContent, confirmLabel: element.textContent });
   if (!reason) return;
