@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/brand/logo-256.png" alt="Logo EventArt" width="96"></p>
+
 # EventArt
 
 Media sosial untuk acara: temukan acara, daftar lomba atau stan, bayar lewat QRIS (diperiksa manual oleh penyelenggara), dapat tiket QR, lalu cek-in.
