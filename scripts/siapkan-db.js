@@ -17,9 +17,14 @@ try {
       process.exit(1);
     }
   }
-  for (const berkas of ['skema.sql', 'seed.sql']) {
-    await conn.query(await readFile(new URL(`../database/${berkas}`, import.meta.url), 'utf8'));
-    console.log(`✓ database/${berkas}`);
+  // Path ditulis tetap (bukan dirakit dari variabel): hanya dua berkas ini yang dijalankan.
+  const BERKAS_SQL = [
+    ['skema.sql', new URL('../database/skema.sql', import.meta.url)],
+    ['seed.sql', new URL('../database/seed.sql', import.meta.url)]
+  ];
+  for (const [nama, lokasi] of BERKAS_SQL) {
+    await conn.query(await readFile(lokasi, 'utf8'));
+    console.log(`✓ database/${nama}`);
   }
   console.log('Database siap. Lanjut: npm run super-admin');
 } finally {
