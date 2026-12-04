@@ -1,6 +1,6 @@
 /** Acara: kartu Jelajahi, kartu acara di beranda, detail acara, pendaftaran, pembayaran. */
 import { api, kirim } from '../core/api.js';
-import { sesi, currentMode, NAMA_TIKET } from '../core/store.js';
+import { sesi, adalahAdmin, NAMA_TIKET } from '../core/store.js';
 import { escapeHtml, icon, lencana, openModal, closeModal, toast, compactImageData, readFileData, avatarHtml, rasioFoto, mediaStyle } from '../core/dom.js';
 import { formatAcara, formatAcaraPendek, relatif, rupiah, rentangJam } from '../core/waktu.js';
 import { requireLogin } from './auth.js';
@@ -42,7 +42,7 @@ function eventCard(acara) {
   const poster = posterAtauCadangan(acara, `Poster ${acara.judul}`);
   const status = batal
     ? '<span class="xp-flag is-bad">Dibatalkan</span>'
-    : acara.jumlah_jenis ? '<span class="xp-flag is-open">Pendaftaran dibuka</span>' : '';
+    : acara.harga && new Date(acara.mulai_pada) > new Date() ? '<span class="xp-flag is-open">Pendaftaran dibuka</span>' : '';
   const pemilik = acara.penyelenggara;
   return `<button class="xp-card${batal ? ' is-cancelled' : ''}" type="button" data-event-card="${acara.id}" data-category="${escapeHtml(acara.kategori.kode)}" data-search="${escapeHtml(searchText(acara))}" onclick="window.EventArt.openEvent(${acara.id})" aria-label="Lihat ${escapeHtml(acara.judul)}">
     <span class="xp-cover">${poster}<span class="xp-date" aria-hidden="true"><strong>${w.tanggal}</strong><small>${w.bulan}</small></span>${status}</span>
@@ -190,7 +190,7 @@ function registrationButton(acara, jenis) {
     return `<button class="button-secondary button-small" type="button" onclick="window.EventArt.navigate('tickets')">${STATUS_SAYA[jenis.status_saya]}</button>`;
   }
   if (jenis.alasan_tutup) return `<button class="button-secondary button-small" type="button" disabled>${escapeHtml(jenis.alasan_tutup)}</button>`;
-  if (acara.milik_saya || currentMode() === 'admin') return '';
+  if (acara.milik_saya || adalahAdmin()) return '';
   return `<button class="button-primary button-small" type="button" onclick="window.EventArt.startRegistration(${jenis.id})">Daftar</button>`;
 }
 
@@ -252,7 +252,7 @@ export function startRegistration(jenisId) {
   const acara = currentEvent;
   const jenis = acara?.jenis.find(item => item.id === jenisId);
   if (!jenis) return;
-  if (currentMode() === 'admin') return toast('Akun admin tidak bisa mendaftar acara');
+  if (adalahAdmin()) return toast('Akun admin tidak bisa mendaftar acara');
 
   closeModal('eventModal');
   const paymentNotice = jenis.harga

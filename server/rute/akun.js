@@ -81,12 +81,20 @@ r.post('/auth/keluar', async (req, res) => {
 });
 
 r.post('/auth/ganti-sandi', wajibLogin, async (req, res) => {
+  const kunci = 'sandi:' + req.pengguna.id;
+  cekBatas(kunci);
   const p = await satu('SELECT kata_sandi_hash FROM pengguna WHERE id = ?', [req.pengguna.id]);
-  if (!(await cocokSandi(String(req.body.sandi_lama || ''), p.kata_sandi_hash))) throw galat(400, 'Kata sandi lama salah');
+  if (!(await cocokSandi(String(req.body.sandi_lama || ''), p.kata_sandi_hash))) {
+    catatGagal(kunci);
+    throw galat(400, 'Kata sandi lama salah');
+  }
   cekSandiBaru(req.body.sandi_baru);
   if (req.body.sandi_baru === req.body.sandi_lama) throw galat(400, 'Kata sandi baru harus berbeda');
   await query('UPDATE pengguna SET kata_sandi_hash = ?, wajib_ganti_sandi = FALSE WHERE id = ?',
     [await hashSandi(req.body.sandi_baru), req.pengguna.id]);
+  // Cabut semua sesi lama (termasuk yang mungkin dicuri), lalu beri sesi baru untuk perangkat ini.
+  await query('DELETE FROM sesi WHERE pengguna_id = ?', [req.pengguna.id]);
+  await buatSesi(res, req.pengguna.id);
   res.json({ ok: true });
 });
 

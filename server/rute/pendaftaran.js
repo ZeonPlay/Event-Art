@@ -20,7 +20,7 @@ async function bacaJawaban(conn, jenisId, masukan, penggunaId) {
   const pertanyaan = await conn.query('SELECT id, label, tipe, wajib FROM pertanyaan WHERE jenis_pendaftaran_id = ? ORDER BY urutan', [jenisId]);
   const opsi = await conn.query(
     'SELECT o.id, o.pertanyaan_id FROM opsi_pertanyaan o JOIN pertanyaan q ON q.id = o.pertanyaan_id WHERE q.jenis_pendaftaran_id = ?', [jenisId]);
-  const peta = new Map((Array.isArray(masukan) ? masukan : []).map(j => [Number(j.pertanyaan_id), j]));
+  const peta = new Map((Array.isArray(masukan) ? masukan : []).filter(j => j && typeof j === 'object').map(j => [Number(j.pertanyaan_id), j]));
   const hasil = [];
   for (const q of pertanyaan) {
     const j = peta.get(q.id) || {};
@@ -59,16 +59,16 @@ async function bacaJawaban(conn, jenisId, masukan, penggunaId) {
  * Jenis berbayar: bukti pembayaran QRIS wajib dikirim bersama formulir.
  */
 r.post('/jenis/:id/daftar', wajibLogin, async (req, res) => {
-  if (req.pengguna.peran === 'admin') throw galat(403, 'Akun admin tidak bisa mendaftar acara');
+  if (adalahAdmin(req.pengguna)) throw galat(403, 'Akun admin tidak bisa mendaftar acara');
   const namaTampil = teks(req.body.nama_tampil, { label: 'Nama yang ditampilkan', maks: 60 });
 
   const hasil = await transaksi(async conn => {
     // Kunci baris jenis supaya dua orang tidak mengambil tempat terakhir bersamaan.
     const [jenis] = await conn.query(
       `SELECT j.id, j.harga, j.kuota, j.tutup_jam_sebelum, j.ditutup, j.qris_path,
-              a.id AS acara_id, a.penyelenggara_id, a.mulai_pada, a.dibatalkan_pada, a.dihapus_pada
-         FROM jenis_pendaftaran j JOIN acara a ON a.id = j.acara_id WHERE j.id = ? FOR UPDATE`, [idDari(req.params.id)]);
-    if (!jenis || jenis.dihapus_pada) throw galat(404, 'Jenis pendaftaran tidak ditemukan');
+              a.id AS acara_id, a.penyelenggara_id, a.mulai_pada, a.dibatalkan_pada, a.dihapus_pada, pa.aktif AS penyelenggara_aktif
+         FROM jenis_pendaftaran j JOIN acara a ON a.id = j.acara_id JOIN pengguna pa ON pa.id = a.penyelenggara_id WHERE j.id = ? FOR UPDATE`, [idDari(req.params.id)]);
+    if (!jenis || jenis.dihapus_pada || !jenis.penyelenggara_aktif) throw galat(404, 'Jenis pendaftaran tidak ditemukan');
     if (jenis.penyelenggara_id === req.pengguna.id) throw galat(400, 'Tidak bisa mendaftar ke acaramu sendiri');
 
     const riwayat = await conn.query(

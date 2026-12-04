@@ -132,7 +132,10 @@ function bacaJenis(daftar) {
   if (!Array.isArray(daftar)) return [];
   if (daftar.length > 10) throw galat(400, 'Maksimal 10 jenis pendaftaran');
   const nama = new Set();
+  const objek = x => x !== null && typeof x === 'object' && !Array.isArray(x);
+  if (!daftar.every(objek)) throw galat(400, 'Data jenis pendaftaran tidak valid');
   return daftar.map(j => {
+    if (Array.isArray(j.pertanyaan) && !j.pertanyaan.every(objek)) throw galat(400, 'Data pertanyaan tidak valid');
     const hasil = { nama: teks(j.nama, { label: 'Nama jenis pendaftaran', maks: 60 }) };
     if (nama.has(hasil.nama.toLowerCase())) throw galat(400, 'Nama jenis pendaftaran tidak boleh sama dalam satu acara');
     nama.add(hasil.nama.toLowerCase());
@@ -225,6 +228,11 @@ r.put('/acara/:id', wajibLogin, wajibPeran('penyelenggara'), async (req, res) =>
     if (acara.dibatalkan_pada) throw galat(400, 'Acara yang dibatalkan tidak bisa diedit');
     if (Date.now() >= new Date(acara.mulai_pada).getTime() - JAM_KUNCI_EDIT * 3600000) {
       throw galat(400, `Edit acara dikunci ${JAM_KUNCI_EDIT} jam sebelum acara mulai`);
+    }
+    // Jadwal baru juga tidak boleh masuk jendela kunci, supaya acara tidak bisa dimajukan mendadak.
+    const jadwalBerubah = dasar.mulai.getTime() !== new Date(acara.mulai_pada).getTime();
+    if (jadwalBerubah && dasar.mulai.getTime() - Date.now() < JAM_KUNCI_EDIT * 3600000) {
+      throw galat(400, `Jadwal baru minimal ${JAM_KUNCI_EDIT} jam dari sekarang`);
     }
     const adaBiaya = (await conn.query('SELECT 1 FROM jenis_pendaftaran WHERE acara_id = ? AND harga IS NOT NULL LIMIT 1', [acara.id])).length > 0;
     const refund = adaBiaya ? teks(req.body.aturan_refund, { label: 'Aturan refund', maks: 500 }) : null;

@@ -76,7 +76,7 @@
       <div class="rail-spacer"></div>
       <button class="nav-item" id="desktopThemeToggle" aria-label="Ganti tema"><svg class="material-icon" id="desktopThemeIcon"><use href="assets/ikon.svg#mi-sun"/></svg><span>Ganti tema</span></button>
       <button class="profile-chip" aria-label="Buka profil saya" data-nav="profile" onclick="window.EventArt.navigate('profile')">
-        <span class="avatar a4" data-user-initials>AS</span><span><strong data-user-name>Ara Saturn</strong><small data-user-handle>@ara.saturn</small></span>
+        <span class="avatar a4" data-user-initials></span><span><strong data-user-name>Tamu</strong><small data-user-handle>Masuk atau daftar</small></span>
       </button>
     </aside>
 
@@ -94,7 +94,7 @@
           </div>
           <section class="event-strip" id="homeEventStrip" aria-label="Acara mendatang" hidden></section>
           <button class="composer" onclick="window.EventArt.openPostModal()" aria-label="Buat postingan">
-            <span class="avatar a4" data-user-initials>AS</span><span class="composer-open">Apa yang ingin kamu bagikan?</span>
+            <span class="avatar a4" data-user-initials></span><span class="composer-open">Apa yang ingin kamu bagikan?</span>
             <span class="composer-add" aria-hidden="true"><svg class="material-icon"><use href="assets/ikon.svg#mi-add"/></svg></span>
           </button>
           <div class="post-list" id="homePostPreview"></div><p id="feedEmpty" class="muted" style="padding:24px" hidden>Belum ada postingan di sini.</p>
@@ -138,7 +138,7 @@
 
           <div class="profile-overview">
             <div class="profile-identity-row">
-              <span class="avatar a4 profile-avatar" id="profileAvatar">AS</span>
+              <span class="avatar a4 profile-avatar" id="profileAvatar"></span>
               <div class="profile-identity-actions" id="profileActions"></div>
             </div>
             <div class="profile-name-line"><h2 id="profileName"></h2><span class="profile-member">Anggota</span></div>
@@ -201,9 +201,9 @@
     <div class="sheet-head"><button class="sheet-text-btn" type="button" onclick="window.EventArt.closeModal('postModal')">Batal</button><h3 id="postTitle">Postingan baru</h3><span class="sheet-head-end"></span></div>
     <form class="pc" id="postForm" novalidate>
       <div class="pc-row">
-        <span class="avatar a4" data-user-initials aria-hidden="true">AS</span>
+        <span class="avatar a4" data-user-initials aria-hidden="true"></span>
         <div class="pc-main">
-          <div class="pc-who"><strong data-user-name>Ara Saturn</strong></div>
+          <div class="pc-who"><strong data-user-name>Tamu</strong></div>
           <label class="visually-hidden" for="postText">Isi postingan</label>
           <textarea id="postText" rows="3" maxlength="2000" placeholder="Apa yang ingin kamu bagikan?" required></textarea>
           <div class="pc-media" id="postMedia" hidden><img id="postPreview" alt="Pratinjau foto"><button class="pc-media-remove" type="button" id="postPhotoRemove" aria-label="Hapus foto"><svg class="material-icon" aria-hidden="true"><use href="assets/ikon.svg#mi-close"/></svg></button></div>
@@ -219,13 +219,13 @@
       </div>
     </form>
   </div></div>
-  <div class="modal-backdrop" id="verificationModal"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="verificationTitle"><div class="modal-head"><h3 id="verificationTitle">Pengajuan penyelenggara</h3><button class="modal-close" onclick="window.EventArt.closeModal('verificationModal')" aria-label="Tutup"><svg class="material-icon"><use href="assets/ikon.svg#mi-close"/></svg></button></div><form class="modal-body" id="verificationForm"><p style="color:var(--muted);font-size:13px;margin:0 0 14px">Kirim bukti bahwa kamu berkegiatan di bidang yang relevan. Admin akan meninjau pengajuan ini.</p><p id="verificationLast" class="notice" hidden></p><div class="field"><label for="verificationDescription">Deskripsi kegiatan atau tautan media sosial</label><textarea id="verificationDescription" required placeholder="Ceritakan kegiatanmu atau tempel tautan portofolio / media sosial"></textarea></div><div class="field"><label for="verificationProof">Gambar bukti kegiatan</label><input id="verificationProof" type="file" accept="image/*" required></div><button class="button-primary" type="submit" style="width:100%">Kirim pengajuan</button></form></div></div>
+  <div class="modal-backdrop" id="verificationModal"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="verificationTitle"><div class="modal-head"><h3 id="verificationTitle">Pengajuan penyelenggara</h3><button class="modal-close" onclick="window.EventArt.closeModal('verificationModal')" aria-label="Tutup"><svg class="material-icon"><use href="assets/ikon.svg#mi-close"/></svg></button></div><form class="modal-body" id="verificationForm"><p style="color:var(--muted);font-size:13px;margin:0 0 14px">Kirim bukti bahwa kamu berkegiatan di bidang yang relevan. Admin akan meninjau pengajuan ini.</p><p id="verificationLast" class="notice" hidden></p><div class="field"><label for="verificationDescription">Deskripsi kegiatan atau tautan media sosial</label><textarea id="verificationDescription" maxlength="2000" required placeholder="Ceritakan kegiatanmu atau tempel tautan portofolio / media sosial"></textarea></div><div class="field"><label for="verificationProof">Gambar bukti kegiatan</label><input id="verificationProof" type="file" accept="image/*" required></div><button class="button-primary" type="submit" style="width:100%">Kirim pengajuan</button></form></div></div>
   <div class="modal-backdrop" id="profileEditModal"><div class="modal sheet" role="dialog" aria-modal="true" aria-labelledby="profileEditTitle">
     <form id="profileEditForm" novalidate>
       <div class="sheet-head"><button class="modal-close" type="button" onclick="window.EventArt.closeModal('profileEditModal')" aria-label="Tutup"><svg class="material-icon" aria-hidden="true"><use href="assets/ikon.svg#mi-close"/></svg></button><h3 id="profileEditTitle">Edit profil</h3><button class="button-primary sheet-save" type="submit" disabled>Simpan</button></div>
       <div class="pe-preview" aria-hidden="true">
         <div class="pe-cover"></div>
-        <div class="pe-identity"><label class="pe-avatar-wrap" for="editProfilePhoto" tabindex="-1"><span class="avatar a4 pe-avatar" id="pePreviewAvatar">AS</span><span class="pe-avatar-cam"><svg class="material-icon"><use href="assets/ikon.svg#mi-camera"/></svg></span></label><div><strong id="pePreviewName">Ara Saturn</strong><small id="pePreviewHandle">@ara.saturn</small></div></div>
+        <div class="pe-identity"><label class="pe-avatar-wrap" for="editProfilePhoto" tabindex="-1"><span class="avatar a4 pe-avatar" id="pePreviewAvatar"></span><span class="pe-avatar-cam"><svg class="material-icon"><use href="assets/ikon.svg#mi-camera"/></svg></span></label><div><strong id="pePreviewName"></strong><small id="pePreviewHandle"></small></div></div>
         <p class="pe-bio" id="pePreviewBio"></p>
       </div>
       <div class="pe-fields">
@@ -234,7 +234,7 @@
           <label class="pe-photo-pick"><svg class="material-icon" aria-hidden="true"><use href="assets/ikon.svg#mi-camera"/></svg><span id="editProfilePhotoLabel">Pilih foto</span><input id="editProfilePhoto" class="visually-hidden" type="file" accept="image/*"></label>
           <button class="pe-photo-remove" id="editProfilePhotoRemove" type="button" hidden>Hapus</button>
         </div>
-        <div class="pe-field"><label for="editProfileName">Nama</label><span class="pe-count" data-count-for="editProfileName"></span><input id="editProfileName" type="text" maxlength="40" required autocomplete="name"></div>
+        <div class="pe-field"><label for="editProfileName">Nama</label><span class="pe-count" data-count-for="editProfileName"></span><input id="editProfileName" type="text" maxlength="60" required autocomplete="name"></div>
         <div class="pe-field"><label for="editProfileHandle">Username</label><span class="pe-count" data-count-for="editProfileHandle"></span><div class="pe-handle"><span aria-hidden="true">@</span><input id="editProfileHandle" type="text" maxlength="24" required pattern="[A-Za-z0-9._]{3,24}" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="editProfileHandleHint"></div></div>
         <p class="pe-hint" id="editProfileHandleHint">3–24 karakter: huruf, angka, titik, atau garis bawah</p>
         <div class="pe-field"><label for="editProfileBio">Bio</label><span class="pe-count" data-count-for="editProfileBio"></span><textarea id="editProfileBio" rows="3" maxlength="160" placeholder="Ceritakan sedikit tentang dirimu"></textarea></div>

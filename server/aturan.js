@@ -17,8 +17,11 @@ export function lokalKeUtc(tanggal, jam, zona) {
   if (!(zona in SELISIH_ZONA)) throw galat(400, 'Zona waktu tidak valid');
   const [, y, m, d] = cocokTanggal.map(Number);
   const [, h, mi] = cocokJam.map(Number);
+  // Tolak tanggal/jam mustahil (31 Februari, 25:99) yang kalau dibiarkan bergeser diam-diam.
+  const cek = new Date(Date.UTC(y, m - 1, d));
+  if (cek.getUTCFullYear() !== y || cek.getUTCMonth() !== m - 1 || cek.getUTCDate() !== d) throw galat(400, 'Tanggal acara tidak valid');
+  if (h > 23 || mi > 59) throw galat(400, 'Jam acara tidak valid');
   const hasil = new Date(Date.UTC(y, m - 1, d, h - SELISIH_ZONA[zona], mi));
-  if (Number.isNaN(hasil.getTime())) throw galat(400, 'Tanggal acara tidak valid');
   return hasil;
 }
 
