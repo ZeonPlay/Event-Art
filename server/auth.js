@@ -15,7 +15,9 @@ function bacaCookie(header = '') {
   const hasil = {};
   for (const bagian of header.split(';')) {
     const i = bagian.indexOf('=');
-    if (i > 0) hasil[bagian.slice(0, i).trim()] = decodeURIComponent(bagian.slice(i + 1).trim());
+    if (i <= 0) continue;
+    try { hasil[bagian.slice(0, i).trim()] = decodeURIComponent(bagian.slice(i + 1).trim()); }
+    catch { /* cookie rusak: abaikan, jangan sampai jadi error 500 */ }
   }
   return hasil;
 }

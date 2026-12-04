@@ -2,7 +2,7 @@
 import { api, ubah, kirim, hapus } from '../core/api.js';
 import { sesi, ROLE_LABEL, avatarClass, adalahSaya } from '../core/store.js';
 import { escapeHtml, icon, lencana, createElement, openModal, closeModal, toast, confirmDialog, isiAvatar, warnaiSampul } from '../core/dom.js';
-import { postCard, decoratePost, rememberPosts, openPost, openLightbox } from './feed.js';
+import { postCard, decoratePost, rememberPosts, openPost, openLightbox, setelTombolIkuti } from './feed.js';
 import { aturFoto } from './atur-foto.js';
 import { bukaDaftarMengikuti } from './mengikuti.js';
 import { requireLogin, logout, openGantiSandi } from './auth.js';
@@ -135,7 +135,7 @@ function actionsHtml(p, own) {
     return `<button class="profile-action profile-action-primary" type="button" data-pa="edit">${icon('edit')}Edit profil</button><button class="profile-action" type="button" data-pa="share" aria-label="Bagikan profil">${icon('share')}<span>Bagikan</span></button>`;
   }
   if (p.diblokir) return '<button class="profile-action" type="button" data-pa="unblock">Buka blokir</button>';
-  return `<button class="profile-action${p.diikuti ? '' : ' profile-action-primary'}" type="button" data-pa="follow">${p.diikuti ? 'Mengikuti' : 'Ikuti'}</button><button class="profile-action" type="button" data-pa="share" aria-label="Bagikan profil">${icon('share')}<span>Bagikan</span></button><button class="profile-action" type="button" data-pa="block" aria-label="Blokir akun">${icon('block')}</button>`;
+  return `<button class="profile-action ikuti" type="button" data-pa="follow"></button><button class="profile-action" type="button" data-pa="share" aria-label="Bagikan profil">${icon('share')}<span>Bagikan</span></button><button class="profile-action" type="button" data-pa="block" aria-label="Blokir akun">${icon('block')}</button>`;
 }
 
 async function onProfileAction(event) {
@@ -146,8 +146,8 @@ async function onProfileAction(event) {
   if (action === 'edit') return openProfileEdit();
   if (action === 'share') return shareProfile();
   if (!requireLogin()) return;
+  if (action === 'follow') return ikutiProfil(p, button);
   try {
-    if (action === 'follow') await (p.diikuti ? hapus : kirim)(`/pengguna/${p.id}/ikuti`);
     if (action === 'unblock') await hapus(`/pengguna/${p.id}/blokir`);
     if (action === 'block') {
       const ok = await confirmDialog({ title: 'Blokir akun', message: `Blokir @${p.username}? Postingan dan komentarnya tidak akan tampil untukmu.`, confirmLabel: 'Blokir', danger: true });
@@ -158,6 +158,29 @@ async function onProfileAction(event) {
     return toast(error.message);
   }
   renderProfile();
+}
+
+/** Sama seperti tombol Ikuti di postingan: langsung berubah, angka pengikut ikut naik/turun, dibatalkan kalau gagal. */
+let sedangIkutiProfil = false;
+async function ikutiProfil(p, tombol) {
+  if (sedangIkutiProfil) return;
+  const semula = p.diikuti;
+  const setel = (ikut, animasi) => {
+    p.jumlah_pengikut = Math.max(0, p.jumlah_pengikut + (ikut === p.diikuti ? 0 : ikut ? 1 : -1));
+    p.diikuti = ikut;
+    setelTombolIkuti(tombol, ikut, animasi);
+    document.querySelector('#profileTicketStat strong').textContent = p.jumlah_pengikut.toLocaleString('id-ID');
+  };
+  setel(!semula, true);
+  sedangIkutiProfil = true;
+  try {
+    await (semula ? hapus : kirim)(`/pengguna/${p.id}/ikuti`);
+  } catch (error) {
+    setel(semula, false);
+    toast(error.message);
+  } finally {
+    sedangIkutiProfil = false;
+  }
 }
 
 export async function renderProfile() {
@@ -215,6 +238,8 @@ export async function renderProfile() {
   const actions = document.getElementById('profileActions');
   actions.innerHTML = actionsHtml(p, own);
   actions.onclick = onProfileAction;
+  const tombolIkuti = actions.querySelector('[data-pa="follow"]');
+  if (tombolIkuti) setelTombolIkuti(tombolIkuti, !!p.diikuti);
 
   document.getElementById('profilePostCount').textContent = p.jumlah_postingan.toLocaleString('id-ID');
   document.getElementById('profileFollowingCount').textContent = p.jumlah_mengikuti.toLocaleString('id-ID');

@@ -18,7 +18,7 @@
 .profile-cover {
   height: 126px; position: relative; isolation: isolate; overflow: hidden;
   display: flex; align-items: flex-end; justify-content: space-between;
-  padding: 0; background: #3155d9; border-bottom: 1px solid var(--line);
+  padding: 0; background: color-mix(in srgb, var(--brand-solid) 45%, var(--surface)); border-bottom: 1px solid var(--line);
   transition: background .3s ease;
 }
 .profile-overview { padding: 0 20px; }
@@ -37,6 +37,8 @@
 }
 .profile-action:hover { background: var(--surface-soft); }
 .profile-action-primary { background: var(--surface-soft); border-color: transparent; }
+/* Ikuti/Mengikuti sama lebar supaya tombol di sebelahnya tidak bergeser */
+.profile-action.ikuti { min-width: 118px; gap: 4px; }
 .profile-name-line { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; margin-top: 1px; }
 .profile-name-line h2 { margin: 0; font-size: 20px; line-height: 1.25; letter-spacing: -.55px; font-weight: 700; }
 .profile-member { padding: 3px 7px; border-radius: 5px; background: var(--brand-soft); color: var(--brand); font-size: 10px; font-weight: 700; letter-spacing: .02em; }
@@ -117,6 +119,8 @@ button.profile-stat:hover span { color: var(--brand); }
   .profile-identity-actions { gap: 5px; }
   .profile-action { padding: 0 8px; }
   .profile-action span { display: none; }
+  .profile-action.ikuti { min-width: 100px; }
+  .profile-action.ikuti span { display: inline; }
   .profile-action-primary { padding-inline: 10px; }
   .profile-stats { gap: 18px; }
 }

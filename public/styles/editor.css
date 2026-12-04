@@ -19,8 +19,6 @@
 .pc-main { flex: 1; min-width: 0; }
 .pc-who { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; min-height: 22px; }
 .pc-who strong { font-size: 15px; font-weight: 600; }
-.pc-audience { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: 13px; }
-.pc-audience .material-icon { width: 15px; height: 15px; }
 .pc textarea {
   display: block; width: 100%; min-height: 96px; max-height: calc(50vh / var(--z)); margin-top: 4px; padding: 6px 0;
   border: 0; outline: 0; resize: none; overflow-y: auto;
@@ -84,7 +82,7 @@
 
 /* ---------- Edit profil ---------- */
 .pe-preview { margin: 16px 20px 0; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
-.pe-cover { height: 72px; background: #3155d9; }
+.pe-cover { height: 72px; background: color-mix(in srgb, var(--brand-solid) 45%, var(--surface)); }
 .pe-identity { display: flex; align-items: flex-end; gap: 12px; padding: 0 16px; min-width: 0; }
 .pe-identity > div { min-width: 0; padding-bottom: 2px; }
 .pe-identity strong, .pe-identity small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

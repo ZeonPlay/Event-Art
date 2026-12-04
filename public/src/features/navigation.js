@@ -6,6 +6,8 @@ import { renderTickets } from './tickets.js';
 import { currentMode } from '../core/store.js';
 import { IKON, simpanGulir } from '../core/dom.js';
 
+const JUDUL_BERANDA = 'EventArt — Acara kreatif, lomba, dan tiket QR';
+
 const allowedViews = ['home', 'explore', 'tickets', 'profile', 'organizer'];
 const pageTitles = {
   home: 'Beranda', explore: 'Jelajahi acara', tickets: 'Tiket saya', profile: 'Profil', organizer: 'Acaraku'
@@ -33,7 +35,8 @@ export function navigate(view, updateHistory = true, username = null, keepOrgani
   });
   const hash = username ? `#/u/${username}` : `#/${view}`;
   if (updateHistory && location.hash !== hash) history.pushState({ view }, '', hash);
-  document.title = `EventArt — ${username ? '@' + username : pageTitles[view]}`;
+  // Beranda memakai judul lengkap yang sama dengan <title> di index.html (untuk mesin pencari).
+  document.title = view === 'home' && !username ? JUDUL_BERANDA : `EventArt — ${username ? '@' + username : pageTitles[view]}`;
   if (view === 'profile') { setViewedProfile(username); renderProfile(); }
   if (view === 'organizer') {
     // Menu Acaraku selalu membuka daftar; alamat #/organizer/12 membuka halaman Kelola.
@@ -76,7 +79,7 @@ const labelTema = () => document.documentElement.dataset.theme === 'dark' ? 'Mod
 export function syncThemeIcons() {
   const dark = document.documentElement.dataset.theme === 'dark';
   const themeMeta = document.querySelector('meta[name="theme-color"]');
-  if (themeMeta) themeMeta.content = dark ? '#000000' : '#ffffff';
+  if (themeMeta) themeMeta.content = dark ? '#0c0e13' : '#ffffff';
   document.querySelector('#desktopThemeIcon use')?.setAttribute('href', `${IKON}#${dark ? 'mi-sun' : 'mi-moon'}`);
   // Tombol tema di halaman Profil (HP) ikut berganti label.
   document.querySelectorAll('[data-tema-label]').forEach(node => { node.textContent = labelTema(); });

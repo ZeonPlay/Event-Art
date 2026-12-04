@@ -61,7 +61,8 @@
 /* Bukti kegiatan: dokumen di meja tinjau */
 .adm-proof { display: grid; gap: 8px; align-self: start; color: var(--muted); font-size: 13px; }
 .adm-proof img {
-  width: 100%; aspect-ratio: 4 / 3; object-fit: cover;
+  /* Ikuti bentuk asli foto (portrait/landscape), tanpa dipotong dan tanpa bidang kosong */
+  display: block; width: auto; height: auto; max-width: 100%; max-height: 320px;
   border-radius: 8px; background: var(--adm-raised);
   box-shadow: 0 0 0 1px var(--adm-line);
   transition: opacity .15s var(--adm-ease);
@@ -69,6 +70,14 @@
 .adm-proof:hover img { opacity: .88; }
 .adm-proof span { display: flex; align-items: center; gap: 4px; }
 .adm-proof .ico { width: 14px; height: 14px; }
+
+/* Sudah ditinjau: arsip, lebih ringkas dari antrean */
+.adm-case.is-selesai { grid-template-columns: minmax(0, 1fr) 104px; gap: 20px; padding: 16px 20px; }
+.adm-case.is-selesai .adm-case-main { gap: 8px; }
+.adm-case.is-selesai .adm-case-text { color: var(--muted); font-size: 15px; }
+.adm-case.is-selesai .adm-proof img { width: 100%; aspect-ratio: 1; object-fit: cover; object-position: top; }
+.adm-case.is-selesai .adm-proof span { display: none; }
+.adm-case-text a { color: var(--brand); text-decoration: underline; text-underline-offset: 2px; }
 
 /* Cuplikan postingan yang dilaporkan */
 .adm-quote { display: grid; gap: 8px; padding: 12px 16px; border-radius: 8px; background: var(--adm-raised); }
@@ -160,6 +169,7 @@
   .adm-main { padding: 24px 16px 48px; }
   .adm-case { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   .adm-proof { max-width: 160px; }
+  .adm-case.is-selesai { grid-template-columns: minmax(0, 1fr) 72px; gap: 12px; }
   .adm-mobile-foot { display: flex; flex-wrap: wrap; }
   .adm-mobile-foot .nav-item { width: auto; white-space: nowrap; }
 }

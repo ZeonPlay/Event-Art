@@ -1,5 +1,6 @@
 import express from 'express';
 import path from 'node:path';
+import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { pool } from './db.js';
 import { GalatHttp } from './galat.js';
@@ -26,6 +27,34 @@ app.use((req, res, next) => {
   next();
 });
 
+/* ---------- SEO: alamat situs, Google Analytics, robots, sitemap ---------- */
+// SITE_URL (mis. https://eventart.id) dipakai di tautan kanonis, pratinjau, dan sitemap.
+// Kalau kosong (saat dicoba di laptop), alamat diambil dari permintaan.
+const SITE_URL = (process.env.SITE_URL || '').replace(/\/+$/, '');
+const GA_ID = /^G-[A-Z0-9]{4,20}$/.test(process.env.GA_ID || '') ? process.env.GA_ID : '';
+const situs = req => {
+  try { return new URL(SITE_URL || `${req.protocol}://${req.get('host')}`).origin; }
+  catch { return ''; }
+};
+const SKRIP_GA = GA_ID && `<script async src="https://www.googletagmanager.com/gtag/js?id=${GA_ID}"></script>
+  <script>window.dataLayer = window.dataLayer || []; function gtag() { dataLayer.push(arguments); } gtag('js', new Date()); gtag('config', '${GA_ID}');</script>`;
+
+app.get(['/', '/index.html'], async (req, res) => {
+  const html = await readFile(path.join(akar, 'public/index.html'), 'utf8');
+  res.type('html').set('Cache-Control', 'no-cache')
+    .send(html.replaceAll('%SITUS%', situs(req)).replace('<!--GA-->', SKRIP_GA));
+});
+app.get('/robots.txt', (req, res) => {
+  res.type('text/plain').send(`User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /api/\n\nSitemap: ${situs(req)}/sitemap.xml\n`);
+});
+app.get('/sitemap.xml', (req, res) => {
+  res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>${situs(req)}/</loc><changefreq>daily</changefreq><priority>1.0</priority></url>
+</urlset>
+`);
+});
+
 /* ---------- Berkas statis ---------- */
 app.use(express.static(path.join(akar, 'public'), { index: 'index.html' }));
 app.use('/uploads/publik', express.static(path.join(FOLDER_UNGGAHAN, 'publik'), { maxAge: '7d', index: false }));
@@ -39,7 +68,9 @@ api.use((req, res, next) => {
   if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
   if (!req.is('application/json')) throw new GalatHttp(415, 'Permintaan harus berupa JSON');
   const asal = req.get('origin');
-  if (asal && new URL(asal).host !== req.get('host')) throw new GalatHttp(403, 'Asal permintaan tidak diizinkan');
+  let hostAsal = null;
+  try { hostAsal = asal && new URL(asal).host; } catch { /* Origin tidak valid, mis. "null" */ }
+  if (asal && hostAsal !== req.get('host')) throw new GalatHttp(403, 'Asal permintaan tidak diizinkan');
   next();
 });
 api.use(express.json({ limit: '12mb' }));

@@ -38,4 +38,10 @@ export function profileInitials(name) {
 }
 
 /** Warna avatar tetap per akun (kelas a1–a6 di feed.css). */
+/**
+ * Nama jenis pendaftaran untuk tiket masuk acara (bagian "Cara masuk" di formulir acara).
+ * Jenis lain adalah lomba atau stan. Tanpa jenis ini, pengunjung bebas datang.
+ */
+export const NAMA_TIKET = 'Tiket masuk';
+
 export const avatarClass = id => 'a' + ((Number(id) || 0) % 6 + 1);

@@ -13,15 +13,20 @@
   display: flex; align-items: center; gap: 13px; padding: 18px 20px;
   background: transparent;
 }
-.composer-open { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--muted); text-align: left; padding: 9px 0; font-size: 16px; }
+.composer-open { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--muted); text-align: left; padding: 9px 0; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .composer-open:hover { color: var(--ink); }
-/* Tanda "+": penegas bahwa baris ini tempat membuat postingan (klik di mana saja sama saja) */
+/* Tanda "+": penegas bahwa baris ini tempat membuat postingan (klik di mana saja sama saja).
+   Tanpa lingkaran dan tanpa warna aksen: cukup plus yang agak tebal, warnanya ikut teks. */
 .composer-add {
   flex: none; width: 36px; height: 36px; display: grid; place-items: center;
-  border-radius: 50%; background: var(--brand-soft); color: var(--brand); transition: filter .15s ease;
+  color: var(--muted); transition: transform .2s ease, color .15s ease;
 }
-.composer-add .material-icon { width: 22px; height: 22px; }
-.composer:hover .composer-add { filter: brightness(1.12); }
+.composer-add .material-icon {
+  width: 26px; height: 26px;
+  stroke: currentColor; stroke-width: .6; stroke-linejoin: round;   /* garis plus bawaan agak tipis */
+}
+.composer:hover .composer-add { color: var(--ink); transform: rotate(90deg); }
+@media (prefers-reduced-motion: reduce) { .composer-add { transition: none; } }
 .avatar { width: 38px; height: 38px; flex: 0 0 auto; display: grid; place-items: center; border-radius: 50%; color: #fff; font-size: 13px; font-weight: 700; background: #53678e; letter-spacing: .02em; }
 .avatar.small { width: 31px; height: 31px; font-size: 12px; }
 .avatar.a2 { background: #3e796f; }
@@ -32,6 +37,9 @@
 /* Foto profil di dalam avatar (semua ukuran) */
 .avatar.has-foto { overflow: hidden; background: var(--surface-soft); }
 .avatar img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+/* Belum masuk: siluet orang abu di atas latar netral (bukan warna akun) */
+.avatar.is-tamu { overflow: hidden; background: var(--surface-soft); color: var(--subtle); box-shadow: inset 0 0 0 1px var(--line); }
+.avatar-tamu { width: 100%; height: 100%; fill: currentColor; }
 
 .post-list { display: block; }
 .post { min-width: 0; padding: 17px 20px 20px; border-bottom: 1px solid var(--line); }
@@ -69,15 +77,87 @@
 .post .post-media img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .post .post-media.is-empty { --r: .75; }
 
-.logo { width: 30px; height: 30px; margin-right: 8px; flex: none; }
-.s-follow { border: 1px solid var(--line); border-radius: 20px; background: transparent; color: var(--ink); padding: 4px 14px; font-size: 13px; font-weight: 600; }
-.s-bar { display: flex; justify-content: space-between; margin: 10px 0 0 48px; }
+/* Logo = huruf "e" pertama: tulisan di sebelahnya "ventart", jadi jaraknya rapat seperti satu kata */
+.logo { width: 30px; height: 30px; margin-right: 2px; flex: none; }
+.s-follow {
+  /* Lebar tetap: Ikuti dan Mengikuti sama lebar, tombol tidak melompat */
+  min-width: 116px; height: 30px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 0 12px;
+  border: 1px solid var(--line); border-radius: 15px; background: transparent; color: var(--ink); font-size: 13px; font-weight: 600;
+}
+.s-follow:hover { background: var(--surface-soft); }
+/* Status Ikuti/Mengikuti, sama di postingan dan profil */
+.ikuti { transition: background-color .2s ease, color .2s ease, border-color .2s ease, transform .12s ease; }
+.ikuti:active { transform: scale(.94); }
+.ikuti.is-on { border-color: transparent; background: var(--surface-soft); color: var(--muted); }
+.f-cek { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+/* Saat baru diklik: tombol memantul sedikit dan centangnya tergambar */
+.ikuti.is-pop { animation: ikuti-pop .34s cubic-bezier(.3, 1.6, .5, 1); }
+.ikuti.is-pop .f-cek { stroke-dasharray: 14; stroke-dashoffset: 14; animation: ikuti-cek .28s .08s ease-out forwards; }
+@keyframes ikuti-pop { 0% { transform: scale(.92); } 60% { transform: scale(1.05); } 100% { transform: scale(1); } }
+@keyframes ikuti-cek { to { stroke-dashoffset: 0; } }
+@media (max-width: 680px) {
+  .s-follow { min-width: 0; width: 98px; padding: 0 8px; gap: 3px; font-size: 12.5px; }
+  .f-cek { width: 12px; height: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ikuti, .ikuti.is-pop, .ikuti.is-pop .f-cek { transition: none; animation: none; stroke-dashoffset: 0; }
+}
+/* Kolom tetap (tiga sama lebar + Simpan di ujung): angka suka/komentar yang muncul, hilang, atau bertambah digit
+   tidak menggeser ikon di sebelahnya, dan jarak antarikon tetap rata. */
+.s-bar { display: grid; grid-template-columns: repeat(3, 1fr) auto; margin: 10px 0 0 48px; }
+.s-bar > button { justify-self: start; }
+.s-bar > button:last-child { justify-self: end; }
+.s-bar > button > span, .c-like > span { font-variant-numeric: tabular-nums; }
+.c-like > span { min-width: 2ch; }   /* angka suka komentar tidak mendorong tombol Balas */
+/* Angka suka bergulir (lihat gulirAngka di dom.js): satu kolom digit per angka, terpotong wadahnya */
+.gulir { display: inline-flex; align-items: flex-start; height: var(--lh); line-height: var(--lh); overflow: hidden; vertical-align: top;
+  -webkit-mask-image: linear-gradient(transparent, #000 20%, #000 80%, transparent); mask-image: linear-gradient(transparent, #000 20%, #000 80%, transparent); }
+/* Lebar kolom = lebar karakter yang sedang tampil (--w, dari gulirAngka); digit di dalamnya ditengahkan */
+.gulir > span { flex: none; width: var(--w); display: flex; justify-content: center; white-space: pre; }
+.gulir-kol { flex-direction: column; justify-content: flex-start; align-items: center; transform: translateY(calc(var(--p) * -1 * var(--lh))); }
+.gulir-kol i { font-style: normal; height: var(--lh); }
+.gulir > .is-jalan { transition: transform .38s cubic-bezier(.2, .8, .25, 1), width .38s cubic-bezier(.2, .8, .25, 1), opacity .25s ease; }
+.gulir > .is-masuk { opacity: 0; }   /* digit/titik yang baru muncul (9 → 10) memudar masuk */
+.gulir > .is-masuk.is-jalan { opacity: 1; }
+.gulir > .is-keluar.is-jalan { opacity: 0; }   /* yang hilang (10 → 9) memudar keluar */
 .s-bar button, .c-like, .c-reply { display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent; color: var(--muted); font-size: 13px; padding: 6px 4px; }
 .s-bar svg, .c-like svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
 /* Tombol aktif (disimpan/disukai): ikon terisi */
 .s-bar button.on, .c-like.on { color: var(--brand); }
 .s-bar button.on svg, .c-like.on svg { fill: currentColor; }
 .s-bar button.heart.on, .c-like.on { color: var(--like); }
+/* Hover: ikon berwarna aksinya dengan lingkaran tipis di belakangnya. --ic-x = titik tengah ikon */
+.s-bar button, .c-like, .c-reply { position: relative; --aksi: var(--brand); --ic-x: 13.5px; transition: color .15s ease; }
+.s-bar button.heart, .c-like { --aksi: var(--like); }
+.s-bar svg, .c-like svg, .c-reply svg { position: relative; z-index: 1; transition: transform .12s ease; }
+.s-bar button::before, .c-like::before, .c-reply::before {
+  content: ''; position: absolute; left: var(--ic-x); top: 50%; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%;
+  background: color-mix(in srgb, var(--aksi) 14%, transparent); opacity: 0; transform: scale(.6);
+  transition: opacity .18s ease, transform .18s ease; pointer-events: none;
+}
+@media (hover: hover) {
+  .s-bar button:hover, .c-like:hover, .c-reply:hover { color: var(--aksi); }
+  .s-bar button:hover::before, .c-like:hover::before, .c-reply:hover::before { opacity: 1; transform: scale(1); }
+}
+.s-bar button:focus-visible, .c-like:focus-visible, .c-reply:focus-visible { color: var(--aksi); }
+.s-bar button:active svg, .c-like:active svg, .c-reply:active svg { transform: scale(.86); }
+/* Burst saat diklik: ikon memantul, cincin mengembang, delapan percikan menyebar */
+.is-burst svg { animation: aksi-pantul .45s cubic-bezier(.2, .9, .3, 1.4); }
+.s-bar button.is-burst::before, .c-like.is-burst::before, .c-reply.is-burst::before { animation: aksi-cincin .45s ease-out; }
+.is-burst::after {
+  content: ''; position: absolute; left: var(--ic-x); top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px; border-radius: 50%;
+  --p2: color-mix(in srgb, var(--aksi) 55%, transparent);
+  box-shadow: 0 -20px var(--aksi), 14px -14px var(--p2), 20px 0 var(--aksi), 14px 14px var(--p2),
+    0 20px var(--aksi), -14px 14px var(--p2), -20px 0 var(--aksi), -14px -14px var(--p2);
+  animation: aksi-percik .55s ease-out forwards; pointer-events: none;
+}
+@keyframes aksi-pantul { 0% { transform: scale(1); } 30% { transform: scale(.7); } 60% { transform: scale(1.25); } 100% { transform: scale(1); } }
+@keyframes aksi-cincin {
+  0% { opacity: 1; transform: scale(.3); background: transparent; box-shadow: inset 0 0 0 10px var(--aksi); }
+  100% { opacity: 0; transform: scale(1.15); background: transparent; box-shadow: inset 0 0 0 0 var(--aksi); }
+}
+@keyframes aksi-percik { 0% { opacity: 0; transform: scale(.35); } 25% { opacity: 1; } 100% { opacity: 0; transform: scale(1.2); } }
+@media (prefers-reduced-motion: reduce) { .is-burst svg, .is-burst::before, .is-burst::after { animation: none !important; } }
 
 #detail .post { cursor: auto; } .post { cursor: pointer; }
 .d-head { display: flex; align-items: center; gap: 18px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
@@ -160,7 +240,7 @@ button.c-mention:hover { text-decoration: underline; text-underline-offset: 3px;
 .c-row.is-reply { padding-top: 6px; }
 .c-body { padding-bottom: 4px; }
 .c-body p { margin: 1px 0 2px; }
-.c-actions .c-like, .c-actions .c-reply { padding: 4px; font-size: 12px; }
+.c-actions .c-like, .c-actions .c-reply { padding: 4px; font-size: 12px; --ic-x: 12.5px; }
 .c-actions svg { width: 17px !important; height: 17px !important; }
 .c-thread { padding-bottom: 6px; }
 

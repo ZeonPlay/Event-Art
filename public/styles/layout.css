@@ -6,8 +6,8 @@
 }
 .left-rail { position: sticky; top: 0; height: calc(100vh / var(--z)); overflow-y: auto; padding: 25px 8px 20px 0; display: flex; flex-direction: column; }
 .brand { display: inline-flex; align-items: center; width: max-content; margin: 1px 0 29px 8px; }
-.brand-word { font-size: 26px; font-weight: 700; letter-spacing: -1.6px; line-height: 1; }
-.brand-word span { color: var(--brand); }
+.brand-word { font-size: 26px; font-weight: 600; letter-spacing: -.04em; line-height: 1; }
+.brand-word span { color: inherit; }   /* satu warna: biru cukup di karcis logo */
 .nav-list { display: grid; gap: 5px; }
 .nav-item {
   width: 100%; min-height: 44px; display: flex; align-items: center; gap: 15px;
@@ -42,6 +42,21 @@
 .search-wrap .material-icon { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; color: var(--subtle); pointer-events: none; }
 .search-wrap input { width: 100%; height: 42px; padding: 0 14px 0 41px; border: 0; outline: 0; border-radius: 24px; background: var(--surface-soft); color: var(--ink); font-size: 14px; }
 .search-wrap input::placeholder { color: var(--subtle); }
+/* Hasil cari akun: ringkasan profil di bawah kolom cari (juga dipakai di Jelajahi versi HP) */
+.ak-pop { position: absolute; z-index: 30; top: calc(100% + 8px); left: 0; right: 0; display: none; padding: 8px 0; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); box-shadow: 0 12px 32px rgba(0,0,0,.18); }
+.ak-pop.open:not([hidden]) { display: block; }
+.ak-head { margin: 0; padding: 4px 16px 4px; color: var(--muted); font-size: 13px; }
+.ak-info { margin: 0; padding: 12px 16px; color: var(--muted); font-size: 14px; }
+.ak-row { display: flex; align-items: center; gap: 12px; padding: 8px 16px; color: inherit; transition: background-color .15s ease; }
+.ak-row:hover, .ak-row.active { background: var(--surface-soft); }
+.ak-row:focus-visible { outline-offset: -2px; }
+.ak-row .avatar { flex: none; }
+.ak-text { min-width: 0; display: grid; gap: 2px; }
+.ak-text strong { display: flex; align-items: center; min-width: 0; font-size: 14px; font-weight: 600; }
+.ak-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ak-text .lencana { width: 15px; height: 15px; margin-left: 4px; flex: none; }
+.ak-meta, .ak-bio { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.ak-bio { color: var(--ink); opacity: .8; }
 .right-block { margin-bottom: 16px; padding: 16px 0 4px; border: 1px solid var(--line); border-radius: 14px; }
 .right-title { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 4px; padding: 0 16px; }
 .right-title h3 { margin: 0; font-size: 16px; font-weight: 600; }
@@ -68,16 +83,33 @@
   color: var(--muted); font-size: 13px; line-height: 1.4; font-variant-numeric: tabular-nums;
 }
 .event-mini-empty { margin: 0; padding: 8px 16px 12px; color: var(--muted); font-size: 13px; }
-.topic-list { display: grid; }
+/* Kategori: tumpukan stiker, sedikit miring bergantian.
+   Saat kursor di atasnya, stiker miring 3D mengikuti kursor
+   (--rx dan --ry disetel dari JS, lihat aturStiker3d di app.js). */
+.topic-list { display: flex; flex-wrap: wrap; gap: 10px 8px; padding: 10px 16px 14px; }
+/* Tombol = area kursor yang diam (supaya hover tidak lepas saat stiker miring); yang bergerak hanya <span> di dalamnya */
 .topic-item {
-  width: 100%; min-height: 42px; display: flex; justify-content: space-between; align-items: center; gap: 8px;
-  padding: 10px 16px; background: transparent; border: 0; color: var(--ink); text-align: left; cursor: pointer;
+  --miring: -2deg; --rx: 0deg; --ry: 0deg;
+  padding: 0; border: 0; background: transparent; cursor: pointer; perspective: 400px;
 }
-.topic-item span { font-size: 14px; }
-.topic-item:hover span { color: var(--brand); }
-/* Tanda "bisa diklik" */
-.topic-item::after { content: "›"; align-self: center; color: var(--muted); font-size: 20px; line-height: 1; }
-.event-mini:hover, .topic-item:hover { background: var(--surface-soft); }
+.topic-item:nth-child(even) { --miring: 2deg; }
+.topic-item > span {
+  display: flex; align-items: center; height: 32px; padding: 0 13px; border-radius: 8px;
+  background: var(--st, var(--surface-soft)); color: var(--st-ink); font-size: 14px; font-weight: 600;
+  transform: rotate(var(--miring));
+  transition: transform .45s cubic-bezier(.22, 1, .36, 1), box-shadow .3s ease;
+}
+.topic-item:hover > span {
+  transform: rotateX(var(--rx)) rotateY(var(--ry)) scale(1.1);
+  box-shadow: calc(var(--ry) * -.4) calc(var(--rx) * .4 + 6px) 14px rgba(0, 0, 0, .28);
+  transition: transform .12s ease-out, box-shadow .12s ease-out;
+}
+.topic-item:focus-visible { outline: 0; }
+.topic-item:focus-visible > span { outline: 2px solid var(--brand); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .topic-item > span, .topic-item:hover > span { transition: none; transform: rotate(var(--miring)); box-shadow: none; }
+}
+.event-mini:hover { background: var(--surface-soft); }
 .event-mini:focus-visible { outline-offset: -2px; }
 .right-footnote { color: var(--subtle); font-size: 13px; line-height: 1.8; padding-top: 8px; }
 

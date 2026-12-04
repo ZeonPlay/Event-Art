@@ -1,6 +1,6 @@
 /** Acara: kartu Jelajahi, kartu acara di beranda, detail acara, pendaftaran, pembayaran. */
 import { api, kirim } from '../core/api.js';
-import { sesi, currentMode } from '../core/store.js';
+import { sesi, currentMode, NAMA_TIKET } from '../core/store.js';
 import { escapeHtml, icon, lencana, openModal, closeModal, toast, compactImageData, readFileData, avatarHtml, rasioFoto, mediaStyle } from '../core/dom.js';
 import { formatAcara, formatAcaraPendek, relatif, rupiah, rentangJam } from '../core/waktu.js';
 import { requireLogin } from './auth.js';
@@ -208,10 +208,12 @@ export async function openEvent(id) {
   const cancelled = acara.dibatalkan
     ? '<div class="notice notice-danger">Acara ini dibatalkan. Penyelenggara bertanggung jawab mengembalikan uang peserta yang sudah membayar. Jika refund tidak diterima, peserta dapat melaporkan postingan acara ini.</div>'
     : '';
-  const freeEntry = !acara.jenis.length && !acara.dibatalkan
-    ? '<div class="notice">Pengunjung bebas datang tanpa pendaftaran dan tanpa tiket.</div>' : '';
+  // Tanpa jenis "Tiket masuk", pengunjung bebas datang; jenis lain adalah lomba atau stan.
+  const pakaiTiket = acara.jenis.some(jenis => jenis.nama === NAMA_TIKET);
+  const freeEntry = !pakaiTiket && !acara.dibatalkan
+    ? `<div class="notice">Pengunjung bebas datang tanpa tiket.${acara.jenis.length ? ' Lomba atau stan di bawah perlu daftar dulu.' : ''}</div>` : '';
   const registration = acara.jenis.length && !acara.dibatalkan
-    ? `<section class="event-registration"><h3>Pendaftaran kegiatan</h3>${acara.jenis.map(jenis => `<div class="registration-choice"><span><strong>${escapeHtml(jenis.nama)}</strong><small>${escapeHtml(jenisNote(jenis, acara.zona_waktu))}</small></span><b>${jenis.harga ? rupiah(jenis.harga) : 'Gratis'}</b>${registrationButton(acara, jenis)}</div>`).join('')}</section>`
+    ? `<section class="event-registration"><h3>${pakaiTiket ? 'Tiket dan pendaftaran' : 'Pendaftaran kegiatan'}</h3>${acara.jenis.map(jenis => `<div class="registration-choice"><span><strong>${escapeHtml(jenis.nama)}</strong><small>${escapeHtml(jenisNote(jenis, acara.zona_waktu))}</small></span><b>${jenis.harga ? rupiah(jenis.harga) : 'Gratis'}</b>${registrationButton(acara, jenis)}</div>`).join('')}</section>`
     : '';
   const refund = acara.aturan_refund
     ? `<section class="event-registration"><h3>Aturan refund</h3><p class="event-description">${escapeHtml(acara.aturan_refund)}</p></section>`

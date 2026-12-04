@@ -194,9 +194,24 @@
 }
 .og-code input:focus { border-color: var(--brand); outline: 0; }
 .og-code .button-primary { min-height: 42px; }
-.og-result { display: grid; gap: 2px; padding: 12px 14px 12px 16px; border-radius: 12px; border-left: 4px solid var(--line); background: var(--surface-soft); }
+.og-result { display: flex; align-items: center; gap: 12px; padding: 12px 16px 12px 12px; border-radius: 12px; border-left: 4px solid var(--line); background: var(--surface-soft); }
+.og-result .tanda-hasil { width: 36px; height: 36px; }
+.og-result > span { display: grid; gap: 2px; min-width: 0; }
 .og-result strong { font-size: 16px; }
-.og-result span { color: var(--muted); font-size: 13px; }
+.og-result span span { color: var(--muted); font-size: 13px; }
+/* Hasil di atas kamera: kartu gelap di tengah dengan tanda besar */
+.og-hasil {
+  position: absolute; inset: 0; z-index: 2; display: grid; place-content: center; justify-items: center; gap: 12px; padding: 24px;
+  background: rgba(12, 14, 19, .96); color: #fff; text-align: center; animation: og-hasil-masuk .18s ease-out;
+  transition: opacity .25s ease;
+}
+.og-hasil .tanda-hasil { width: 88px; height: 88px; }
+.og-hasil > span { display: grid; gap: 4px; }
+.og-hasil strong { font-size: 22px; font-weight: 600; }
+.og-hasil span span { color: rgba(255, 255, 255, .85); font-size: 14px; }
+.og-hasil.is-pergi { opacity: 0; }
+@keyframes og-hasil-masuk { from { opacity: 0; } }
+.org-video { scroll-margin-top: 12px; }
 .og-result.ok { border-color: var(--success); }
 .og-result.ok strong { color: var(--success); }
 .og-result.warn { border-color: var(--highlight); }

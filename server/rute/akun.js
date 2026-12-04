@@ -4,6 +4,7 @@ import { query, satu, transaksi } from '../db.js';
 import { galat, teks, idDari } from '../galat.js';
 import { hashSandi, cocokSandi, cekSandiBaru, buatSesi, hapusSesi, wajibLogin, cekBatas, catatGagal } from '../auth.js';
 import { simpanDataUrl, hapusBerkas, urlBerkas } from '../berkas.js';
+import { polaCari } from '../kueri.js';
 
 const r = Router();
 
@@ -108,6 +109,36 @@ r.patch('/profil', wajibLogin, async (req, res) => {
   }
   if (foto !== lama) await hapusBerkas(lama);      // foto lama tidak dirujuk lagi
   res.json({ ok: true, foto: urlBerkas(foto) });
+});
+
+/**
+ * Cari akun berdasarkan username (atau nama), untuk kolom cari. Akun nonaktif dan
+ * akun yang saling blokir dengan penonton tidak muncul. Username yang cocok di
+ * awal diurutkan lebih dulu.
+ */
+r.get('/pengguna', async (req, res) => {
+  const saya = req.pengguna?.id || 0;
+  const kata = String(req.query.q || '').trim().replace(/^@/, '').toLowerCase().slice(0, 40);
+  if (!kata) return res.json({ akun: [] });
+  const awalan = polaCari(kata).slice(1);   // "kata%": cocok di awal username
+  const rows = await query(
+    `SELECT u.id, u.nama, u.username, u.bio, u.foto_path, u.peran,
+       (SELECT COUNT(*) FROM mengikuti m WHERE m.diikuti_id = u.id) AS jumlah_pengikut,
+       EXISTS (SELECT 1 FROM mengikuti m WHERE m.pengikut_id = ? AND m.diikuti_id = u.id) AS diikuti
+     FROM pengguna u
+     WHERE u.aktif AND (u.username LIKE ? OR u.nama LIKE ?)
+       AND NOT EXISTS (SELECT 1 FROM blokir b
+         WHERE (b.pemblokir_id = ? AND b.diblokir_id = u.id) OR (b.pemblokir_id = u.id AND b.diblokir_id = ?))
+     ORDER BY u.username = ? DESC, u.username LIKE ? DESC, jumlah_pengikut DESC, u.username
+     LIMIT 8`,
+    [saya, polaCari(kata), polaCari(kata), saya, saya, kata, awalan]
+  );
+  res.json({
+    akun: rows.map(u => ({
+      id: u.id, nama: u.nama, username: u.username, bio: u.bio, foto: urlBerkas(u.foto_path), peran: u.peran,
+      jumlah_pengikut: u.jumlah_pengikut, diikuti: !!u.diikuti
+    }))
+  });
 });
 
 /** Profil publik satu akun, plus statistik. */

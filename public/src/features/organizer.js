@@ -1,7 +1,7 @@
 /** Halaman Penyelenggara: daftar acara, pendaftar, cek-in (scan QR), pengaturan, buat dan edit acara. */
 import { api, kirim, ubah, ganti, hapus } from '../core/api.js';
 import { sesi, muatKategori, NAMA_TIKET } from '../core/store.js';
-import { escapeHtml, icon, openModal, closeModal, toast, askReason, compactImageData, confirmDialog, avatarHtml, simpanGulir } from '../core/dom.js';
+import { escapeHtml, icon, openModal, closeModal, toast, askReason, compactImageData, confirmDialog, avatarHtml, simpanGulir, tandaHasil } from '../core/dom.js';
 import { formatAcaraPendek, nilaiInput, rupiah, jam, relatif, rentangJam } from '../core/waktu.js';
 
 const ZONES = ['WIB', 'WITA', 'WIT'];
@@ -151,19 +151,41 @@ function pendaftarHtml(acara) {
 
 const emptyHtml = (ikon, judul, teks) => `<div class="og-empty is-small"><span class="og-empty-icon">${icon(ikon, 'material-icon')}</span><h3>${judul}</h3><p>${teks}</p></div>`;
 
+const isiHasil = () => `${tandaHasil(checkinResult.tone)}<span><strong>${escapeHtml(checkinResult.title)}</strong><span>${escapeHtml(checkinResult.detail)}</span></span>`;
+
 function resultHtml() {
   if (!checkinResult) return '';
-  return `<div class="og-result ${checkinResult.tone}" role="status"><strong>${escapeHtml(checkinResult.title)}</strong><span>${escapeHtml(checkinResult.detail)}</span></div>`;
+  return `<div class="og-result ${checkinResult.tone}" role="status">${isiHasil()}</div>`;
+}
+
+/** Hasil cek-in besar di atas gambar kamera, supaya langsung terlihat tanpa melihat ke bawah. */
+let jedaHasil;
+function hasilDiKamera() {
+  const box = document.querySelector('.og-viewfinder');
+  if (!box || !checkinResult) return;
+  box.querySelector('.og-hasil')?.remove();
+  const el = document.createElement('div');
+  el.className = `og-hasil ${checkinResult.tone}`;
+  el.innerHTML = isiHasil();
+  box.append(el);
+  clearTimeout(jedaHasil);
+  jedaHasil = setTimeout(() => { el.classList.add('is-pergi'); setTimeout(() => el.remove(), 250); }, 2200);
+}
+
+function progressHtml() {
+  const approved = manageData.pendaftar.filter(reg => reg.status === 'disetujui');
+  const done = approved.filter(reg => reg.cekin_pada).length;
+  const persen = approved.length ? Math.round(done / approved.length * 100) : 0;
+  return `<div class="og-progress"><div class="og-progress-head"><strong>${done}<span> / ${approved.length}</span></strong><span>tiket sudah cek-in</span></div><div class="og-bar"><i style="width:${persen}%"></i></div></div>`;
 }
 
 function cekinHtml(acara) {
   if (!acara.jumlah_jenis) return emptyHtml('ticket', 'Tidak ada cek-in', 'Acara bebas datang tidak memakai tiket.');
   const approved = manageData.pendaftar.filter(reg => reg.status === 'disetujui');
   const done = approved.filter(reg => reg.cekin_pada).sort((a, b) => new Date(b.cekin_pada) - new Date(a.cekin_pada));
-  const persen = approved.length ? Math.round(done.length / approved.length * 100) : 0;
   const recent = done.slice(0, 8).map(reg => `<li>${avatarHtml({ id: reg.pengguna_id ?? reg.id, nama: reg.nama_tampil, foto: reg.foto }, { kelas: 'small' })}<span><strong>${escapeHtml(reg.nama_tampil)}</strong><small>${escapeHtml(reg.jenis_nama)}</small></span><b>${jam(reg.cekin_pada)}</b></li>`).join('');
   return `<div class="og-checkin">
-    <div class="og-progress"><div class="og-progress-head"><strong>${done.length}<span> / ${approved.length}</span></strong><span>tiket sudah cek-in</span></div><div class="og-bar"><i style="width:${persen}%"></i></div></div>
+    ${progressHtml()}
     <div class="og-scan">
       <button class="og-scan-btn" type="button" data-org="scan">${icon('camera', 'material-icon')}<span><strong>Scan QR tiket</strong><small>Arahkan kamera ke QR di tiket peserta</small></span></button>
       <div class="org-video" hidden>
@@ -286,6 +308,8 @@ async function doCheckin(code) {
     if (tiket) detail = `${tiket.nama_tampil} · ${tiket.jenis}` + (hasil === 'sudah_dipakai' ? ` · cek-in ${jam(tiket.cekin_pada)}` : '');
     if (hasil === 'hangus') detail = 'Tiket hangus karena acara dibatalkan.';
     checkinResult = { tone, title, detail };
+    // QR yang baru sah biasanya masih di depan kamera: jangan langsung dibaca ulang jadi "Sudah dipakai".
+    if (scanState && hasil === 'sah') scanState.sah = code;
     navigator.vibrate?.(hasil === 'sah' ? 80 : [60, 60, 60]);
   } catch (error) {
     toast(error.message);
@@ -302,8 +326,11 @@ async function doCheckin(code) {
     const holder = document.querySelector('.og-result') || document.createElement('div');
     holder.className = `og-result ${checkinResult.tone}`;
     holder.setAttribute('role', 'status');
-    holder.innerHTML = `<strong>${escapeHtml(checkinResult.title)}</strong><span>${escapeHtml(checkinResult.detail)}</span>`;
+    holder.innerHTML = isiHasil();
     if (!holder.isConnected) document.querySelector('.og-code')?.after(holder);
+    hasilDiKamera();
+    const progress = document.querySelector('.og-progress');
+    if (progress) progress.outerHTML = progressHtml();
   }
 }
 
@@ -370,7 +397,8 @@ function scanStatus(text, tone = '') {
 function terimaKode(raw) {
   const code = raw.trim().toUpperCase();
   if (!code || !scanState) return;
-  if (code === scanState.last && Date.now() - scanState.lastAt < 3000) return;
+  const jeda = code === scanState.sah ? 10000 : 3000;
+  if (code === scanState.last && Date.now() - scanState.lastAt < jeda) return;
   scanState.last = code;
   scanState.lastAt = Date.now();
   if (!POLA_KODE.test(code)) {
@@ -410,7 +438,8 @@ async function startScan() {
     await video.play();
     box.hidden = false;
     document.querySelector('[data-org="scan"]')?.setAttribute('hidden', '');
-    box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    // Kamera ditaruh di atas layar (bukan sekadar "terlihat"), karena di HP menu bawah menutupi bagian bawahnya.
+    box.scrollIntoView({ block: 'start', behavior: 'smooth' });
     scanState = { stream, last: '', lastAt: 0, timer: 0 };
     scanStatus('Arahkan QR ke dalam kotak');
     const loop = async () => {

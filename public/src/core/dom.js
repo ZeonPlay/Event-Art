@@ -136,12 +136,16 @@ const avatarIsi = user => user?.foto
   ? `<img src="${escapeHtml(user.foto)}" alt="" loading="lazy" decoding="async" onerror="${FOTO_GAGAL}">`
   : escapeHtml(profileInitials(user?.nama));
 
+/** Siluet orang untuk yang belum masuk: kepala + bahu yang terpotong tepi bawah lingkaran. */
+const AVATAR_TAMU = '<svg class="avatar-tamu" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9.6" r="4.3"/><path d="M3.2 24.5c0-5.2 3.9-8.9 8.8-8.9s8.8 3.7 8.8 8.9z"/></svg>';
+
 /** Isi ulang elemen avatar yang sudah ada di halaman (rail kiri, header profil, pratinjau). */
 export function isiAvatar(node, user) {
   if (!node) return;
-  node.className = node.className.replace(/\ba[1-6]\b/, avatarClass(user?.id)).replace(/\s*\bhas-foto\b/g, '') + (user?.foto ? ' has-foto' : '');
+  node.className = node.className.replace(/\ba[1-6]\b/, avatarClass(user?.id)).replace(/\s*\b(has-foto|is-tamu)\b/g, '')
+    + (user?.foto ? ' has-foto' : '') + (user ? '' : ' is-tamu');
   node.dataset.inisial = profileInitials(user?.nama);
-  node.innerHTML = user ? avatarIsi(user) : '?';
+  node.innerHTML = user ? avatarIsi(user) : AVATAR_TAMU;
 }
 
 /**
@@ -313,6 +317,66 @@ export function lencana(peran) {
  * Animasi "burst" di tombol aksi (suka, komentar, bagikan, simpan): ikon memantul,
  * cincin dan percikan menyebar dari tengah ikon. Gayanya di feed.css (.is-burst).
  */
+/**
+ * Angka yang bergulir seperti odometer saat jumlah suka berubah.
+ * Tiap digit adalah kolom berisi angka bertumpuk (0, 9, 8 … 1, 0) yang terpotong oleh
+ * wadahnya; translateY menggeser kolom ke digit baru. Bertambah = angka turun dari atas,
+ * berkurang = angka naik. Nol ada di ujung atas dan bawah kolom supaya 9 → 0 (dan
+ * sebaliknya) cukup satu langkah, bukan berputar melewati semua angka.
+ * Setelah animasi, isi `el` dikembalikan jadi teks biasa `akhir`.
+ */
+export function gulirAngka(el, dari, ke, akhir) {
+  if (!el || dari === ke) return;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { el.textContent = akhir; return; }
+  const naik = ke > dari;
+  const teks = n => n ? Number(n).toLocaleString('id-ID') : '';   // 0 = kosong: digitnya muncul/hilang memudar
+  const panjang = Math.max(teks(dari).length, teks(ke).length);
+  const a = teks(dari).padStart(panjang, ' ');
+  const b = teks(ke).padStart(panjang, ' ');
+  const isDigit = c => c === ' ' || /\d/.test(c);
+  // Posisi digit di kolom [0,9,8,…,1,0]. Nol memakai ujung yang membuat geraknya satu langkah.
+  const posisi = (c, asal) => (c === ' ' || c === '0') ? (naik === asal ? 10 : 0) : 10 - Number(c);
+  // Font tidak punya angka selebar sama ("1" lebih sempit dari "8"), jadi lebar tiap kolom ikut
+  // berpindah dari lebar karakter lama ke lebar karakter baru. Tanpa ini angka melompat saat
+  // animasi selesai dan diganti teks biasa.
+  const lebar = ukurKarakter(el);
+  const kolom = '<i>0</i><i>9</i><i>8</i><i>7</i><i>6</i><i>5</i><i>4</i><i>3</i><i>2</i><i>1</i><i>0</i>';
+  el.innerHTML = `<span class="gulir" style="--lh:${getComputedStyle(el).lineHeight}">` + [...b].map((c, i) => {
+    const kelas = (a[i] === ' ' ? ' is-masuk' : '') + (c === ' ' ? ' is-keluar' : '');
+    const ukuran = `--w:${lebar(a[i])}px" data-w="${lebar(c)}`;
+    return isDigit(c) && isDigit(a[i])
+      ? `<span class="gulir-kol${kelas}" style="--p:${posisi(a[i], true)};${ukuran}" data-ke="${posisi(c, false)}">${kolom}</span>`
+      : `<span class="gulir-tanda${kelas}" style="${ukuran}">${c === ' ' ? a[i] : c}</span>`;
+  }).join('') + '</span>';
+  void el.offsetWidth;   // posisi awal tergambar dulu, baru digeser
+  el.querySelectorAll('.gulir > span').forEach(k => {
+    if (k.dataset.ke) k.style.setProperty('--p', k.dataset.ke);
+    k.style.setProperty('--w', k.dataset.w + 'px');
+    k.classList.add('is-jalan');
+  });
+  clearTimeout(el._gulir);
+  el._gulir = setTimeout(() => { el.textContent = akhir; }, 420);
+}
+
+/** Lebar tiap karakter (dalam px) pada font `el`, diukur sekali per jenis font lalu disimpan. */
+const lebarFont = new Map();
+function ukurKarakter(el) {
+  const cs = getComputedStyle(el);
+  const font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+  if (!lebarFont.has(font)) {
+    const ctx = document.createElement('canvas').getContext('2d');
+    ctx.font = font;
+    lebarFont.set(font, new Map());
+    lebarFont.get(font).ctx = ctx;
+  }
+  const simpan = lebarFont.get(font);
+  return c => {
+    if (c === ' ') return 0;
+    if (!simpan.has(c)) simpan.set(c, simpan.ctx.measureText(c).width);
+    return simpan.get(c);
+  };
+}
+
 export function semburkan(tombol) {
   if (!tombol) return;
   tombol.classList.remove('is-burst');
@@ -320,4 +384,15 @@ export function semburkan(tombol) {
   tombol.classList.add('is-burst');
   clearTimeout(tombol._burst);
   tombol._burst = setTimeout(() => tombol.classList.remove('is-burst'), 700);
+}
+
+/**
+ * Tanda hasil cek-in yang tergambar sendiri: lingkaran lalu centang (ok), tanda seru (warn), atau
+ * silang (bad). Dipakai di pemindai penyelenggara dan di tiket peserta. Gayanya di overlays.css.
+ */
+export function tandaHasil(tone = 'ok') {
+  const isi = tone === 'ok' ? '<path d="M15 25.5l6.5 6.5L33 18.5"/>'
+    : tone === 'warn' ? '<path d="M24 14v12"/><path d="M24 33v.5"/>'
+    : '<path d="M17 17l14 14"/><path d="M31 17L17 31"/>';
+  return `<svg class="tanda-hasil is-${tone}" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21"/>${isi}</svg>`;
 }

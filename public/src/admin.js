@@ -56,21 +56,32 @@ async function muatAntrean() {
   } catch { /* jumlah hanya pelengkap */ }
 }
 
+/** Teks aman dengan tautan yang bisa diklik (mis. akun media sosial di deskripsi pengajuan). */
+const POLA_TAUTAN = /\b(?:https?:\/\/|www\.)[^\s<]+|\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|id|net|org|io|me|art|xyz)\/[^\s<]*/gi;
+const tautkan = teks => escapeHtml(teks || '').replace(POLA_TAUTAN, cocok => {
+  const sisa = cocok.match(/[.,)!?]+$/)?.[0] || '';
+  const url = sisa ? cocok.slice(0, -sisa.length) : cocok;
+  const href = /^https?:/i.test(url) ? url : 'https://' + url;
+  return `<a href="${href}" target="_blank" rel="noopener noreferrer">${url}</a>${sisa}`;
+});
+
 const kelompok = (judul, isi) => isi.length ? `<h2 class="adm-section-label">${judul}</h2><div class="adm-stack">${isi.join('')}</div>` : '';
 
 async function verifikasiHtml() {
   const { pengajuan } = await api('/admin/verifikasi');
   const kartu = v => {
     const [label, nada] = STATUS_VERIF[v.status];
-    return `<article class="adm-case">
+    const tunggu = v.status === 'menunggu';
+    const ditinjau = `Ditinjau ${v.peninjau || '-'}${v.ditinjau_pada ? ' · ' + tanggalJam(v.ditinjau_pada) : ''}`;
+    return `<article class="adm-case${tunggu ? '' : ' is-selesai'}">
     <div class="adm-case-main">
-      <div class="adm-case-head"><div><strong>${escapeHtml(v.nama)}</strong><span class="adm-meta">@${escapeHtml(v.username)} · ${tanggalJam(v.dibuat_pada)}</span></div>${status(label, nada)}</div>
-      <p class="adm-case-text">${escapeHtml(v.deskripsi)}</p>
-      ${v.status === 'menunggu'
+      <div class="adm-case-head"><div><strong>${escapeHtml(v.nama)}</strong><span class="adm-meta">@${escapeHtml(v.username)} · diajukan ${tanggalJam(v.dibuat_pada)}</span></div>${status(label, nada)}</div>
+      <p class="adm-case-text">${tautkan(v.deskripsi)}</p>
+      ${tunggu
         ? `<div class="adm-actions">${button('verif', v.id, 'Setujui', 'button-primary', ' data-keputusan="disetujui"')}${button('verif', v.id, 'Tolak', 'button-secondary', ' data-keputusan="ditolak"')}${button('verif', v.id, 'Tolak permanen', 'adm-danger', ' data-keputusan="ditolak_permanen"')}</div>`
-        : alasan(`Ditinjau ${v.peninjau || '-'}`, v.alasan_tinjauan)}
+        : alasan(ditinjau, v.alasan_tinjauan)}
     </div>
-    <a class="adm-proof" href="${escapeHtml(v.bukti)}" target="_blank" rel="noopener"><img src="${escapeHtml(v.bukti)}" alt="Bukti kegiatan dari @${escapeHtml(v.username)}"><span>Bukti kegiatan ${ikon('buka')}</span></a>
+    <a class="adm-proof" href="${escapeHtml(v.bukti)}" target="_blank" rel="noopener" title="Buka bukti kegiatan"><img src="${escapeHtml(v.bukti)}" alt="Bukti kegiatan dari @${escapeHtml(v.username)}"><span>Bukti kegiatan ${ikon('buka')}</span></a>
   </article>`;
   };
   const menunggu = pengajuan.filter(v => v.status === 'menunggu');
@@ -204,7 +215,7 @@ async function render() {
   const keluar = `<a class="nav-item" href="../">${ikon('kembali')}<span>Kembali ke EventArt</span></a><button type="button" class="nav-item" data-action="keluar">${ikon('keluar')}<span>Keluar</span></button>`;
   root.innerHTML = `<div class="adm">
     <aside class="adm-side">
-      <a class="brand" href="../" aria-label="EventArt beranda"><img class="logo" src="${LOGO}" alt="" width="30" height="30"><span class="brand-word">event<span>art</span></span></a>
+      <a class="brand" href="../" aria-label="EventArt beranda"><img class="logo" src="${LOGO}" alt="" width="30" height="30"><span class="brand-word" aria-hidden="true">vent<span>art</span></span></a>
       <p class="adm-area-label">Area admin</p>
       <nav class="nav-list adm-nav" aria-label="Area admin">${nav}</nav>
       <div class="adm-side-foot">${keluar}<div class="profile-chip adm-me">${avatarHtml(sesi.pengguna)}<span><strong><span class="chip-name">${escapeHtml(sesi.pengguna.nama)}</span>${lencana(sesi.pengguna.peran)}</strong><small>${ROLE_LABEL[sesi.pengguna.peran]}</small></span></div></div>

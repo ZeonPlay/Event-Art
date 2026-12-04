@@ -1,0 +1,25 @@
+# EventArt
+
+> EventArt adalah media sosial untuk acara kreatif di Indonesia. Pengguna bisa menemukan acara, mengikuti kabar dari penyelenggaranya, mendaftar lomba atau stan, membayar lewat QRIS, lalu mendapatkan tiket QR untuk cek-in di lokasi.
+
+## Untuk siapa
+
+- Pengunjung yang mencari acara musik, seni, pop culture, komunitas, dan pasar kreatif.
+- Peserta lomba dan pemilik stan yang ingin mendaftar ke sebuah acara.
+- Penyelenggara acara (komunitas, studio, kampus) yang sudah diverifikasi admin EventArt.
+
+## Cara kerja
+
+1. Temukan acara di Beranda atau Jelajahi, bisa disaring menurut kategori dan provinsi.
+2. Daftar sebagai peserta lomba atau stan dengan mengisi formulir dari penyelenggara.
+3. Bayar lewat QRIS milik penyelenggara dan unggah bukti bayar.
+4. Penyelenggara memeriksa pembayaran secara manual, lalu menyetujui pendaftaran.
+5. Setelah disetujui, tiket QR muncul di menu Tiket saya dan dipindai saat cek-in.
+
+## Kategori acara
+
+Musik, Seni, Pop culture, Komunitas, Pasar kreatif.
+
+## Menjadi penyelenggara
+
+Akun biasa bisa mengajukan verifikasi penyelenggara dengan deskripsi kegiatan, tautan media sosial resmi, dan foto bukti kegiatan. Admin meninjau setiap pengajuan.

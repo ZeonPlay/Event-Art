@@ -44,6 +44,18 @@ a.nav-item { text-decoration: none; }
 .ce-suffix span { flex: none; color: var(--muted); font-size: 13px; }
 
 /* Tombol tambahan berbentuk chip */
+/* Cara masuk: pilihan dua tombol (bebas datang / pakai tiket, gratis / berbayar) */
+.ce-seg { display: inline-flex; width: fit-content; gap: 4px; padding: 4px; margin-bottom: 8px; border-radius: 10px; background: var(--surface-soft); }
+.ce-seg-btn { min-height: 32px; padding: 0 14px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font-size: 14px; font-weight: 500; }
+.ce-seg-btn:hover { color: var(--ink); }
+.ce-seg-btn.on { background: var(--bg); color: var(--ink); box-shadow: 0 0 0 1px var(--line); }
+.ce-type .ce-seg { margin-bottom: 0; }
+.ce-berlaku { display: flex; align-items: flex-start; gap: 10px; margin: 0; }
+.ce-berlaku .material-icon { width: 18px; height: 18px; margin-top: 2px; flex: none; color: var(--muted); }
+.ce-berlaku span { display: grid; gap: 2px; }
+.ce-berlaku strong { font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.ce-berlaku small { color: var(--muted); font-size: 12px; }
+.ce-tiket .field > label { display: block; margin-bottom: 6px; }
 .ce-addons { display: grid; gap: 6px; }
 .ce-addons > div, .ce-suggest > div { display: flex; flex-wrap: wrap; gap: 6px; }
 .ce-chip {

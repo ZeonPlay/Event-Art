@@ -91,3 +91,13 @@ uploads/            berkas unggahan (dibuat otomatis, tidak masuk git)
 ## Sebelum dibuka untuk umum
 
 Sesuai spesifikasi, ini masih Versi 1. Yang belum ada: verifikasi email, lupa kata sandi, email SMTP, dan pembayaran otomatis. Untuk dipasang di server sungguhan, pakai HTTPS lewat reverse proxy (nginx atau Caddy), lalu set `COOKIE_SECURE=1` dan `TRUST_PROXY=1` di `.env`. Kamera untuk scan QR juga hanya jalan di HTTPS atau `localhost`.
+
+## SEO, Google Analytics, dan Google Search
+
+Sudah disiapkan: judul dan deskripsi halaman, pratinjau saat tautan dibagikan (`public/assets/og.png`), data terstruktur schema.org, `/robots.txt`, `/sitemap.xml`, dan `/llms.txt` (ringkasan situs untuk mesin AI seperti ChatGPT dan Perplexity).
+
+Setelah situs online di domain sendiri:
+
+1. Isi `SITE_URL` di `.env` dengan alamat situs, misalnya `https://eventart.id`.
+2. Google Analytics: buat properti GA4 di analytics.google.com, salin Measurement ID (`G-…`) ke `GA_ID` di `.env`, lalu jalankan ulang server. Halaman admin tidak ikut dilacak.
+3. Supaya muncul di Google: buka search.google.com/search-console, tambahkan domain, verifikasi, lalu kirim alamat `https://domainmu/sitemap.xml` di menu Sitemaps.

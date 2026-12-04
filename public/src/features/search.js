@@ -1,11 +1,13 @@
-/** Pencarian: acara difilter di browser, postingan dicari di server. */
+/** Pencarian: acara difilter di browser, postingan dicari di server; akun (diawali @) di cari-akun.js. */
 import { setFeedQuery } from './feed.js';
+import { kosongkanCariAkun, modeAkun } from './cari-akun.js';
 
 let activeFilter = 'all';
 
 export function applySearch() {
   const searchInput = document.getElementById('globalSearch');
-  const query = (searchInput?.value || '').toLowerCase().trim();
+  // Kata kunci diawali @ adalah pencarian akun (cari-akun.js); acara dan postingan tidak ikut difilter.
+  const query = modeAkun(searchInput?.value) ? '' : (searchInput?.value || '').toLowerCase().trim();
   let visibleEvents = 0;
 
   document.querySelectorAll('#exploreEventGrid .xp-card').forEach(card => {
@@ -41,6 +43,7 @@ export function browseCategory(category) {
   const mobileSearch = document.getElementById('mobileExploreSearch');
   if (globalSearch) globalSearch.value = '';
   if (mobileSearch) mobileSearch.value = '';
+  kosongkanCariAkun();
   setActiveFilter(category);
   window.EventArt.navigate('explore');
 }

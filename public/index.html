@@ -4,20 +4,67 @@
   <meta charset="utf-8">
   <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#000000">
-  <meta name="description" content="EventArt — temukan acara kreatif, kenali komunitasnya, dan ikut ambil bagian.">
-  <title>EventArt — Beranda</title>
+  <meta name="theme-color" content="#0c0e13">
+  <title>EventArt — Acara kreatif, lomba, dan tiket QR</title>
+  <meta name="description" content="Temukan acara musik, seni, pop culture, komunitas, dan pasar kreatif di Indonesia. Daftar lomba atau stan, bayar lewat QRIS, lalu dapatkan tiket QR untuk cek-in.">
+  <meta name="robots" content="index, follow, max-image-preview:large">
+  <link rel="canonical" href="%SITUS%/">
+  <link rel="sitemap" type="application/xml" href="/sitemap.xml">
+
+  <!-- Pratinjau saat tautan dibagikan (WhatsApp, Instagram, X, Facebook, LinkedIn) -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="EventArt">
+  <meta property="og:locale" content="id_ID">
+  <meta property="og:url" content="%SITUS%/">
+  <meta property="og:title" content="EventArt — Acara kreatif, lomba, dan tiket QR">
+  <meta property="og:description" content="Temukan acara kreatif di Indonesia, daftar lomba atau stan, bayar lewat QRIS, dan dapatkan tiket QR.">
+  <meta property="og:image" content="%SITUS%/assets/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="EventArt: Mau ke mana akhir pekan ini? Tumpukan poster pasar kreatif, gig, dan lomba gambar dengan tiket QR">
+  <meta name="twitter:card" content="summary_large_image">
+
+  <!-- Data terstruktur: membantu Google dan mesin AI memahami situs ini -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebSite",
+        "@id": "%SITUS%/#website",
+        "url": "%SITUS%/",
+        "name": "EventArt",
+        "inLanguage": "id-ID",
+        "description": "Media sosial untuk acara kreatif di Indonesia: temukan acara, daftar lomba atau stan, bayar lewat QRIS, dapatkan tiket QR, lalu cek-in.",
+        "publisher": { "@id": "%SITUS%/#organization" }
+      },
+      {
+        "@type": "Organization",
+        "@id": "%SITUS%/#organization",
+        "name": "EventArt",
+        "url": "%SITUS%/",
+        "logo": "%SITUS%/assets/logo.svg"
+      }
+    ]
+  }
+  </script>
+  <!--GA-->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles/main.css">
 </head>
 <body>
+  <noscript>
+    <h1>EventArt: acara kreatif, lomba, dan tiket QR</h1>
+    <p>EventArt adalah media sosial untuk acara kreatif di Indonesia, seperti musik, seni, pop culture, komunitas, dan pasar kreatif. Di sini kamu bisa menemukan acara, mengikuti kabar dari penyelenggaranya, mendaftar lomba atau stan, membayar lewat QRIS, lalu mendapatkan tiket QR untuk cek-in di lokasi.</p>
+    <p>Aktifkan JavaScript untuk memakai EventArt.</p>
+  </noscript>
 
   <div class="app-shell">
     <aside class="left-rail">
       <a class="brand" href="#/home" onclick="window.EventArt.navigate('home');return false" aria-label="EventArt beranda">
-        <img class="logo" src="assets/logo.svg" alt="" width="30" height="30"><span class="brand-word">event<span>art</span></span>
+        <img class="logo" src="assets/logo.svg" alt="" width="30" height="30"><span class="brand-word" aria-hidden="true">vent<span>art</span></span>
       </a>
       <nav class="nav-list" aria-label="Navigasi utama">
         <button class="nav-item active" data-nav="home" onclick="window.EventArt.navigate('home')"><svg class="material-icon"><use href="assets/ikon.svg#mi-home"/></svg><span>Beranda</span></button>
@@ -35,7 +82,7 @@
 
     <main class="main-lane">
       <div class="mobile-head">
-        <a class="brand" href="#/home" onclick="window.EventArt.navigate('home');return false"><img class="logo" src="assets/logo.svg" alt="" width="30" height="30"><span class="brand-word">event<span>art</span></span></a>
+        <a class="brand" href="#/home" onclick="window.EventArt.navigate('home');return false" aria-label="EventArt beranda"><img class="logo" src="assets/logo.svg" alt="" width="30" height="30"><span class="brand-word" aria-hidden="true">vent<span>art</span></span></a>
         <div class="mobile-head-actions"><button class="icon-action" id="mobileSearchToggle" aria-label="Cari"><svg class="material-icon"><use href="assets/ikon.svg#mi-search"/></svg></button></div>
       </div>
       <div class="main-inner">
@@ -57,7 +104,8 @@
 
         <section class="page-view" data-view-panel="explore" hidden>
           <header class="page-heading"><h1>Jelajahi acara</h1><p>Temukan kegiatan kreatif dan komunitas di sekitarmu</p></header>
-          <div class="explore-search"><svg class="material-icon"><use href="assets/ikon.svg#mi-search"/></svg><input id="mobileExploreSearch" type="search" placeholder="Cari acara" aria-label="Cari acara"></div>
+          <div class="explore-search"><svg class="material-icon"><use href="assets/ikon.svg#mi-search"/></svg><input id="mobileExploreSearch" type="search" placeholder="Cari acara atau @akun" aria-label="Cari acara, atau akun dengan awalan @"></div>
+          <section class="ak-explore" data-akun-hasil="jelajahi" hidden aria-label="Akun"><p class="ak-head">Akun</p><div class="ak-list"></div></section>
           <div class="category-strip xp-chips" id="categories" role="group" aria-label="Kategori acara">
             <button class="category-button selected" data-filter="all">Semua</button>
             <button class="category-button" data-filter="musik">Musik</button>
@@ -118,7 +166,8 @@
     <aside class="right-rail" aria-label="Pencarian dan penemuan">
       <form class="search-wrap" id="searchForm" role="search">
         <svg class="material-icon"><use href="assets/ikon.svg#mi-search"/></svg>
-        <input id="globalSearch" type="search" placeholder="Cari acara atau postingan" autocomplete="off" aria-label="Cari acara atau postingan">
+        <input id="globalSearch" type="search" placeholder="Cari acara, postingan, atau @akun" autocomplete="off" aria-label="Cari acara dan postingan, atau akun dengan awalan @" role="combobox" aria-controls="akunList" aria-autocomplete="list" aria-expanded="false">
+        <div class="ak-pop" id="akunPop" data-akun-hasil="kolom" hidden><p class="ak-head">Akun</p><div class="ak-list" id="akunList" role="listbox" aria-label="Akun"></div></div>
       </form>
       <section class="right-block">
         <div class="right-title"><h3>Acara mendatang</h3><button onclick="window.EventArt.navigate('explore')">Lihat semua</button></div>
@@ -127,10 +176,11 @@
       <section class="right-block">
         <div class="right-title"><h3>Jelajahi kategori</h3></div>
         <div class="topic-list">
-          <button class="topic-item" onclick="window.EventArt.browseCategory('musik')"><span>Musik</span></button>
-          <button class="topic-item" onclick="window.EventArt.browseCategory('pop')"><span>Pop culture</span></button>
-          <button class="topic-item" onclick="window.EventArt.browseCategory('seni')"><span>Seni dan ilustrasi</span></button>
-          <button class="topic-item" onclick="window.EventArt.browseCategory('pasar')"><span>Pasar kreatif</span></button>
+          <button class="topic-item st-musik" onclick="window.EventArt.browseCategory('musik')"><span>Musik</span></button>
+          <button class="topic-item st-pop" onclick="window.EventArt.browseCategory('pop')"><span>Pop culture</span></button>
+          <button class="topic-item st-seni" onclick="window.EventArt.browseCategory('seni')"><span>Seni dan ilustrasi</span></button>
+          <button class="topic-item st-komunitas" onclick="window.EventArt.browseCategory('komunitas')"><span>Komunitas</span></button>
+          <button class="topic-item st-pasar" onclick="window.EventArt.browseCategory('pasar')"><span>Pasar kreatif</span></button>
         </div>
       </section>
       <div class="right-footnote">Tentang EventArt · Panduan komunitas · Privasi<br>© 2026 EventArt</div>
@@ -153,7 +203,7 @@
       <div class="pc-row">
         <span class="avatar a4" data-user-initials aria-hidden="true">AS</span>
         <div class="pc-main">
-          <div class="pc-who"><strong data-user-name>Ara Saturn</strong><span class="pc-audience"><svg class="material-icon" aria-hidden="true"><use href="assets/ikon.svg#mi-public"/></svg>Publik</span></div>
+          <div class="pc-who"><strong data-user-name>Ara Saturn</strong></div>
           <label class="visually-hidden" for="postText">Isi postingan</label>
           <textarea id="postText" rows="3" maxlength="2000" placeholder="Apa yang ingin kamu bagikan?" required></textarea>
           <div class="pc-media" id="postMedia" hidden><img id="postPreview" alt="Pratinjau foto"><button class="pc-media-remove" type="button" id="postPhotoRemove" aria-label="Hapus foto"><svg class="material-icon" aria-hidden="true"><use href="assets/ikon.svg#mi-close"/></svg></button></div>

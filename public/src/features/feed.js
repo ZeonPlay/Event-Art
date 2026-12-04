@@ -1,7 +1,7 @@
 /** Beranda, kartu postingan, detail postingan, komentar, suka, simpan, ikuti, blokir, laporan. */
 import { api, kirim, hapus } from '../core/api.js';
 import { sesi, adalahSaya, adalahAdmin } from '../core/store.js';
-import { escapeHtml, icon, lencana, actionIcon, createElement, toast, askReason, confirmDialog, mediaStyle, avatarHtml, tutupDenganKembali, skalaLayar, semburkan, simpanGulir } from '../core/dom.js';
+import { escapeHtml, icon, lencana, actionIcon, createElement, toast, askReason, confirmDialog, mediaStyle, avatarHtml, tutupDenganKembali, skalaLayar, semburkan, gulirAngka, simpanGulir } from '../core/dom.js';
 import { relatif } from '../core/waktu.js';
 import { inlineEventCard } from './events.js';
 import { requireLogin } from './auth.js';
@@ -70,16 +70,44 @@ export function postCard(post) {
 
 /* ---------- Aksi ---------- */
 
-async function toggleFollow(post) {
+const TANDA_IKUTI = '<svg class="f-cek" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg>';
+
+/** Ubah tombol Ikuti di tempat (tidak dibuat ulang) supaya perpindahannya bisa dianimasikan.
+ *  Dipakai di postingan (.s-follow) dan di profil (.profile-action); keduanya berkelas .ikuti. */
+export function setelTombolIkuti(tombol, ikut, animasi = false) {
+  tombol.classList.toggle('is-on', ikut);
+  tombol.setAttribute('aria-pressed', String(ikut));
+  tombol.innerHTML = ikut ? `${TANDA_IKUTI}<span>Mengikuti</span>` : '<span>Ikuti</span>';
+  if (animasi) {
+    tombol.classList.remove('is-pop');
+    void tombol.offsetWidth;   // mulai ulang animasi kalau diklik cepat berkali-kali
+    tombol.classList.add('is-pop');
+  }
+}
+
+const sedangIkuti = new Set();
+
+/** Tombol langsung berubah (optimis), lalu dikirim ke server; kalau gagal, dikembalikan. */
+async function toggleFollow(post, tombol) {
   if (!requireLogin('Masuk dulu untuk mengikuti akun.')) return;
   const author = post.penulis.id;
+  if (sedangIkuti.has(author)) return;
   const following = post.mengikuti_penulis;
+  const setel = (ikut, animasi) => {
+    postIndex.forEach(item => { if (item.penulis.id === author) item.mengikuti_penulis = ikut; });
+    document.querySelectorAll(`.post[data-author-id="${author}"] .s-follow`)
+      .forEach(btn => setelTombolIkuti(btn, ikut, animasi && btn === tombol));
+  };
+  setel(!following, true);
+  sedangIkuti.add(author);
   try {
     await (following ? hapus : kirim)(`/pengguna/${author}/ikuti`);
-  } catch (error) { return toast(error.message); }
-  postIndex.forEach(item => { if (item.penulis.id === author) item.mengikuti_penulis = !following; });
-  redecorateAll();
-  toast(following ? 'Berhenti mengikuti' : 'Mengikuti ' + post.penulis.nama);
+  } catch (error) {
+    setel(following, false);
+    toast(error.message);
+  } finally {
+    sedangIkuti.delete(author);
+  }
 }
 
 /** Hapus permanen. Penulis cukup konfirmasi; admin wajib memberi alasan (masuk log moderasi). */
@@ -124,6 +152,8 @@ async function blockAccount(post) {
   else window.EventArt.refresh();
 }
 
+const labelSuka = n => n ? n.toLocaleString('id-ID') : '';   // 0 suka = tanpa angka
+
 const sedangDiproses = new Set();   // "idPostingan:kunci" yang permintaannya belum selesai
 
 async function toggleFlag(post, key) {
@@ -134,8 +164,12 @@ async function toggleFlag(post, key) {
   const on = post[key];
   const setel = nyala => {
     post[key] = nyala;
-    if (key === 'disukai') post.jumlah_suka += nyala ? 1 : -1;
+    if (key !== 'disukai') return redecorateAll();
+    const dari = post.jumlah_suka;
+    post.jumlah_suka += nyala ? 1 : -1;
     redecorateAll();
+    document.querySelectorAll(`.post[data-post-id="${post.id}"] [data-act="heart"] span`)
+      .forEach(angka => gulirAngka(angka, dari, post.jumlah_suka, labelSuka(post.jumlah_suka)));
   };
   // Langsung perbarui tampilan (dan animasinya), lalu kembalikan kalau server menolak.
   setel(!on);
@@ -170,9 +204,11 @@ export function decoratePost(postElement) {
   const more = postElement.querySelector('.more-btn');
 
   if (!adalahSaya(post.penulis.id) && more) {
-    const follow = createElement('button', 's-add s-follow', post.mengikuti_penulis ? 'Mengikuti' : 'Ikuti');
+    const follow = createElement('button', 's-add s-follow ikuti');
     follow.type = 'button';
-    follow.addEventListener('click', () => toggleFollow(post));
+    setelTombolIkuti(follow, !!post.mengikuti_penulis);
+    // stopPropagation: isi tombol diganti saat diklik, jadi klik jangan sampai dianggap klik postingan
+    follow.addEventListener('click', event => { event.stopPropagation(); toggleFollow(post, follow); });
     more.before(follow);
   }
   const block = postElement.querySelector('[data-block]');
@@ -190,7 +226,7 @@ export function decoratePost(postElement) {
     button.addEventListener('click', () => { if (name === 'chat' || name === 'share') semburkan(button); callback(); });
     bar.append(button);
   };
-  addAction('heart', post.jumlah_suka ? post.jumlah_suka.toLocaleString('id-ID') : '', 'Suka', post.disukai, () => toggleFlag(post, 'disukai'));
+  addAction('heart', labelSuka(post.jumlah_suka), 'Suka', post.disukai, () => toggleFlag(post, 'disukai'));
   addAction('chat', post.jumlah_komentar || '', 'Komentar', false, () => openPost(post.id));
   addAction('share', '', 'Bagikan', false, () => sharePost(post.id));
   addAction('mark', '', 'Simpan', post.disimpan, () => toggleFlag(post, 'disimpan'));
@@ -576,6 +612,7 @@ function renderComments(list, comments, post) {
       comment.disukai = !on;
       comment.jumlah_suka += on ? -1 : 1;
       rerender();
+      gulirAngka(list.querySelector(`[data-cid="${comment.id}"] .c-like span`), comment.jumlah_suka + (on ? 1 : -1), comment.jumlah_suka, labelSuka(comment.jumlah_suka));
       if (!on) semburkan(list.querySelector(`[data-cid="${comment.id}"] .c-like`));
       try {
         await (on ? hapus : kirim)(`/komentar/${comment.id}/suka`);
@@ -583,6 +620,7 @@ function renderComments(list, comments, post) {
         comment.disukai = on;
         comment.jumlah_suka += on ? 1 : -1;
         rerender();
+        gulirAngka(list.querySelector(`[data-cid="${comment.id}"] .c-like span`), comment.jumlah_suka + (on ? -1 : 1), comment.jumlah_suka, labelSuka(comment.jumlah_suka));
         toast(error.message);
       }
     });

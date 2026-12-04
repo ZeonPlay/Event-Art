@@ -209,6 +209,25 @@ function initialiseSearch() {
   initialiseCariAkun();
 }
 
+/** Stiker kategori di kolom kanan: miring 3D mengikuti posisi kursor (hanya untuk mouse). */
+function aturStiker3d() {
+  const daftar = document.querySelector('.topic-list');
+  if (!daftar || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  daftar.addEventListener('pointermove', event => {
+    const stiker = event.target.closest('.topic-item');
+    if (!stiker || event.pointerType !== 'mouse') return;
+    const kotak = stiker.getBoundingClientRect();
+    const x = (event.clientX - kotak.left) / kotak.width;    // 0 (kiri) .. 1 (kanan)
+    const y = (event.clientY - kotak.top) / kotak.height;    // 0 (atas) .. 1 (bawah)
+    stiker.style.setProperty('--ry', `${(x - .5) * 36}deg`);
+    stiker.style.setProperty('--rx', `${(.5 - y) * 50}deg`);
+  });
+  daftar.addEventListener('pointerout', event => {
+    const stiker = event.target.closest('.topic-item');
+    if (stiker && !stiker.contains(event.relatedTarget)) ['--rx', '--ry'].forEach(v => stiker.style.removeProperty(v));
+  });
+}
+
 function initialiseStaticControls() {
   document.getElementById('desktopThemeToggle')?.addEventListener('click', toggleTheme);
   document.getElementById('mobileSearchToggle')?.addEventListener('click', () => {
@@ -254,6 +273,7 @@ async function initialise() {
   initialiseForms();
   initialiseSearch();
   initialiseStaticControls();
+  aturStiker3d();
 
   try {
     await Promise.all([muatSesi(), muatKategori()]);

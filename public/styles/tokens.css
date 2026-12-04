@@ -2,22 +2,31 @@
 :root {
   --media-tinggi: 510px;   /* tinggi maksimal foto postingan & poster, sama di HP dan PC */
   color-scheme: dark;
-  --bg: #000;
-  --surface: #0b0d10;
-  --surface-soft: #16181c;
-  --ink: #f1f3f5;
-  --muted: #8b949e;
-  --subtle: #77818d;
-  --line: #2f3336;
-  --brand: #7893ff;
-  --brand-solid: #3155d9;
-  --brand-soft: rgba(49, 85, 217, .18);
+  /* Netral gelap sedikit bertinta biru (bukan hitam pekat), satu keluarga dengan aksen kobalt */
+  --bg: #0c0e13;
+  --surface: #13161d;
+  --surface-soft: #1b1f28;
+  --ink: #eef0f5;
+  --muted: #a3a9b8;
+  --subtle: #828a9c;
+  --line: #262b36;
+  /* Aksen tunggal: biru kobalt jernih (bukan lavender). --brand untuk teks/ikon, --brand-solid untuk isian bertulisan putih */
+  --brand: #5c9bff;
+  --brand-solid: #1f5fd6;
+  --brand-soft: rgba(92, 155, 255, .16);
   --highlight: #ff7b57;
   --highlight-soft: rgba(241, 100, 62, .15);
   --success: #65bd91;
   --danger: #e47a80;
   --like: #f4407a;
   --font: "Poppins", Inter, ui-sans-serif, system-ui, sans-serif;
+  /* Warna stiker kategori (Jelajahi kategori di kolom kanan): cerah seperti stiker cetak, selalu dengan tinta gelap di atasnya */
+  --st-ink: #1a1512;
+  --st-musik: #ff8fc0;
+  --st-seni: #7fd9a0;
+  --st-pop: #ffd24d;
+  --st-komunitas: #8ec5ff;
+  --st-pasar: #ffa970;
   --layout-width: 1340px;
   --side-width: 224px;
   --feed-width: 640px;
@@ -35,9 +44,9 @@
   --muted: #4d5b67;
   --subtle: #66737f;
   --line: #bcc7cf;   /* garis tepi cukup tegas di atas putih */
-  --brand: #3155d9;
-  --brand-solid: #3155d9;
-  --brand-soft: #e9edff;
+  --brand: #1f5fd6;
+  --brand-solid: #1f5fd6;
+  --brand-soft: #e6efff;
   --highlight: #c2410c;   /* oranye cukup gelap untuk teks kecil di atas putih */
   --highlight-soft: #ffede4;
   --success: #257452;

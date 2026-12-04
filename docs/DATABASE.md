@@ -11,14 +11,14 @@ Ada **22 tabel** dalam 5 kelompok.
 | Tabel | Untuk apa | Dipakai di fitur (dummy) |
 |---|---|---|
 | **Akun** | | |
-| `pengguna` | data akun dan perannya | Profil, Edit profil (termasuk foto profil), pilihan peran di dummy, area admin → Akun |
+| `pengguna` | data akun dan perannya | Profil, Edit profil (termasuk foto profil), cari akun (kolom cari), pilihan peran di dummy, area admin → Akun |
 | `sesi` | login yang sedang aktif | Masuk / keluar (pengganti tombol "Khusus dummy") |
 | `pengajuan_verifikasi` | permintaan jadi Penyelenggara | Profil → Ajukan verifikasi; admin → Verifikasi |
 | **Acara** | | |
 | `kategori` | Musik, Seni, Pop culture, Komunitas, Pasar kreatif | Tab Jelajahi, "Jelajahi kategori", formulir Buat acara, label topik postingan |
 | `provinsi`, `kota` | lokasi acara | Isian Provinsi dan Kota di formulir Buat acara |
 | `acara` | acara yang diterbitkan | Jelajahi, detail acara, Penyelenggara → Buat acara, Batalkan, Hapus |
-| `jenis_pendaftaran` | lomba/stan dalam satu acara | Buat acara → Jenis pendaftaran (biaya, kuota, jam kegiatan, QRIS, batas tutup), tombol Tutup pendaftaran dan Ubah jam |
+| `jenis_pendaftaran` | tiket masuk dan lomba/stan dalam satu acara | Buat acara → Cara masuk "Pakai tiket" (disimpan sebagai jenis bernama "Tiket masuk", jam ikut jam acara) dan Lomba atau stan (biaya, kuota, jam kegiatan, QRIS, batas tutup), tombol Tutup pendaftaran dan Ubah jam |
 | `pertanyaan` | isian tambahan formulir daftar | Buat acara → Tambah pertanyaan (teks, angka, pilihan, checkbox, file) |
 | `opsi_pertanyaan` | pilihan untuk pertanyaan bertipe "pilihan" | Isian "Pilihan" di Buat acara |
 | **Pendaftaran** | | |

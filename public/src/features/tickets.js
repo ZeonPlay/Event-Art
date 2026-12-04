@@ -1,8 +1,8 @@
 /** Halaman "Tiket saya": semua pendaftaran akun ini beserta tiketnya. */
 import { api } from '../core/api.js';
 import { sesi } from '../core/store.js';
-import { escapeHtml, toast, icon, tutupDenganKembali } from '../core/dom.js';
-import { formatAcara, rupiah, tanggalJam, rentangJam } from '../core/waktu.js';
+import { escapeHtml, toast, icon, tutupDenganKembali, tandaHasil } from '../core/dom.js';
+import { formatAcara, rupiah, tanggalJam, rentangJam, jam } from '../core/waktu.js';
 
 /** Label dan warna status, digabung dari status pendaftaran dan status tiket. */
 function keadaan(item) {
@@ -109,7 +109,7 @@ function openQrZoom(item) {
     <div class="qr-zoom-card${dead ? ' is-dead' : ''}">
       <strong>${escapeHtml(item.acara.judul)}</strong>
       <span>${escapeHtml(item.nama_tampil)} · ${escapeHtml(item.jenis)}</span>
-      <img src="${qrSrc(item.tiket.kode)}" alt="QR tiket ${escapeHtml(item.tiket.kode)}">
+      <span class="qr-zoom-qr"><img src="${qrSrc(item.tiket.kode)}" alt="QR tiket ${escapeHtml(item.tiket.kode)}"></span>
       <code>${escapeHtml(item.tiket.kode)}</code>
       ${dead ? `<em>${item.tiket.status === 'hangus' ? 'Tiket hangus' : 'Tiket sudah dipakai'}</em>` : ''}
     </div>
@@ -127,6 +127,7 @@ function openQrZoom(item) {
   document.addEventListener('keydown', onKey, true);
   document.body.append(overlay);
   overlay.querySelector('.qr-zoom-close').focus();
+  pantauCekin(item);
 }
 
 function openTicket(item) {
@@ -158,4 +159,53 @@ function openTicket(item) {
   backdrop.addEventListener('click', event => { if (event.target === backdrop) backdrop.remove(); });
   document.body.append(backdrop);
   backdrop.querySelector('.tk-close').focus();
+  pantauCekin(item);
+}
+
+/* ---------- Realtime: QR yang sedang ditunjukkan langsung berubah saat dipindai ---------- */
+
+let pantauan = null;   // { id, timer }
+
+/**
+ * Selama QR tiket yang masih berlaku terbuka (detail tiket atau QR besar), tanyakan statusnya
+ * ke server tiap 3 detik. Begitu penyelenggara memindainya, tanda centang muncul di atas QR.
+ * Berhenti sendiri saat QR ditutup.
+ */
+function pantauCekin(item) {
+  if (item.tiket?.status !== 'valid' || pantauan?.id === item.id) return;
+  clearInterval(pantauan?.timer);
+  const masihTerbuka = () => document.querySelector(`#ticketModal [data-id="${item.id}"], #qrZoom`);
+  const cek = async () => {
+    if (!masihTerbuka()) { clearInterval(pantauan?.timer); pantauan = null; return; }
+    if (document.hidden) return;
+    try {
+      const baru = (await api('/saya/pendaftaran')).pendaftaran.find(entry => entry.id === item.id);
+      if (!baru?.tiket || baru.tiket.status === 'valid') return;
+      clearInterval(pantauan?.timer);
+      pantauan = null;
+      item.tiket = baru.tiket;
+      tandaiTerpakai(item);
+      renderTickets();   // daftar di belakangnya ikut berubah
+    } catch { /* coba lagi di putaran berikutnya */ }
+  };
+  pantauan = { id: item.id, timer: setInterval(cek, 3000) };
+}
+
+/** Tampilkan hasil cek-in di atas QR yang sedang terbuka. */
+function tandaiTerpakai(item) {
+  const sudah = item.tiket.status === 'terpakai';
+  const tone = sudah ? 'ok' : 'bad';
+  const judul = sudah ? 'Cek-in berhasil' : 'Tiket hangus';
+  const keterangan = sudah && item.tiket.cekin_pada ? `Pukul ${jam(item.tiket.cekin_pada)}` : '';
+  const sampul = `<span class="tk-cekin">${tandaHasil(tone)}<strong>${judul}</strong>${keterangan ? `<small>${keterangan}</small>` : ''}</span>`;
+  document.querySelectorAll('#ticketModal .tk-qrwrap, #qrZoom .qr-zoom-qr').forEach(wadah => {
+    wadah.classList.add('is-dead');
+    wadah.querySelector('.tk-cekin')?.remove();
+    wadah.insertAdjacentHTML('beforeend', sampul);
+  });
+  const catatan = document.querySelector('#ticketModal .tk-note');
+  if (catatan) catatan.textContent = sudah ? `Sudah dipakai untuk cek-in ${tanggalJam(item.tiket.cekin_pada)}` : 'Tiket hangus dan tidak bisa dipakai';
+  const status = document.querySelector('#ticketModal dd .tk-status');
+  if (status) status.outerHTML = statusHtml(item);
+  navigator.vibrate?.(sudah ? 120 : [60, 60, 60]);
 }
