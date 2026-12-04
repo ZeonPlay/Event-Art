@@ -1,6 +1,8 @@
 node_modules/
 .env
 uploads/
+# Salinan kerja branch gh-pages (dibuat oleh npm run online)
+.gh-pages/
 
 # Ekspor database lokal: berisi email dan hash kata sandi akun, jangan di-push
 database/eventart.sql

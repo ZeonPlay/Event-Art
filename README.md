@@ -103,3 +103,14 @@ Setelah situs online di domain sendiri:
 1. Isi `SITE_URL` di `.env` dengan alamat situs, misalnya `https://eventart.id`.
 2. Google Analytics: buat properti GA4 di analytics.google.com, salin Measurement ID (`G-…`) ke `GA_ID` di `.env`, lalu jalankan ulang server. Halaman admin tidak ikut dilacak.
 3. Supaya muncul di Google: buka search.google.com/search-console, tambahkan domain, verifikasi, lalu kirim alamat `https://domainmu/sitemap.xml` di menu Sitemaps.
+
+## Online-kan dari laptop (gratis)
+
+Pakai Cloudflare Tunnel. Link tetap yang dibagikan ke orang lain: **https://zeonplay.github.io/Event-Art/**. Halaman itu (branch `gh-pages`) otomatis mengarah ke alamat tunnel yang sedang aktif.
+
+```bash
+npm start          # terminal 1: server EventArt
+npm run online     # terminal 2: tunnel + perbarui link tetap
+```
+
+Tekan Ctrl+C di terminal 2 untuk mematikan; link tetap berganti menjadi halaman "EventArt sedang offline". Di `.env`, isi `COOKIE_SECURE=1` dan `TRUST_PROXY=1`. Website hanya bisa dibuka selama laptop menyala dan kedua perintah itu berjalan.

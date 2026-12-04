@@ -12,7 +12,8 @@
     "dev": "node --env-file-if-exists=.env --watch server/index.js",
     "db:siapkan": "node --env-file-if-exists=.env scripts/siapkan-db.js",
     "db:contoh": "node --env-file-if-exists=.env scripts/data-contoh.js",
-    "super-admin": "node --env-file-if-exists=.env scripts/super-admin.js"
+    "super-admin": "node --env-file-if-exists=.env scripts/super-admin.js",
+    "online": "bash scripts/online.sh"
   },
   "dependencies": {
     "express": "^5.3.0",
