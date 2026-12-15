@@ -153,7 +153,6 @@
 .adm-gate-card h1 { font-size: 21px; line-height: 1.3; font-weight: 600; }
 .adm-gate-card p { color: var(--muted); }
 
-.adm-mobile-foot { display: none; gap: 8px; margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--adm-line); }
 
 /* ---------- Layar kecil ---------- */
 @media (max-width: 1024px) {
@@ -241,8 +240,6 @@
 
   .adm-search { max-width: none; }
   .adm-pick li { flex-wrap: wrap; }
-  .adm-mobile-foot { display: flex; }
-  .adm-mobile-foot .nav-item { width: auto; color: var(--danger); }
 }
 
 /* Jadikan admin: hasil pencarian akun */

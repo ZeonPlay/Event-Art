@@ -4,7 +4,7 @@ import { sesi, muatSesi, ROLE_LABEL, adalahAdmin } from './core/store.js';
 import { escapeHtml, toast, askReason, icon, LOGO, lencana, avatarHtml, fitScreen } from './core/dom.js';
 import { kerangka } from './core/kerangka.js';
 import { tanggalJam } from './core/waktu.js';
-import { openAuth, openGantiSandi, handleSessionError, logout } from './features/auth.js';
+import { openAuth, openGantiSandi, handleSessionError } from './features/auth.js';
 
 aturPenanganSesi(handleSessionError);
 try {
@@ -25,7 +25,7 @@ let cariCalon = '';
 /** Nama ikon di sprite assets/ikon.svg untuk tiap kunci admin. */
 const IKON_ADMIN = {
   verifikasi: 'check-circle', laporan: 'report', akun: 'group', log: 'history', admin: 'shield',
-  kembali: 'arrow-back', keluar: 'logout', cari: 'search', buka: 'open-new'
+  kembali: 'arrow-back', cari: 'search', buka: 'open-new'
 };
 const ikon = nama => icon(IKON_ADMIN[nama] || nama, 'material-icon ico');
 const button = (action, id, label, style = 'button-secondary', extra = '') =>
@@ -200,19 +200,18 @@ function gambar(isi) {
   const nav = Object.entries(TABS)
     .filter(([key]) => key !== 'admin' || sesi.pengguna.peran === 'super_admin')
     .map(([key, [label, , , pendek]]) => `<button type="button" class="nav-item${tab === key ? ' active' : ''}" data-action="tab" data-id="${key}"${tab === key ? ' aria-current="page"' : ''}>${ikon(key)}<span>${label}</span>${pendek ? `<span class="adm-nav-pendek" aria-hidden="true">${pendek}</span>` : ''}${antrean[key] ? `<small class="adm-count" aria-label="${antrean[key]} belum ditangani">${antrean[key]}</small>` : ''}</button>`).join('');
-  const keluar = `<a class="nav-item" href="../">${ikon('kembali')}<span>Kembali ke EventArt</span></a><button type="button" class="nav-item" data-action="keluar">${ikon('keluar')}<span>Keluar</span></button>`;
+  const tautanKembali = `<a class="nav-item" href="../">${ikon('kembali')}<span>Kembali ke EventArt</span></a>`;
   root.innerHTML = `<div class="adm">
     <aside class="adm-side">
       <a class="brand" href="../" aria-label="EventArt beranda"><img class="logo" src="${LOGO}" alt="" width="30" height="30"><span class="brand-word" aria-hidden="true">vent<span>art</span></span></a>
       <p class="adm-area-label">Area admin</p>
       <a class="adm-back" href="../">${ikon('kembali')}<span>EventArt</span></a>
       <nav class="nav-list adm-nav" aria-label="Area admin">${nav}</nav>
-      <div class="adm-side-foot">${keluar}<div class="profile-chip adm-me">${avatarHtml(sesi.pengguna)}<span><strong><span class="chip-name">${escapeHtml(sesi.pengguna.nama)}</span>${lencana(sesi.pengguna.peran)}</strong><small>${ROLE_LABEL[sesi.pengguna.peran]}</small></span></div></div>
+      <div class="adm-side-foot">${tautanKembali}<div class="profile-chip adm-me">${avatarHtml(sesi.pengguna)}<span><strong><span class="chip-name">${escapeHtml(sesi.pengguna.nama)}</span>${lencana(sesi.pengguna.peran)}</strong><small>${ROLE_LABEL[sesi.pengguna.peran]}</small></span></div></div>
     </aside>
     <main class="adm-main"><div class="adm-main-inner" id="adminMain">
       <header class="adm-page-head"><div><h1>${TABS[tab][1]}</h1>${isi.sub ? `<p>${escapeHtml(isi.sub)}</p>` : ''}</div></header>
       ${isi.html}
-      <div class="adm-mobile-foot"><button type="button" class="nav-item" data-action="keluar">${ikon('keluar')}<span>Keluar dari akun</span></button></div>
     </div></main>
   </div>`;
 }
@@ -248,7 +247,6 @@ root.addEventListener('click', async event => {
   if (!element) return;
   const { action, id } = element.dataset;
   if (action === 'masuk') return openAuth('masuk');
-  if (action === 'keluar') return logout();
   if (action === 'tab') { tab = id; await render(); return window.scrollTo(0, 0); }
 
   const reason = await askReason({ title: element.textContent, confirmLabel: element.textContent });
