@@ -1,13 +1,14 @@
 /**
  * Bentuk alamat profil dan postingan. Dipakai browser dan server (server/pratinjau.js), jadi tidak boleh memakai DOM.
  *   /@zeon                        profil
- *   /@zeon/pasar-kreatif-62       postingan; yang menentukan hanya nomor di belakang, sisanya supaya mudah dibaca
+ *   /@zeon/62                     postingan
+ *   /@zeon/pasar-kreatif-62       postingan acara; yang menentukan hanya nomor di belakang, judulnya supaya mudah dibaca
  */
-const PANJANG_SLUG = 50;
+const PANJANG_SLUG = 30;
 
 /** "Pasar Kreatif: Édisi 2!" -> "pasar-kreatif-edisi-2", dipotong di batas kata. */
 export function slug(teks) {
-  const utuh = String(teks || '').replace(/https?:\/\/\S+/g, ' ').normalize('NFKD').replace(/[̀-ͯ]/g, '')
+  const utuh = String(teks || '').normalize('NFKD').replace(/[̀-ͯ]/g, '')
     .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   if (utuh.length <= PANJANG_SLUG) return utuh;
   const potong = utuh.slice(0, PANJANG_SLUG + 1);
@@ -18,7 +19,7 @@ export const alamatProfil = username => `/@${username}`;
 
 /** `post`: bentuk dari petaPostingan (server/kueri.js). */
 export function alamatPostingan(post) {
-  const judul = slug(post.acara?.judul || post.isi);
+  const judul = slug(post.acara?.judul);   // caption postingan biasa tidak dipakai: bukan judul, dan bisa panjang
   return `${alamatProfil(post.penulis.username)}/${judul ? judul + '-' : ''}${post.id}`;
 }
 

@@ -19,7 +19,7 @@ Catatan apa saja yang sudah dikerjakan, dari yang terbaru. Tambahkan bagian baru
 ## 15 Desember 2026
 
 ### Tautan yang mudah dibaca dan pratinjau per tautan
-- Profil sekarang `/@zeon`, postingan `/@username/judul-62`, halaman lain `/explore`, `/settings`, dan seterusnya, tanpa `#`. Bentuknya diatur di `public/src/core/alamat.js`.
+- Profil sekarang `/@zeon`, postingan `/@username/62`, acara `/@username/judul-acara-62` (judul maksimal 30 huruf), halaman lain `/explore`, `/settings`, dan seterusnya, tanpa `#`. Bentuknya diatur di `public/src/core/alamat.js`.
 - Saat dibagikan, pratinjau profil memakai nama, bio, dan fotonya; pratinjau postingan dan acara memakai isi, tanggal, dan gambarnya (`server/pratinjau.js`).
 - Tautan lama (`/#/post/62`, `/#/u/zeon`) tetap bisa dibuka dan beralih sendiri ke bentuk baru.
 

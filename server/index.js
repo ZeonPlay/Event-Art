@@ -75,7 +75,7 @@ async function kirimAplikasi(req, res, pratinjau) {
 app.get(['/', '/index.html', /^\/(home|explore|tickets|profile|settings|blokir|tentang|panduan|privasi)\/?$/, /^\/organizer(\/\d+(\/(pendaftar|cekin|pengaturan))?)?\/?$/],
   (req, res) => kirimAplikasi(req, res));
 
-// Profil (/@zeon) dan postingan (/@zeon/judul-62, /post/62).
+// Profil (/@zeon) dan postingan (/@zeon/62, /@zeon/judul-acara-62, /post/62).
 app.get(/^\/(@|%40|post\/)/i, async (req, res, next) => {
   const alamat = req.path.replace(/^\/%40/, '/@');   // sebagian aplikasi menulis @ sebagai %40
   const id = idPostingan(alamat), username = usernameProfil(alamat);
