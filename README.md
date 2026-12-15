@@ -65,7 +65,7 @@ npm start        # atau: npm run dev (otomatis restart saat file berubah)
 
 Buka `http://localhost:3000`. Area admin ada di `http://localhost:3000/admin/`.
 
-Untuk mencoba tutorial maskot kapan saja: `npm run tutorial` (tutorial penyelenggara: `npm run tutorial -- penyelenggara`, setelah masuk dengan akun penyelenggara). Server dinyalakan dulu kalau belum jalan.
+Untuk mencoba tutorial maskot kapan saja: `npm run tutorial` (tutorial penyelenggara: `npm run tutorial -- penyelenggara`, tutorial admin: `npm run tutorial -- admin`, setelah masuk dengan akunnya). Server dinyalakan dulu kalau belum jalan.
 
 `npm run db:siapkan` **menghapus semua data**. Kalau database sudah berisi akun, perintah ini menolak berjalan kecuali ditambah `-- --ya`.
 

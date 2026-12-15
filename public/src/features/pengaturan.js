@@ -1,6 +1,6 @@
 /** Halaman Pengaturan (/settings) dan daftar akun yang diblokir (/blokir). */
 import { api, hapus } from '../core/api.js';
-import { sesi } from '../core/store.js';
+import { sesi, adalahAdmin } from '../core/store.js';
 import { escapeHtml, icon, createElement, toast, isiAvatar } from '../core/dom.js';
 import { kerangka, gagalMuat } from '../core/kerangka.js';
 import { openProfileEdit } from './profile.js';
@@ -20,6 +20,7 @@ const AKSI = {
   verifikasi: () => window.EventArt.openVerification(),
   tutorial: () => mulaiTutorial('umum'),
   tutorialAcaraku: () => mulaiTutorial('penyelenggara'),
+  tutorialAdmin: () => { location.href = '/admin/?tutorial'; },
   keluar: logout
 };
 
@@ -34,7 +35,8 @@ export function renderPengaturan() {
         + (p.peran === 'pengguna' ? aksi('verifikasi', 'check-circle', 'Jadi penyelenggara') : '')) : '')
     + grup('Tampilan', `<li class="st-row">${ikon('moon')}<span class="st-label" id="stTema">Tema</span><div class="st-pilih" role="radiogroup" aria-labelledby="stTema">${pilihan('dark', 'Gelap')}${pilihan('light', 'Terang')}</div></li>`)
     + grup('Bantuan', aksi('tutorial', 'explore', 'Ulangi tutorial')
-        + (p?.peran === 'penyelenggara' ? aksi('tutorialAcaraku', 'event', 'Tutorial penyelenggara') : ''))
+        + (p?.peran === 'penyelenggara' ? aksi('tutorialAcaraku', 'event', 'Tutorial penyelenggara') : '')
+        + (adalahAdmin() ? aksi('tutorialAdmin', 'shield', 'Tutorial admin') : ''))
     + grup('Tentang', tautan('tentang', 'info', 'Tentang EventArt') + tautan('panduan', 'group', 'Panduan komunitas') + tautan('privasi', 'shield', 'Kebijakan privasi'))
     + (p ? `<div class="st-akhir"><button class="st-keluar" type="button" data-aksi="keluar">${icon('logout')}Keluar</button></div>`
       : '<div class="st-akhir st-tamu"><button class="button-secondary" type="button" data-auth-open="daftar">Daftar</button><button class="button-primary" type="button" data-auth-open="masuk">Masuk</button></div>');

@@ -5,6 +5,7 @@ import { escapeHtml, toast, askReason, icon, LOGO, lencana, avatarHtml, fitScree
 import { kerangka } from './core/kerangka.js';
 import { tanggalJam } from './core/waktu.js';
 import { openAuth, openGantiSandi, handleSessionError } from './features/auth.js';
+import { pasangTutorialAdmin } from './features/tutorial-admin.js';
 
 aturPenanganSesi(handleSessionError);
 try {
@@ -282,4 +283,5 @@ try {
 } catch (error) {
   toast(error.message);
 }
-render();
+await render();
+if (adalahAdmin() && !sesi.pengguna.wajib_ganti_sandi) pasangTutorialAdmin();

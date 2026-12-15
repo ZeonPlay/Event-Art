@@ -21,8 +21,9 @@ Catatan apa saja yang sudah dikerjakan, dari yang terbaru. Tambahkan bagian baru
 ### Tutorial yang dipandu maskot
 - Saat pertama kali membuka Beranda, maskot EventArt (ikon situs dengan dua tangan bulat, tanpa wajah) mengajak keliling: Beranda, Jelajahi, detail acara, cara bayar QRIS, Tiket, dan Profil. Layar digelapkan kecuali bagian yang dibahas, dan di langkah "tekan" hanya tombol yang ditunjuk yang bisa ditekan.
 - Penyelenggara mendapat tutorial kedua saat pertama kali membuka Acaraku.
+- Admin mendapat tutorial saat pertama kali membuka Area admin: Verifikasi, Laporan, Akun, Log moderasi, dan (khusus Super Admin) menu Admin. Tombol tindakan hanya disorot, tidak bisa tertekan.
 - Bisa dilewati kapan saja dan diulang dari Pengaturan. Orang yang datang dari tautan postingan atau profil tidak diganggu sampai mereka membuka Beranda.
-- Isi langkahnya di `public/src/features/tutorial.js`, emosi maskotnya di `public/src/features/maskot.js`. Mencobanya: `npm run tutorial`.
+- Isi langkahnya di `public/src/features/tutorial.js` dan `tutorial-admin.js`, mesinnya di `pemandu.js`, emosi maskotnya di `public/src/features/maskot.js`. Mencobanya: `npm run tutorial`.
 - "Sudah pernah dilihat" disimpan di browser, bukan di database.
 
 ### Tautan yang mudah dibaca dan pratinjau per tautan
