@@ -20,7 +20,8 @@ export function applySearch() {
   const empty = document.getElementById('eventEmpty');
   const total = document.querySelectorAll('#exploreEventGrid .xp-card').length;
   if (empty) {
-    empty.hidden = !!visibleEvents;
+    // Daftar acara belum ada (kerangka atau gagal dimuat): belum bisa dibilang kosong.
+    empty.hidden = !!visibleEvents || !!document.querySelector('#exploreEventGrid :is(.kerangka, .feed-gagal)');
     const judul = empty.querySelector('h3'), teks = empty.querySelector('p');
     if (judul) judul.textContent = total ? 'Tidak ada acara yang cocok' : 'Belum ada acara mendatang';
     if (teks) teks.textContent = total ? 'Coba kata kunci lain atau pilih kategori Semua.' : 'Acara baru dari penyelenggara akan muncul di sini.';

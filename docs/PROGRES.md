@@ -18,6 +18,11 @@ Catatan apa saja yang sudah dikerjakan, dari yang terbaru. Tambahkan bagian baru
 
 ## 15 Desember 2026
 
+### Ghost loading di semua halaman
+- Kerangka memuat sekarang juga ada di Jelajahi, Acara mendatang, detail acara, detail postingan dan komentar, profil akun lain, Tiket saya, Acaraku, Kelola acara, daftar Mengikuti, Akun yang diblokir, pencarian @akun, dan area admin. Semua bentuknya di `public/src/core/kerangka.js`.
+- Kalau data gagal dimuat, halaman menampilkan "Coba lagi", bukan kosong.
+- Detail acara langsung terbuka saat ditekan, isinya menyusul.
+
 ### Gulir otomatis, kerangka memuat, dan Pengaturan di HP
 - Tombol "Muat lebih banyak" dihapus. Beranda dan profil memuat lanjutannya sendiri saat digulir, dengan kerangka (ghost loading) selama menunggu.
 - Pengaturan di HP memakai daftar selebar layar dengan ikon, supaya hampir muat satu layar.

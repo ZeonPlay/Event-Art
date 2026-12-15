@@ -138,3 +138,13 @@ button.profile-stat:hover span { color: var(--brand); }
 .fl-follow { flex: none; min-height: 32px; padding: 0 14px; border: 1px solid var(--line); border-radius: 16px; background: transparent; color: var(--ink); font-size: 13px; font-weight: 600; }
 .fl-follow.is-primary { border-color: transparent; background: var(--ink); color: var(--bg); }
 .fl-follow:disabled { opacity: .5; }
+
+/* Profil akun lain sedang dimuat: kepala profil jadi kerangka (lihat core/kerangka.js) */
+.is-memuat :is(.profile-name-line h2, .profile-handle, .profile-bio, .profile-stat strong) {
+  width: fit-content; min-width: 40px; min-height: 1em; border-radius: 6px; background: var(--surface-soft); color: transparent;
+}
+.is-memuat .profile-name-line h2 { min-width: 150px; }
+.is-memuat p.profile-handle { min-width: 96px; }
+.is-memuat p.profile-bio { min-width: 70%; max-height: 1.5em; overflow: hidden; }
+.is-memuat .profile-avatar { background: var(--surface-soft); color: transparent; }
+.is-memuat :is(.profile-avatar > *, .profile-identity-actions, .profile-member) { visibility: hidden; }

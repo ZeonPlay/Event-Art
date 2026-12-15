@@ -1,8 +1,9 @@
 /** Halaman "Tiket saya": semua pendaftaran akun ini beserta tiketnya. */
 import { api } from '../core/api.js';
 import { sesi } from '../core/store.js';
-import { escapeHtml, toast, icon, tutupDenganKembali, tandaHasil } from '../core/dom.js';
+import { escapeHtml, createElement, toast, icon, tutupDenganKembali, tandaHasil } from '../core/dom.js';
 import { formatAcara, rupiah, tanggalJam, rentangJam, jam } from '../core/waktu.js';
+import { kerangka, gagalMuat } from '../core/kerangka.js';
 
 /** Label dan warna status, digabung dari status pendaftaran dan status tiket. */
 function keadaan(item) {
@@ -42,8 +43,13 @@ let items = [];
 export async function renderTickets() {
   const panel = document.querySelector('[data-view-panel="tickets"]');
   if (!panel) return;
-  panel.querySelector('.ticket-list')?.remove();
   const empty = panel.querySelector('.ticket-empty');
+  let wadah = panel.querySelector('.ticket-isi');
+  if (!wadah) panel.append(wadah = createElement('div', 'ticket-isi'));
+  // Daftar yang sudah tampil dibiarkan sampai yang baru datang, kecuali milik akun lain.
+  const pemilik = String(sesi.pengguna?.id ?? '');
+  if (wadah.dataset.pemilik !== pemilik) wadah.replaceChildren();
+  wadah.dataset.pemilik = pemilik;
   if (!sesi.pengguna) {
     items = [];
     if (empty) {
@@ -53,12 +59,20 @@ export async function renderTickets() {
     }
     return;
   }
+  if (!wadah.querySelector('.tk-item')) {
+    wadah.innerHTML = kerangka('tiket');
+    if (empty) empty.hidden = true;
+  }
+  let data;
   try {
-    items = (await api('/saya/pendaftaran')).pendaftaran;
+    data = (await api('/saya/pendaftaran')).pendaftaran;
   } catch (error) {
+    if (wadah.dataset.pemilik === pemilik && wadah.querySelector('.kerangka')) gagalMuat(wadah, 'Tiket belum bisa dimuat.', renderTickets);
     return toast(error.message);
   }
-  panel.querySelector('.ticket-list')?.remove();
+  if (wadah.dataset.pemilik !== pemilik) return;   // sudah ganti akun
+  items = data;
+  wadah.replaceChildren();
   if (empty) empty.hidden = items.length > 0;
   if (!items.length) return;
 
@@ -80,7 +94,7 @@ export async function renderTickets() {
     list.append(row);
   });
   list.addEventListener('click', onTicketClick);
-  panel.append(list);
+  wadah.append(list);
 }
 
 function onTicketClick(event) {

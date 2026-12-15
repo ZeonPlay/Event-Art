@@ -2,7 +2,8 @@
 import { api, ubah, kirim, hapus } from '../core/api.js';
 import { sesi, ROLE_LABEL, avatarClass, adalahSaya } from '../core/store.js';
 import { escapeHtml, icon, lencana, createElement, openModal, closeModal, toast, confirmDialog, isiAvatar, warnaiSampul } from '../core/dom.js';
-import { postCard, decoratePost, rememberPosts, openPost, openLightbox, setelTombolIkuti, paramLanjut, kerangka, ujungDaftar } from './feed.js';
+import { postCard, decoratePost, rememberPosts, openPost, openLightbox, setelTombolIkuti, paramLanjut, ujungDaftar } from './feed.js';
+import { kerangka, gagalMuat } from '../core/kerangka.js';
 import { aturFoto } from './atur-foto.js';
 import { bukaDaftarMengikuti } from './mengikuti.js';
 import { requireLogin } from './auth.js';
@@ -93,7 +94,7 @@ async function renderProfileContent() {
   try {
     data = await ambil();
   } catch (error) {
-    if (tab === activeProfileTab && username === profileData?.username) content.querySelector(':scope > .kerangka')?.remove();
+    if (tab === activeProfileTab && username === profileData?.username && content.querySelector(':scope > .kerangka')) gagalMuat(content, 'Isinya belum bisa dimuat.', renderProfileContent);
     return toast(error.message);
   }
   const posts = data.postingan;
@@ -231,6 +232,14 @@ export async function renderProfile() {
   root.querySelector('.profile-tabs').hidden = false;
 
   const username = viewedUsername || sesi.pengguna.username;
+  // Pindah ke akun lain: kerangka, bukan data akun sebelumnya.
+  const ganti = profileData?.username !== username;
+  root.querySelector('.profile-overview').classList.toggle('is-memuat', ganti);
+  if (ganti) {
+    root.querySelector('.profile-page-head h1').textContent = 'Profil';
+    root.querySelector('.profile-page-head p').textContent = '@' + username;
+    document.getElementById('profileContent').innerHTML = kerangka(activeProfileTab === 'media' ? 'media' : 'post');
+  }
   let p;
   try {
     p = (await api('/pengguna/' + encodeURIComponent(username))).pengguna;
@@ -241,6 +250,7 @@ export async function renderProfile() {
   }
   if (permintaan !== permintaanProfil) return;   // sudah membuka profil lain
   profileData = p;
+  root.querySelector('.profile-overview').classList.remove('is-memuat');
 
   document.getElementById('profileName').textContent = p.nama;
   document.getElementById('profileHandle').textContent = '@' + p.username;

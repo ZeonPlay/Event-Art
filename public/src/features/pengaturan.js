@@ -2,6 +2,7 @@
 import { api, hapus } from '../core/api.js';
 import { sesi } from '../core/store.js';
 import { escapeHtml, icon, createElement, toast, isiAvatar } from '../core/dom.js';
+import { kerangka, gagalMuat } from '../core/kerangka.js';
 import { openProfileEdit } from './profile.js';
 import { logout, openGantiSandi, requireLogin } from './auth.js';
 import { aturTema, kepalaHalaman } from './navigation.js';
@@ -44,12 +45,22 @@ export function renderPengaturan() {
 
 export async function renderBlokir() {
   const root = document.querySelector('[data-view-panel="blokir"]');
-  root.innerHTML = `${kepalaHalaman('Akun yang diblokir', 'settings')}<p class="st-ket">Kamu dan akun ini tidak bisa melihat postingan, komentar, dan acara satu sama lain.</p><ul class="st-blokir"></ul>`;
+  // Setelah membuka satu blokir, daftar lama dibiarkan sampai yang baru datang.
+  const pemilik = String(sesi.pengguna?.id ?? '');
+  if (root.dataset.pemilik !== pemilik || !root.querySelector('.st-blokir li')) {
+    root.innerHTML = `${kepalaHalaman('Akun yang diblokir', 'settings')}<p class="st-ket">Kamu dan akun ini tidak bisa melihat postingan, komentar, dan acara satu sama lain.</p><div class="st-isi"></div>`;
+  }
+  root.dataset.pemilik = pemilik;
   if (!requireLogin()) return;
-  const daftar = root.querySelector('ul');
-  const kosong = pesan => daftar.replaceWith(createElement('p', 'st-kosong', escapeHtml(pesan)));
+  const isi = root.querySelector('.st-isi');
+  if (!isi.firstChild) isi.innerHTML = kerangka('akun');
+  const kosong = pesan => isi.replaceChildren(createElement('p', 'st-kosong', escapeHtml(pesan)));
   let akun;
-  try { ({ akun } = await api('/saya/blokir')); } catch (error) { return kosong(error.message); }
+  try { ({ akun } = await api('/saya/blokir')); } catch (error) {
+    if (isi.querySelector('.kerangka')) gagalMuat(isi, 'Daftarnya belum bisa dimuat.', renderBlokir);
+    return toast(error.message);
+  }
+  const daftar = createElement('ul', 'st-blokir');
   if (!akun.length) return kosong('Belum ada akun yang kamu blokir.');
   akun.forEach(item => {
     const baris = createElement('li', '', `<span class="avatar"></span><span class="st-orang"><strong>${escapeHtml(item.nama)}</strong><small>@${escapeHtml(item.username)}</small></span><button class="button-secondary" type="button" aria-label="Buka blokir @${escapeHtml(item.username)}">Buka blokir</button>`);
@@ -64,4 +75,5 @@ export async function renderBlokir() {
     });
     daftar.append(baris);
   });
+  isi.replaceChildren(daftar);
 }

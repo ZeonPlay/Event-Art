@@ -291,6 +291,25 @@ a.avatar { color: #fff; text-decoration: none; }   /* inisial selalu putih di at
 .hantu-bulat { width: 38px; height: 38px; border-radius: 50%; }
 .hantu-foto { height: auto; aspect-ratio: 4 / 3; margin-top: 4px; border-radius: 14px; }
 .hantu-media { height: auto; aspect-ratio: 1; border-radius: 0; }
+/* Bentuk kerangka per halaman (lihat core/kerangka.js) */
+.kerangka { pointer-events: none; }
+.kerangka.is-kisi { display: contents; }
+.hantu-kartu { display: grid; align-content: start; gap: 10px; min-width: 0; }
+.hantu-poster { height: auto; aspect-ratio: 4 / 5; border-radius: 12px; }
+.es-card > .hantu + .hantu { margin-top: 6px; }
+.hantu-isi { height: 100%; border-radius: 0; background: var(--line); }
+.hantu-baris { flex: 1; min-width: 0; display: grid; align-content: center; gap: 10px; }
+.hantu-akun { display: flex; align-items: center; gap: 12px; padding: 10px 16px; }
+.hantu-akun .hantu-bulat { flex: none; }
+.hantu-akun > div { flex: 1; display: grid; gap: 8px; }
+.hantu-acara { display: flex; gap: 14px; padding: 12px 0; }
+.kerangka .tk > .hantu-baris { padding: 16px 14px; }
+.hantu-tanggal { display: grid; align-content: start; justify-items: center; gap: 8px; padding: 18px 0 0 12px; }
+.hantu-qr { width: 84px; height: 84px; }
+.hantu-sampul { height: auto; aspect-ratio: 4 / 3; border-radius: 0; }
+.hantu-detail { display: grid; gap: 12px; padding: 20px; }
+.hantu-kasus { display: grid; gap: 14px; padding: 20px; border: 1px solid var(--line); border-radius: 14px; }
+.xp-grid > .feed-gagal { grid-column: 1 / -1; }
 @keyframes hantu { to { opacity: .45; } }
 @media (prefers-reduced-motion: reduce) { .hantu { animation: none; } }
 .feed-gagal { margin: 0; padding: 24px 16px 32px; color: var(--muted); font-size: 14px; text-align: center; }

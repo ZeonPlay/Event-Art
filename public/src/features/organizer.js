@@ -4,6 +4,8 @@ import { sesi, muatKategori, NAMA_TIKET } from '../core/store.js';
 import { escapeHtml, icon, openModal, closeModal, toast, askReason, compactImageData, confirmDialog, avatarHtml, simpanGulir, tambahRiwayat, tandaHasil } from '../core/dom.js';
 import { formatAcaraPendek, nilaiInput, rupiah, jam, relatif, rentangJam } from '../core/waktu.js';
 
+import { kerangka, gagalMuat } from '../core/kerangka.js';
+
 const ZONES = ['WIB', 'WITA', 'WIT'];
 /** Tipe jawaban: [nilai di database, label di formulir, penjelasan singkat untuk penyelenggara]. */
 const KINDS = [
@@ -242,6 +244,8 @@ function pengaturanHtml(acara) {
   return `<section class="og-panel"><h3>Jenis pendaftaran</h3><div class="og-types">${types}</div></section>${edit}${refund}<section class="og-panel is-danger"><h3>Zona berbahaya</h3>${cancel}</section>`;
 }
 
+const BAR_KELOLA = `<div class="og-bar-top"><button class="og-back" type="button" data-org="back" aria-label="Kembali ke semua acara">${icon('arrow-back', 'material-icon')}</button><span>Kelola acara</span></div>`;
+
 function manageHtml(acara) {
   const w = formatAcaraPendek(acara.mulai_pada, acara.zona_waktu);
   const semua = manageData.pendaftar;
@@ -254,7 +258,7 @@ function manageHtml(acara) {
     ? `<div class="og-mini"><span><b>${semua.length}</b> pendaftar</span><span class="${menunggu && !acara.dibatalkan ? 'is-wait' : ''}"><b>${menunggu}</b> menunggu</span><span><b>${disetujui.length}</b> disetujui</span><span><b>${cekin}</b> cek-in</span></div>`
     : '';
   return `<div class="og-manage">
-    <div class="og-bar-top"><button class="og-back" type="button" data-org="back" aria-label="Kembali ke semua acara">${icon('arrow-back', 'material-icon')}</button><span>Kelola acara</span></div>
+    ${BAR_KELOLA}
     <div class="og-hero">${thumbHtml(acara, 'og-hero-thumb')}<div class="og-hero-main"><h2>${escapeHtml(acara.judul)}</h2><span class="og-line">${icon('event')}${escapeHtml(w.teks)}</span><span class="og-line">${icon('location')}${escapeHtml(tempat(acara))}</span><span class="og-tags">${statusAcara(acara)}</span></div></div>
     ${acara.dibatalkan ? '<div class="notice notice-danger og-notice">Acara ini dibatalkan. Tiket yang sudah terbit hangus.</div>' : ''}
     ${stats}
@@ -263,6 +267,7 @@ function manageHtml(acara) {
   </div>`;
 }
 
+let pemilikDaftar = null;   // akun pemilik isi myEvents
 let permintaanAcaraku = 0;   // hanya jawaban permintaan terakhir yang dipakai
 
 export async function renderOrganizer() {
@@ -270,16 +275,25 @@ export async function renderOrganizer() {
   if (!root || sesi.pengguna?.peran !== 'penyelenggara') return;
   stopScan();
   const permintaan = ++permintaanAcaraku;
+  const heading = root.parentElement.querySelector('.page-heading');
+  const tampil = `${sesi.pengguna.id}/${manageId ?? 'daftar'}`;
+  if (root.dataset.tampil !== tampil) {
+    if (heading) heading.hidden = !!manageId;
+    // Kembali ke daftar: yang sudah pernah dimuat langsung tampil, lalu diperbarui.
+    root.innerHTML = !manageId && pemilikDaftar === sesi.pengguna.id ? listHtml() : manageId ? BAR_KELOLA + kerangka('kelola') : kerangka('acaraku');
+    root.dataset.tampil = tampil;
+  }
   try {
     const { acara } = await api('/penyelenggara/acara');
     if (permintaan !== permintaanAcaraku) return;
     myEvents = acara;
+    pemilikDaftar = sesi.pengguna.id;
     const selected = myEvents.find(item => item.id === manageId);
-    const heading = root.parentElement.querySelector('.page-heading');
     if (!selected) {
       if (manageId) { manageId = null; syncHash(false); }
       if (heading) heading.hidden = false;
       root.innerHTML = listHtml();
+      root.dataset.tampil = `${sesi.pengguna.id}/daftar`;
       return;
     }
     const data = await api(`/acara/${selected.id}/pendaftar`);
@@ -288,6 +302,7 @@ export async function renderOrganizer() {
     if (heading) heading.hidden = true;
     root.innerHTML = manageHtml(selected);
   } catch (error) {
+    if (permintaan === permintaanAcaraku && root.querySelector(':scope > .kerangka')) gagalMuat(root, 'Acaramu belum bisa dimuat.', () => { delete root.dataset.tampil; renderOrganizer(); });
     toast(error.message);
   }
 }

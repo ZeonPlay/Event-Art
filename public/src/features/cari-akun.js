@@ -7,6 +7,7 @@
  */
 import { api } from '../core/api.js';
 import { escapeHtml, lencana, avatarHtml } from '../core/dom.js';
+import { kerangka } from '../core/kerangka.js';
 
 const hasilTersimpan = new Map();   // kata kunci -> daftar akun, dipakai ulang paling lama 1 menit
 /** Lupakan hasil lama, mis. setelah memblokir akun atau mengubah profil. */
@@ -54,7 +55,7 @@ function tampilkan(aktif, kata = '', akun = []) {
     pilihan.innerHTML = !kata
       ? '<p class="ak-info">Ketik username setelah @</p>'
       : akun === null
-        ? '<p class="ak-info">Mencari…</p>'
+        ? kerangka('akun', 3)
         : akun.length ? akun.map((a, i) => barisAkun(a, i, `ak-${wadah.dataset.akunHasil}`)).join('') : `<p class="ak-info">Tidak ada akun @${escapeHtml(kata)}</p>`;
   });
   input()?.removeAttribute('aria-activedescendant');

@@ -2,6 +2,7 @@
 import { api, kirim, aturPenanganSesi } from './core/api.js';
 import { sesi, muatSesi, ROLE_LABEL, adalahAdmin } from './core/store.js';
 import { escapeHtml, toast, askReason, icon, LOGO, lencana, avatarHtml, fitScreen } from './core/dom.js';
+import { kerangka } from './core/kerangka.js';
 import { tanggalJam } from './core/waktu.js';
 import { openAuth, openGantiSandi, handleSessionError, logout } from './features/auth.js';
 
@@ -191,32 +192,14 @@ const TABS = {
 const gerbang = (judul, teks, aksi) =>
   `<div class="adm"><main class="adm-gate" style="grid-column:1/-1"><div class="adm-gate-card"><h1>${judul}</h1><p>${teks}</p>${aksi}</div></main></div>`;
 
+let tabTampil = null;   // tab yang sedang ada di layar
 let permintaan = 0;   // hanya jawaban permintaan terakhir yang digambar
 
-async function render() {
-  const nomor = ++permintaan;
-  if (!sesi.pengguna) {
-    root.innerHTML = gerbang('Area admin', 'Khusus admin EventArt. Masuk dengan akun admin untuk meninjau pengajuan dan laporan.', '<button type="button" class="button-primary" data-action="masuk">Masuk</button>');
-    return;
-  }
-  if (!adalahAdmin()) {
-    root.innerHTML = gerbang('Area admin', 'Akun ini bukan admin.', '<a class="button-secondary" href="../">Kembali ke EventArt</a>');
-    return;
-  }
-  if (sesi.pengguna.wajib_ganti_sandi) return openGantiSandi(true);
-  if (tab === 'admin' && sesi.pengguna.peran !== 'super_admin') tab = 'verifikasi';
-  if (!antreanDimuat) await muatAntrean();
-  if (nomor !== permintaan) return;
+/** Gambar kerangka halaman admin (menu samping dan judul) dengan `isi` { sub, html }. */
+function gambar(isi) {
   const nav = Object.entries(TABS)
     .filter(([key]) => key !== 'admin' || sesi.pengguna.peran === 'super_admin')
     .map(([key, [label, , , pendek]]) => `<button type="button" class="nav-item${tab === key ? ' active' : ''}" data-action="tab" data-id="${key}"${tab === key ? ' aria-current="page"' : ''}>${ikon(key)}<span>${label}</span>${pendek ? `<span class="adm-nav-pendek" aria-hidden="true">${pendek}</span>` : ''}${antrean[key] ? `<small class="adm-count" aria-label="${antrean[key]} belum ditangani">${antrean[key]}</small>` : ''}</button>`).join('');
-  let isi;
-  try {
-    isi = await TABS[tab][2]();
-  } catch (error) {
-    isi = { sub: '', html: kosong(escapeHtml(error.message)) };
-  }
-  if (nomor !== permintaan) return;   // sudah pindah tab selagi menunggu
   const keluar = `<a class="nav-item" href="../">${ikon('kembali')}<span>Kembali ke EventArt</span></a><button type="button" class="nav-item" data-action="keluar">${ikon('keluar')}<span>Keluar</span></button>`;
   root.innerHTML = `<div class="adm">
     <aside class="adm-side">
@@ -232,6 +215,32 @@ async function render() {
       <div class="adm-mobile-foot"><button type="button" class="nav-item" data-action="keluar">${ikon('keluar')}<span>Keluar dari akun</span></button></div>
     </div></main>
   </div>`;
+}
+
+async function render() {
+  const nomor = ++permintaan;
+  if (!adalahAdmin()) tabTampil = null;
+  if (!sesi.pengguna) {
+    root.innerHTML = gerbang('Area admin', 'Khusus admin EventArt. Masuk dengan akun admin untuk meninjau pengajuan dan laporan.', '<button type="button" class="button-primary" data-action="masuk">Masuk</button>');
+    return;
+  }
+  if (!adalahAdmin()) {
+    root.innerHTML = gerbang('Area admin', 'Akun ini bukan admin.', '<a class="button-secondary" href="../">Kembali ke EventArt</a>');
+    return;
+  }
+  if (sesi.pengguna.wajib_ganti_sandi) return openGantiSandi(true);
+  if (tab === 'admin' && sesi.pengguna.peran !== 'super_admin') tab = 'verifikasi';
+  if (tabTampil !== tab) { tabTampil = tab; gambar({ sub: '', html: kerangka('kasus') }); }
+  if (!antreanDimuat) await muatAntrean();
+  if (nomor !== permintaan) return;
+  let isi;
+  try {
+    isi = await TABS[tab][2]();
+  } catch (error) {
+    isi = { sub: '', html: kosong(escapeHtml(error.message)) };
+  }
+  if (nomor !== permintaan) return;   // sudah pindah tab selagi menunggu
+  gambar(isi);
 }
 
 root.addEventListener('click', async event => {

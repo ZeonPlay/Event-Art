@@ -2,7 +2,8 @@ import { api, kirim, aturPenanganSesi } from './core/api.js';
 import { sesi, muatSesi, muatKategori, currentMode, adalahAdmin } from './core/store.js';
 import { compactImageData, closeAllModals, closeModal, openModal, toast, fitMedia, escapeHtml, fitScreen, pulihkanGulir } from './core/dom.js';
 import { initOrganizer, renderOrganizer } from './features/organizer.js';
-import { loadEvents, openEvent, cvLoaded, startRegistration } from './features/events.js';
+import { kerangka } from './core/kerangka.js';
+import { loadEvents, kerangkaAcara, openEvent, cvLoaded, startRegistration } from './features/events.js';
 import { renderPosts, setFeedTab, syncFeedTabs, openPost, renderDetail, getDetailId, closeMenus, toggleReport, reportPost } from './features/feed.js';
 import { renderProfile, setProfileTab, syncAccountChrome, initialiseProfileEditor } from './features/profile.js';
 import { renderTickets } from './features/tickets.js';
@@ -282,6 +283,9 @@ async function initialise() {
   initialiseSearch();
   initialiseStaticControls();
   aturStiker3d();
+  // Kerangka tampil sejak awal, selagi sesi masih diperiksa.
+  kerangkaAcara();
+  document.getElementById('homePostPreview').innerHTML = kerangka();
 
   try {
     await Promise.all([muatSesi(), muatKategori()]);

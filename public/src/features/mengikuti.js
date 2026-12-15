@@ -5,6 +5,7 @@
 import { api, kirim, hapus } from '../core/api.js';
 import { sesi } from '../core/store.js';
 import { escapeHtml, icon, lencana, avatarHtml, toast, tutupDenganKembali } from '../core/dom.js';
+import { kerangka } from '../core/kerangka.js';
 import { requireLogin } from './auth.js';
 
 const tombolIkuti = akun => akun.diikuti
@@ -40,7 +41,7 @@ export async function bukaDaftarMengikuti(pemilik, diTutup = () => {}) {
         <button type="button" class="tk-close" aria-label="Tutup">${icon('close', 'material-icon')}</button>
       </div>
       <p class="fl-sub">${milikSaya ? 'Akun yang kamu ikuti' : `Akun yang diikuti @${escapeHtml(pemilik.username)}`}</p>
-      <div class="fl-body"><p class="fl-info">Memuat…</p></div>
+      <div class="fl-body">${kerangka('akun')}</div>
     </div>`;
   document.body.append(backdrop);
   const body = backdrop.querySelector('.fl-body');

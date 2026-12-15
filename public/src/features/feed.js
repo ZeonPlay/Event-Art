@@ -3,6 +3,7 @@ import { api, kirim, hapus } from '../core/api.js';
 import { sesi, adalahSaya, adalahAdmin } from '../core/store.js';
 import { escapeHtml, icon, lencana, actionIcon, createElement, toast, askReason, confirmDialog, mediaStyle, avatarHtml, tutupDenganKembali, skalaLayar, semburkan, gulirAngka, simpanGulir, tambahRiwayat, tutupModalHalaman } from '../core/dom.js';
 import { relatif } from '../core/waktu.js';
+import { kerangka, gagalMuat } from '../core/kerangka.js';
 import { inlineEventCard } from './events.js';
 import { requireLogin } from './auth.js';
 import { stopScan } from './organizer.js';
@@ -255,11 +256,6 @@ export function paramLanjut(wadah) {
   return { halaman: Math.floor((id.length - dikirim.length) / 20), sudah: dikirim.join(',') };
 }
 
-const HANTU_POST = `<div class="hantu-post"><i class="hantu hantu-bulat"></i><div><i class="hantu" style="width:38%"></i><i class="hantu" style="width:92%"></i><i class="hantu" style="width:64%"></i><i class="hantu hantu-foto"></i></div></div>`;
-/** Bayangan isi yang sedang dimuat. `jenis`: 'post' atau 'media' (kisi foto di profil). */
-export const kerangka = (jenis = 'post', jumlah = jenis === 'media' ? 6 : 3) =>
-  `<div class="kerangka${jenis === 'media' ? ' profile-media-grid' : ''}" role="status" aria-label="Memuat">${(jenis === 'media' ? '<i class="hantu hantu-media"></i>' : HANTU_POST).repeat(jumlah)}</div>`;
-
 /**
  * Ujung daftar yang masih ada lanjutannya: menampilkan kerangka, dan memuat halaman berikutnya sendiri
  * sebelum pengguna sampai di sana. `muat(ujung)` mengganti elemen ini, atau melempar error kalau gagal
@@ -279,8 +275,7 @@ export function ujungDaftar(muat, jenis = 'post') {
       // Masih di sini = permintaannya kalah oleh yang lebih baru: coba lagi sebentar lagi.
       if (ujung.isConnected) setTimeout(pantau, 500);
     } catch {
-      ujung.innerHTML = '<p class="feed-gagal">Lanjutannya belum bisa dimuat. <button type="button" class="profile-link">Coba lagi</button></p>';
-      ujung.querySelector('button').addEventListener('click', () => { pantau(); });
+      gagalMuat(ujung, 'Lanjutannya belum bisa dimuat.', pantau);
     } finally { sibuk = false; }
   }
   pantau();
@@ -312,10 +307,7 @@ export async function renderPosts({ append = false } = {}) {
     if (append) throw error;
     if (request !== feedRequest) return;
     toast(error.message);
-    if (!feedRoot.querySelector('.post')) {
-      feedRoot.innerHTML = '<p class="feed-gagal">Postingan belum bisa dimuat. <button type="button" class="profile-link">Coba lagi</button></p>';
-      feedRoot.querySelector('button').addEventListener('click', () => renderPosts());
-    }
+    if (!feedRoot.querySelector('.post')) gagalMuat(feedRoot, 'Postingan belum bisa dimuat.', () => renderPosts());
     return;
   }
   if (request !== feedRequest) return;   // ada permintaan yang lebih baru
@@ -523,7 +515,7 @@ function zoomGambar(img) {
 
 /** Kerangka detail dibuat sekali per postingan; render berikutnya hanya memperbarui isinya. */
 function buildDetail(box, id) {
-  box.innerHTML = `<div class="d-head"><button type="button" id="dBack" aria-label="Kembali">${icon('arrow-back', 'material-icon')}</button><b>Postingan</b></div><div class="d-post"></div><form id="cForm"><input aria-label="Komentar" placeholder="${sesi.pengguna ? 'Tulis komentar' : 'Masuk untuk berkomentar'}" maxlength="300"><button class="button-primary" type="submit">Kirim</button></form><div id="cList"><p class="muted c-empty">Memuat komentar…</p></div>`;
+  box.innerHTML = `<div class="d-head"><button type="button" id="dBack" aria-label="Kembali">${icon('arrow-back', 'material-icon')}</button><b>Postingan</b></div><div class="d-post"></div><form id="cForm"><input aria-label="Komentar" placeholder="${sesi.pengguna ? 'Tulis komentar' : 'Masuk untuk berkomentar'}" maxlength="300"><button class="button-primary" type="submit">Kirim</button></form><div id="cList"></div>`;
   box.querySelector('#dBack').addEventListener('click', () => history.length > 1 ? history.back() : window.EventArt.navigate('home'));
   const form = box.querySelector('#cForm');
   const input = form.querySelector('input');
@@ -537,6 +529,14 @@ function buildDetail(box, id) {
   detailBuiltFor = id;
   const cached = postIndex.get(id);
   if (cached) showDetailPost(box, cached);
+  kerangkaDetail(box);
+}
+
+/** Kerangka untuk bagian detail yang belum ada isinya. */
+function kerangkaDetail(box) {
+  const slot = box.querySelector('.d-post');
+  if (!slot.dataset.id) slot.innerHTML = kerangka('post', 1);
+  box.querySelector('#cList').innerHTML = kerangka('komentar');
 }
 
 function showDetailPost(box, post) {
@@ -593,13 +593,11 @@ export async function renderDetail() {
     toast(error.message);
     // Hanya pergi kalau postingannya memang tidak ada. Kalau koneksi putus, tetap di sini supaya draf komentar tidak hilang.
     if (error.status === 404) return window.EventArt.navigate('home');
-    const info = box.querySelector('#cList .c-empty');
-    if (info) {
-      info.textContent = 'Komentar belum bisa dimuat. ';
-      const ulang = createElement('button', 'profile-link', 'Coba lagi');
-      ulang.type = 'button';
-      ulang.addEventListener('click', () => { info.textContent = 'Memuat komentar…'; renderDetail(); });
-      info.append(ulang);
+    const daftar = box.querySelector('#cList');
+    if (daftar.querySelector('.kerangka')) {
+      const slot = box.querySelector('.d-post');
+      if (!slot.dataset.id) slot.replaceChildren();
+      gagalMuat(daftar, slot.dataset.id ? 'Komentar belum bisa dimuat.' : 'Postingan belum bisa dimuat.', () => { kerangkaDetail(box); renderDetail(); });
     }
     return;
   }

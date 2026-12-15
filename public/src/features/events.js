@@ -3,17 +3,37 @@ import { api, kirim } from '../core/api.js';
 import { sesi, bolehIkutAcara, NAMA_TIKET } from '../core/store.js';
 import { escapeHtml, icon, lencana, openModal, closeModal, toast, compactImageData, readFileData, avatarHtml, rasioFoto, mediaStyle } from '../core/dom.js';
 import { formatAcara, formatAcaraPendek, relatif, rupiah, rentangJam } from '../core/waktu.js';
+import { kerangka, gagalMuat } from '../core/kerangka.js';
 import { requireLogin } from './auth.js';
 
 let acaraList = [];
+let acaraDimuat = false;
+
+const JUDUL_STRIP = '<h2>Acara mendatang</h2>';
+
+/** Kerangka di semua tempat yang menampilkan acara, sampai daftarnya pertama kali dimuat. */
+export function kerangkaAcara() {
+  if (acaraDimuat) return;
+  document.getElementById('exploreEventGrid').innerHTML = kerangka('kartu');
+  document.getElementById('upcomingEvents').innerHTML = kerangka('mini');
+  const strip = document.getElementById('homeEventStrip');
+  strip.hidden = false;
+  strip.innerHTML = `<div class="es-head">${JUDUL_STRIP}</div>${kerangka('strip')}`;
+  window.EventArt?.applySearch?.();
+}
 
 export async function loadEvents() {
+  kerangkaAcara();
   try {
     acaraList = (await api('/acara')).acara;
   } catch (error) {
-    acaraList = [];
     toast(error.message);
+    if (acaraDimuat) return;   // daftar yang sudah tampil dibiarkan
+    document.getElementById('homeEventStrip').hidden = true;
+    ['exploreEventGrid', 'upcomingEvents'].forEach(id => gagalMuat(document.getElementById(id), 'Acara belum bisa dimuat.', loadEvents));
+    return;
   }
+  acaraDimuat = true;
   renderEvents();
 }
 
@@ -118,7 +138,7 @@ function stripHtml(daftar) {
       <small class="es-sub">${escapeHtml(acara.kota || acara.tempat || '')}${harga ? ` · ${escapeHtml(harga)}` : ''}</small>
     </button>`;
   }).join('');
-  return `<div class="es-head"><h2>Acara mendatang</h2><button type="button" onclick="window.EventArt.navigate('explore')">Lihat semua</button></div>
+  return `<div class="es-head">${JUDUL_STRIP}<button type="button" onclick="window.EventArt.navigate('explore')">Lihat semua</button></div>
     <div class="es-track">${kartu}<button class="es-card es-more" type="button" onclick="window.EventArt.navigate('explore')"><span class="es-cover">${icon('explore', 'material-icon')}<small>Lihat semua acara</small></span></button></div>`;
 }
 
@@ -195,14 +215,24 @@ function registrationButton(acara, jenis) {
 }
 
 let currentEvent = null;
+let permintaanAcara = 0;   // hanya acara yang terakhir dibuka yang ditampilkan
 
 export async function openEvent(id) {
+  const nomor = ++permintaanAcara;
+  const content = document.getElementById('eventModalContent');
+  content.innerHTML = `<div class="modal-head"><span></span><button class="modal-close" type="button" onclick="window.EventArt.closeModal('eventModal')" aria-label="Tutup">${icon('close')}</button></div>${kerangka('acara')}`;
+  openModal('eventModal');
+  // Ditutup, atau acara lain dibuka, selagi menunggu: jawabannya tidak dipakai.
+  const batal = () => nomor !== permintaanAcara || !document.getElementById('eventModal').classList.contains('open');
   let acara;
   try {
     acara = (await api('/acara/' + Number(id))).acara;
   } catch (error) {
+    if (batal()) return;
+    closeModal('eventModal');
     return toast(error.message);
   }
+  if (batal()) return;
   currentEvent = acara;
   const waktu = formatAcara(acara.mulai_pada, acara.zona_waktu);
   const cancelled = acara.dibatalkan
@@ -219,9 +249,7 @@ export async function openEvent(id) {
     ? `<section class="event-registration"><h3>Aturan refund</h3><p class="event-description">${escapeHtml(acara.aturan_refund)}</p></section>`
     : '';
   const organizer = `<p class="event-description">Diselenggarakan oleh <a href="#/u/${escapeHtml(acara.penyelenggara.username)}" onclick="window.EventArt.closeModal('eventModal')">${escapeHtml(acara.penyelenggara.nama)}</a></p>`;
-  const content = document.getElementById('eventModalContent');
   content.innerHTML = `<div class="modal-head"><strong class="event-modal-category">${escapeHtml(acara.kategori.nama)}</strong><button class="modal-close" type="button" onclick="window.EventArt.closeModal('eventModal')" aria-label="Tutup">${icon('close')}</button></div>${posterHtml(acara)}<div class="event-modal-content"><h2 id="eventTitle">${escapeHtml(acara.judul)}</h2><div class="meta-line"><span>${icon('event')}${escapeHtml(waktu.full)}</span><span>${icon('location')}${escapeHtml([acara.tempat, acara.kota, acara.provinsi].join(', '))}</span></div>${cancelled}${freeEntry}${acara.deskripsi ? `<p class="event-description">${escapeHtml(acara.deskripsi)}</p>` : ''}${organizer}${registration}${refund}${acara.postingan_id ? `<p><button class="profile-link" type="button" onclick="window.EventArt.closeModal('eventModal');window.EventArt.openPost(${acara.postingan_id})">Lihat komentar</button></p>` : ''}</div>`;
-  openModal('eventModal');
   const modal = document.querySelector('#eventModal .modal');
   if (modal) modal.scrollTop = 0;
 }
