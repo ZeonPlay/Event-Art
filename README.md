@@ -52,6 +52,8 @@ npm run super-admin -- --nama "Zeon" --username zeon --email email@kamu.com
 
 Kata sandi sementara Super Admin hanya dicetak sekali dan wajib diganti saat login pertama.
 
+Kalau ada pengguna lupa sandi: `npm run reset-sandi -- <username atau email>` mencetak kata sandi sementara baru, mencabut semua sesinya, dan memaksa pengguna menggantinya saat login.
+
 Opsional, untuk uji coba: `npm run db:contoh` mengisi 8 akun contoh (kata sandi `contoh123`), 4 acara, dan beberapa postingan. Jangan dipakai di database sungguhan.
 
 ### 5. Jalankan
@@ -77,7 +79,7 @@ server/
   kueri.js          potongan SQL bersama (postingan, acara)
   rute/             akun, postingan, acara, pendaftaran, admin, berkas
 database/           skema.sql, seed.sql
-scripts/            siapkan-db, super-admin, data-contoh
+scripts/            siapkan-db, super-admin, reset-sandi, data-contoh
 public/             frontend (index.html, admin/, src/, styles/, assets/ = ikon.svg + logo.svg)
 uploads/            berkas unggahan (dibuat otomatis, tidak masuk git)
 ```

@@ -13,6 +13,7 @@
     "db:siapkan": "node --env-file-if-exists=.env scripts/siapkan-db.js",
     "db:contoh": "node --env-file-if-exists=.env scripts/data-contoh.js",
     "super-admin": "node --env-file-if-exists=.env scripts/super-admin.js",
+    "reset-sandi": "node --env-file-if-exists=.env scripts/reset-sandi.js",
     "online": "bash scripts/online.sh"
   },
   "dependencies": {

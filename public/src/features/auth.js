@@ -64,7 +64,7 @@ export function openAuth(mode = 'masuk', pesan = '') {
 }
 
 export function openGantiSandi(wajib = false) {
-  const box = modal('passwordModal', wajib ? 'Ganti kata sandi awal' : 'Ganti kata sandi', `<form>
+  const box = modal('passwordModal', wajib ? 'Ganti kata sandi sementara' : 'Ganti kata sandi', `<form>
     ${wajib ? '<div class="notice">Akun ini memakai kata sandi sementara. Ganti dulu sebelum melanjutkan.</div>' : ''}
     <div class="field"><label for="pwLama">Kata sandi saat ini</label><input id="pwLama" type="password" required autocomplete="current-password"></div>
     <div class="field"><label for="pwBaru">Kata sandi baru</label><input id="pwBaru" type="password" required minlength="8" autocomplete="new-password"></div>

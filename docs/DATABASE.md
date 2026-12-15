@@ -108,7 +108,7 @@ PK = kunci primer, FK = kunci asing, UQ = unik.
 | `kata_sandi_hash` | Hasil hash scrypt, bukan kata sandi asli. |
 | `peran` | `pengguna`, `penyelenggara`, `admin`, `super_admin` (empat peran yang sama dengan tombol peran di dummy). Satu akun hanya punya satu peran, jadi cukup satu kolom dan tidak perlu tabel peran. |
 | `aktif` | FALSE = dinonaktifkan admin. |
-| `wajib_ganti_sandi` | TRUE untuk Super Admin pertama (dibuat skrip `super-admin`), karena masih memakai kata sandi sementara. Admin lain tidak memakainya karena dinaikkan dari akun yang sudah ada. |
+| `wajib_ganti_sandi` | TRUE selama akun memakai kata sandi sementara: Super Admin pertama (skrip `super-admin`) atau pengguna yang sandinya direset (skrip `reset-sandi`). Kembali FALSE setelah pengguna mengganti sandi. |
 
 **`sesi`**: login yang sedang aktif. PK `token_hash`, FK `pengguna_id → pengguna`. Browser menyimpan token acak di cookie, sedangkan database hanya menyimpan hash SHA-256-nya.
 
