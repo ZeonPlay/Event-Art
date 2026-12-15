@@ -1,4 +1,4 @@
-/* Link tindakan pada footer profil. */
+/* Tombol berbentuk tautan. */
 .profile-link {
   margin-top: 17px; padding: 0; border: 0; background: transparent;
   color: var(--brand); font-size: 14px; font-weight: 500;
@@ -89,13 +89,6 @@ button.profile-stat:hover span { color: var(--brand); }
 .profile-media-item:hover img { transform: scale(1.04); }
 .profile-media-item span { position: absolute; right: 7px; bottom: 7px; color: white; font-size: 11px; text-shadow: 0 1px 4px #000; }
 .profile-saved-list .post { padding: 15px 20px 17px; }
-.profile-extras { padding: 0 20px; }
-.profile-account-section { padding: 15px 0 8px; border-top: 1px solid var(--line); }
-.profile-account-section h3 { margin: 0 0 4px; font-size: 14px; font-weight: 600; }
-.profile-account-section .muted { margin: 0 0 5px; font-size: 12px; }
-.profile-account-section .row-btn { font-size: 13px; }
-.profile-footer-action { padding: 4px 20px 24px; }
-.profile-footer-action .profile-link { margin: 0; }
 .profile-field-hint { color: var(--muted); font-size: 12px; }
 
 @media (max-width: 680px) {
@@ -112,8 +105,6 @@ button.profile-stat:hover span { color: var(--brand); }
   .profile-tab { gap: 6px; font-size: 12px; }
   .profile-tab .material-icon { width: 17px; height: 17px; }
   .profile-post-list .post, .profile-saved-list .post { padding-inline: 16px; }
-  .profile-extras { padding-inline: 16px; }
-  .profile-footer-action { padding: 4px 16px 22px; }
 }
 @media (max-width: 390px) {
   .profile-identity-actions { gap: 5px; }
@@ -125,10 +116,7 @@ button.profile-stat:hover span { color: var(--brand); }
   .profile-stats { gap: 18px; }
 }
 
-/* Tombol tema untuk tamu di HP; desktop memakai tombol di menu kiri */
 .profile-guest { justify-content: center; padding: 0 20px 24px; }
-.profile-guest-tema { margin: 18px 0 0; text-align: center; }
-@media (min-width: 681px) { .profile-guest-tema { display: none; } }
 
 /* Daftar "Mengikuti" (mengikuti.js) */
 .modal.fl-modal { width: min(420px, 100%); max-height: min(calc(80vh / var(--z)), 640px); display: flex; flex-direction: column; overflow: hidden; padding: 0; }

@@ -3,14 +3,19 @@ import { renderProfile, setViewedProfile } from './profile.js';
 import { resetPostDetail, openPost, renderPosts } from './feed.js';
 import { renderOrganizer, stopScan, setOrganizerRoute } from './organizer.js';
 import { renderTickets } from './tickets.js';
+import { renderPengaturan, renderBlokir } from './pengaturan.js';
+import { renderInfo } from './info.js';
 import { currentMode } from '../core/store.js';
-import { IKON, simpanGulir, tambahRiwayat, tutupModalHalaman } from '../core/dom.js';
+import { icon, simpanGulir, tambahRiwayat, tutupModalHalaman } from '../core/dom.js';
 
 const JUDUL_BERANDA = 'EventArt — Acara kreatif, lomba, dan tiket QR';
 
-const allowedViews = ['home', 'explore', 'tickets', 'profile', 'organizer'];
+const HALAMAN_INFO = ['tentang', 'panduan', 'privasi'];   // ketiganya memakai panel 'info'
+const DI_PENGATURAN = ['settings', 'blokir', ...HALAMAN_INFO];
+const allowedViews = ['home', 'explore', 'tickets', 'profile', 'organizer', ...DI_PENGATURAN];
 const pageTitles = {
-  home: 'Beranda', explore: 'Jelajahi acara', tickets: 'Tiket saya', profile: 'Profil', organizer: 'Acaraku'
+  home: 'Beranda', explore: 'Jelajahi acara', tickets: 'Tiket saya', profile: 'Profil', organizer: 'Acaraku',
+  settings: 'Pengaturan', blokir: 'Akun yang diblokir', tentang: 'Tentang EventArt', panduan: 'Panduan komunitas', privasi: 'Kebijakan privasi'
 };
 
 /** Pindah halaman. `username` diisi untuk membuka profil akun lain (#/u/username). */
@@ -28,11 +33,15 @@ export function navigate(view, updateHistory = true, username = null, keepOrgani
   if (updateHistory) simpanGulir();   // sebelum halaman berganti, selagi posisi gulir masih utuh
   resetPostDetail();
   stopScan();
+  const panelTujuan = HALAMAN_INFO.includes(view) ? 'info' : view;
   document.querySelectorAll('[data-view-panel]').forEach(panel => {
-    panel.hidden = panel.dataset.viewPanel !== view;
+    panel.hidden = panel.dataset.viewPanel !== panelTujuan;
   });
+  const diPengaturan = DI_PENGATURAN.includes(view);
   document.querySelectorAll('[data-nav]').forEach(item => {
-    item.classList.toggle('active', item.dataset.nav === view && !username);
+    // Navigasi bawah HP tidak punya menu Pengaturan: yang menyala tab Profil, tempat ikon geriginya berada.
+    const tujuan = !diPengaturan ? view : item.closest('.mobile-bottom') ? 'profile' : 'settings';
+    item.classList.toggle('active', item.dataset.nav === tujuan && !username);
   });
   const hash = username ? `#/u/${username}` : `#/${view}`;
   if (updateHistory && location.hash !== hash) tambahRiwayat({ view }, hash);
@@ -45,6 +54,10 @@ export function navigate(view, updateHistory = true, username = null, keepOrgani
     renderOrganizer();
   }
   if (view === 'tickets') renderTickets();
+  if (view === 'settings') renderPengaturan();
+  if (view === 'blokir') renderBlokir();
+  if (HALAMAN_INFO.includes(view)) renderInfo(view);
+  if (diPengaturan) window.scrollTo({ top: 0, behavior: 'instant' });
   if (view === 'explore') { applySearch(); window.scrollTo({ top: 0, behavior: 'instant' }); }
 }
 
@@ -58,30 +71,30 @@ export function handleRoute() {
     setOrganizerRoute(orgMatch[1], orgMatch[2]);
     return navigate('organizer', false, null, true);
   }
-  const viewMatch = location.hash.match(/^#\/(home|explore|tickets|profile|organizer)/);
+  const viewMatch = location.hash.match(/^#\/(home|explore|tickets|profile|organizer|settings|blokir|tentang|panduan|privasi)(?=$|\/)/);
   navigate(viewMatch?.[1] || 'home', false);
 }
 
-export function toggleTheme() {
+/** Kepala halaman dengan tombol Kembali. `induk` = halaman tujuan kalau halaman ini dibuka langsung dari tautan. */
+export const kepalaHalaman = (judul, induk) => `<header class="hl-kepala"><button type="button" data-kembali="${induk}" aria-label="Kembali">${icon('arrow-back', 'material-icon')}</button><h1>${judul}</h1></header>`;
+
+/** Tombol Kembali: mundur kalau halaman sebelumnya juga EventArt, selain itu ke halaman induknya. */
+export const kembali = induk => { if (history.state?.view) history.back(); else navigate(induk); };
+
+/** `tema`: 'dark' atau 'light'. */
+export function aturTema(tema) {
   const root = document.documentElement;
-  const dark = root.dataset.theme !== 'dark';
   // Ganti tema seketika: matikan semua transisi selama satu frame supaya tidak ada warna yang tertinggal.
   root.classList.add('theme-switching');
-  root.dataset.theme = dark ? 'dark' : 'light';
+  root.dataset.theme = tema;
   void root.offsetWidth;
   requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove('theme-switching')));
-  try { localStorage.setItem('eventart-tema', dark ? 'dark' : 'light'); } catch { /* abaikan */ }
-  syncThemeIcons();
+  try { localStorage.setItem('eventart-tema', tema); } catch { /* abaikan */ }
+  syncWarnaBrowser();
 }
 
-/** Label tombol tema: menyebut mode yang akan dipilih. */
-const labelTema = () => document.documentElement.dataset.theme === 'dark' ? 'Mode terang' : 'Mode gelap';
-
-export function syncThemeIcons() {
-  const dark = document.documentElement.dataset.theme === 'dark';
+/** Warna bilah browser HP mengikuti tema. */
+export function syncWarnaBrowser() {
   const themeMeta = document.querySelector('meta[name="theme-color"]');
-  if (themeMeta) themeMeta.content = dark ? '#0c0e13' : '#ffffff';
-  document.querySelector('#desktopThemeIcon use')?.setAttribute('href', `${IKON}#${dark ? 'mi-sun' : 'mi-moon'}`);
-  // Tombol tema di halaman Profil (HP) ikut berganti label.
-  document.querySelectorAll('[data-tema-label]').forEach(node => { node.textContent = labelTema(); });
+  if (themeMeta) themeMeta.content = document.documentElement.dataset.theme === 'dark' ? '#0c0e13' : '#ffffff';
 }

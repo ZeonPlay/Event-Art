@@ -10,12 +10,18 @@ Catatan apa saja yang sudah dikerjakan, dari yang terbaru. Tambahkan bagian baru
 
 ## Belum dikerjakan
 
+- [ ] Isi kontak resmi di halaman Kebijakan privasi (`KONTAK` di `public/src/features/info.js`).
 - [ ] Pasang Cloudflare Worker, supaya pengunjung baru juga melihat halaman "sedang istirahat" (langkahnya di README).
 - [ ] Server dan tunnel menyala otomatis saat laptop dihidupkan.
 - [ ] Coba di HP sungguhan: scan QR dengan kamera, unggah foto dari Safari/iPhone.
 - [ ] Versi berikutnya: verifikasi email, lupa kata sandi lewat email, pembayaran otomatis.
 
 ## 15 Desember 2026
+
+### Halaman Pengaturan, Tentang, Panduan komunitas, dan Privasi
+- Halaman Pengaturan: akun, tema, akun yang diblokir, tentang, dan keluar. Dibuka dari ikon gerigi di Profil (HP) atau menu kiri (laptop).
+- Tentang EventArt, Panduan komunitas, dan Kebijakan privasi sekarang bisa dibuka, juga tanpa akun. Isinya di `public/src/features/info.js`.
+- Formulir daftar akun menyebut Panduan komunitas dan Kebijakan privasi.
 
 ### Halaman error dan halaman situs mati
 - Halaman error sendiri untuk 400, 401, 403, 404, 500, 503, dan kode lainnya. Logo EventArt menggantikan angka nol: melompat di 404, jatuh di 500, menggeleng di 403. Logonya bisa diketuk.

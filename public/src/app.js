@@ -8,7 +8,8 @@ import { renderProfile, setProfileTab, syncAccountChrome, initialiseProfileEdito
 import { renderTickets } from './features/tickets.js';
 import { applySearch, browseCategory, setActiveFilter } from './features/search.js';
 import { cariAkun, initialiseCariAkun, lupakanHasilAkun, modeAkun } from './features/cari-akun.js';
-import { navigate, handleRoute, toggleTheme, syncThemeIcons } from './features/navigation.js';
+import { renderPengaturan, renderBlokir } from './features/pengaturan.js';
+import { navigate, handleRoute, kembali, syncWarnaBrowser } from './features/navigation.js';
 import { openAuth, requireLogin, handleSessionError } from './features/auth.js';
 
 // Jembatan untuk atribut onclick di HTML dan template: hanya fungsi yang benar-benar dipanggil dari sana.
@@ -40,6 +41,8 @@ export async function refresh() {
   if (view === 'profile') tasks.push(renderProfile());
   if (view === 'tickets') tasks.push(renderTickets());
   if (view === 'organizer') tasks.push(renderOrganizer());
+  if (view === 'settings') renderPengaturan();
+  if (view === 'blokir') tasks.push(renderBlokir());
   if (getDetailId()) tasks.push(renderDetail());
   await Promise.all(tasks);
   window.scrollTo({ top: scrollPosition, behavior: 'instant' });
@@ -228,7 +231,6 @@ function aturStiker3d() {
 }
 
 function initialiseStaticControls() {
-  document.getElementById('desktopThemeToggle')?.addEventListener('click', toggleTheme);
   document.getElementById('mobileSearchToggle')?.addEventListener('click', () => {
     navigate('explore');
     document.getElementById('mobileExploreSearch')?.focus();
@@ -243,6 +245,10 @@ function initialiseStaticControls() {
   document.addEventListener('click', event => {
     const authButton = event.target.closest('[data-auth-open]');
     if (authButton) openAuth(authButton.dataset.authOpen);
+    const halaman = event.target.closest('a[data-buka]');
+    if (halaman && !event.ctrlKey && !event.metaKey && !event.shiftKey) { event.preventDefault(); navigate(halaman.dataset.buka); }
+    const tombolKembali = event.target.closest('[data-kembali]');
+    if (tombolKembali) kembali(tombolKembali.dataset.kembali);
     const backdrop = event.target;
     if (backdrop.classList?.contains('modal-backdrop') && !backdrop.dataset.persistent) {
       closeModal(backdrop.id);
@@ -269,7 +275,7 @@ async function initialise() {
     const tema = localStorage.getItem('eventart-tema');
     if (tema) document.documentElement.dataset.theme = tema;
   } catch { /* abaikan */ }
-  syncThemeIcons();
+  syncWarnaBrowser();
   fitScreen();
   initOrganizer();
   initialiseForms();

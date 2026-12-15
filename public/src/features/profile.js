@@ -5,8 +5,7 @@ import { escapeHtml, icon, lencana, createElement, openModal, closeModal, toast,
 import { postCard, decoratePost, rememberPosts, openPost, openLightbox, setelTombolIkuti, paramLanjut, tombolLagi } from './feed.js';
 import { aturFoto } from './atur-foto.js';
 import { bukaDaftarMengikuti } from './mengikuti.js';
-import { requireLogin, logout, openGantiSandi } from './auth.js';
-import { toggleTheme, syncThemeIcons } from './navigation.js';
+import { requireLogin } from './auth.js';
 
 let activeProfileTab = 'posts';
 let viewedUsername = null;   // null = profil sendiri
@@ -216,6 +215,7 @@ export async function renderProfile() {
   const own = !viewedUsername;
   const root = document.querySelector('[data-view-panel="profile"]');
   if (!root) return;
+  document.getElementById('profileGear').hidden = !own;
   if (own && !sesi.pengguna) {
     profileData = null;
     isiTab.clear(); isiTabAkun = null;
@@ -225,13 +225,6 @@ export async function renderProfile() {
     document.getElementById('profileContent').append(profileEmpty('person', 'Kamu belum masuk', 'Masuk atau buat akun untuk memposting, mendaftar acara, dan menyimpan postingan.'));
     const cta = createElement('div', 'form-actions profile-guest', '<button class="button-secondary" type="button" data-auth-open="daftar">Daftar</button><button class="button-primary" type="button" data-auth-open="masuk">Masuk</button>');
     document.getElementById('profileContent').append(cta);
-    // Tamu di HP tetap bisa ganti tema (tombol tema hanya ada di menu kiri desktop).
-    const tema = createElement('p', 'profile-guest-tema', '<button class="profile-link" type="button" data-tema-label></button>');
-    tema.querySelector('button').onclick = toggleTheme;
-    document.getElementById('profileContent').append(tema);
-    syncThemeIcons();
-    document.getElementById('profileExtras').innerHTML = '';
-    root.querySelector('.profile-footer-action').hidden = true;
     return;
   }
   root.querySelector('.profile-overview').hidden = false;
@@ -290,49 +283,7 @@ export async function renderProfile() {
     button.setAttribute('aria-selected', String(selected));
   });
 
-  const footer = root.querySelector('.profile-footer-action');
-  footer.hidden = !own;
-  if (own) await renderOwnExtras(footer, () => permintaan === permintaanProfil);
-  else document.getElementById('profileExtras').innerHTML = '';
-  if (permintaan === permintaanProfil) renderProfileContent();
-}
-
-async function renderOwnExtras(footer, masihBerlaku) {
-  const box = document.getElementById('profileExtras');
-  box.innerHTML = '';
-  const links = [];
-  if (sesi.pengguna.peran === 'pengguna') links.push('<button class="profile-link" type="button" data-own="verify">Ajukan verifikasi penyelenggara</button>');
-  links.push('<button class="profile-link" type="button" data-own="password">Ganti kata sandi</button>');
-  // Di HP tombol tema ada di sini (desktop memakai tombol di menu kiri).
-  if (matchMedia('(max-width: 680px)').matches) links.push('<button class="profile-link" type="button" data-own="theme" data-tema-label></button>');
-  links.push('<button class="profile-link" type="button" data-own="logout">Keluar</button>');
-  footer.innerHTML = links.join(' · ');
-  footer.onclick = event => {
-    const action = event.target.closest('[data-own]')?.dataset.own;
-    if (action === 'verify') window.EventArt.openVerification();
-    if (action === 'password') openGantiSandi(false);
-    if (action === 'theme') toggleTheme();
-    if (action === 'logout') logout();
-  };
-  syncThemeIcons();
-
-  let akun = [];
-  try { akun = (await api('/saya/blokir')).akun; } catch { /* abaikan */ }
-  if (!akun.length || !masihBerlaku()) return;
-  const section = createElement('section', 'profile-account-section', '<h3>Akun yang diblokir</h3><p class="muted">Postingan dan komentar akun ini tidak ditampilkan untukmu.</p>');
-  akun.forEach(item => {
-    const button = createElement('button', 'row-btn', `Buka blokir ${escapeHtml(item.nama)} (@${escapeHtml(item.username)})`);
-    button.type = 'button';
-    button.addEventListener('click', async () => {
-      try {
-        await hapus(`/pengguna/${item.id}/blokir`);
-        toast('Blokir akun dibatalkan');
-        window.EventArt.refresh();
-      } catch (error) { toast(error.message); }
-    });
-    section.append(button);
-  });
-  box.append(section);
+  renderProfileContent();
 }
 
 /* ---------- Edit profil ---------- */
@@ -411,7 +362,7 @@ export function initialiseProfileEditor() {
   });
 }
 
-function openProfileEdit() {
+export function openProfileEdit() {
   const p = sesi.pengguna;
   if (!p) return;
   document.getElementById('editProfileName').value = p.nama;

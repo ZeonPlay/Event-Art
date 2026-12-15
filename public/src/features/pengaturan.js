@@ -1,0 +1,66 @@
+/** Halaman Pengaturan (#/settings) dan daftar akun yang diblokir (#/blokir). */
+import { api, hapus } from '../core/api.js';
+import { sesi } from '../core/store.js';
+import { escapeHtml, icon, createElement, toast, isiAvatar } from '../core/dom.js';
+import { openProfileEdit } from './profile.js';
+import { logout, openGantiSandi, requireLogin } from './auth.js';
+import { aturTema, kepalaHalaman } from './navigation.js';
+
+const panah = icon('chevron', 'material-icon st-panah');
+const tautan = (halaman, label, isi = '') => `<li><a class="st-row" href="#/${halaman}" data-buka="${halaman}"><span>${label}</span>${isi}${panah}</a></li>`;
+const aksi = (nama, label) => `<li><button class="st-row" type="button" data-aksi="${nama}"><span>${label}</span>${panah}</button></li>`;
+const grup = (judul, isi) => `<section class="st-grup" aria-labelledby="st-${judul}"><h2 id="st-${judul}">${judul}</h2><ul>${isi}</ul></section>`;
+
+const AKSI = {
+  edit: openProfileEdit,
+  sandi: () => openGantiSandi(false),
+  verifikasi: () => window.EventArt.openVerification(),
+  keluar: logout
+};
+
+export function renderPengaturan() {
+  const root = document.querySelector('[data-view-panel="settings"]');
+  const p = sesi.pengguna;
+  const tema = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+  const pilihan = (nilai, label) => `<label><input class="visually-hidden" type="radio" name="tema" value="${nilai}" ${tema === nilai ? 'checked' : ''}><span>${label}</span></label>`;
+  root.innerHTML = kepalaHalaman('Pengaturan', 'profile')
+    + (p ? grup('Akun', aksi('edit', 'Edit profil') + aksi('sandi', 'Ganti kata sandi')
+        + (p.peran === 'pengguna' ? aksi('verifikasi', 'Ajukan verifikasi penyelenggara') : '')) : '')
+    + grup('Tampilan', `<li class="st-row st-diam"><span id="stTema">Tema</span><div class="st-pilih" role="radiogroup" aria-labelledby="stTema">${pilihan('dark', 'Gelap')}${pilihan('light', 'Terang')}</div></li>`)
+    + (p ? grup('Privasi', tautan('blokir', 'Akun yang diblokir', '<span class="st-nilai" id="stBlokir"></span>')) : '')
+    + grup('Tentang', tautan('tentang', 'Tentang EventArt') + tautan('panduan', 'Panduan komunitas') + tautan('privasi', 'Kebijakan privasi'))
+    + (p ? '<div class="st-akhir"><button class="st-keluar" type="button" data-aksi="keluar">Keluar</button></div>'
+      : '<div class="st-akhir st-tamu"><button class="button-secondary" type="button" data-auth-open="daftar">Daftar</button><button class="button-primary" type="button" data-auth-open="masuk">Masuk</button></div>');
+  root.onclick = event => AKSI[event.target.closest('[data-aksi]')?.dataset.aksi]?.();
+  root.onchange = event => { if (event.target.name === 'tema') aturTema(event.target.value); };
+  if (p) {
+    api('/saya/blokir').then(({ akun }) => {
+      const jumlah = document.getElementById('stBlokir');
+      if (jumlah) jumlah.textContent = akun.length || '';
+    }).catch(() => { /* jumlahnya saja yang tidak tampil */ });
+  }
+}
+
+export async function renderBlokir() {
+  const root = document.querySelector('[data-view-panel="blokir"]');
+  root.innerHTML = `${kepalaHalaman('Akun yang diblokir', 'settings')}<p class="st-ket">Kamu dan akun ini tidak bisa melihat postingan, komentar, dan acara satu sama lain.</p><ul class="st-blokir"></ul>`;
+  if (!requireLogin()) return;
+  const daftar = root.querySelector('ul');
+  const kosong = pesan => daftar.replaceWith(createElement('p', 'st-kosong', escapeHtml(pesan)));
+  let akun;
+  try { ({ akun } = await api('/saya/blokir')); } catch (error) { return kosong(error.message); }
+  if (!akun.length) return kosong('Belum ada akun yang kamu blokir.');
+  akun.forEach(item => {
+    const baris = createElement('li', '', `<span class="avatar"></span><span class="st-orang"><strong>${escapeHtml(item.nama)}</strong><small>@${escapeHtml(item.username)}</small></span><button class="button-secondary" type="button" aria-label="Buka blokir @${escapeHtml(item.username)}">Buka blokir</button>`);
+    isiAvatar(baris.querySelector('.avatar'), item);
+    baris.querySelector('button').addEventListener('click', async event => {
+      event.currentTarget.disabled = true;
+      try {
+        await hapus(`/pengguna/${item.id}/blokir`);
+        toast(`Blokir @${item.username} dibuka`);
+        window.EventArt.refresh();
+      } catch (error) { toast(error.message); baris.querySelector('button').disabled = false; }
+    });
+    daftar.append(baris);
+  });
+}

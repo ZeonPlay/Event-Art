@@ -28,6 +28,7 @@ const formDaftar = `<form data-auth="daftar">
   <div class="field"><label for="authEmail">Email</label><input id="authEmail" type="email" required maxlength="120" autocomplete="email"></div>
   <div class="field"><label for="authSandiBaru">Kata sandi</label><input id="authSandiBaru" type="password" required minlength="8" autocomplete="new-password"><small class="profile-field-hint">Minimal 8 karakter.</small></div>
   <button class="button-primary button-block" type="submit">Buat akun</button>
+  <p class="auth-setuju">Dengan mendaftar, kamu menyetujui <a href="#/panduan" target="_blank" rel="noopener">Panduan komunitas</a> dan <a href="#/privasi" target="_blank" rel="noopener">Kebijakan privasi</a>.</p>
   <p class="auth-switch">Sudah punya akun? <button type="button" data-switch="masuk">Masuk</button></p>
 </form>`;
 

@@ -31,5 +31,5 @@ html:has(.modal-backdrop.open), html:has(.lightbox), html:has(.qr-zoom), html:ha
 /* Teks untuk pembaca layar saja */
 .visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-/* Ganti tema seketika (lihat toggleTheme di navigation.js) */
+/* Ganti tema seketika (lihat aturTema di navigation.js) */
 .theme-switching, .theme-switching *, .theme-switching *::before, .theme-switching *::after { transition: none !important; animation: none !important; }

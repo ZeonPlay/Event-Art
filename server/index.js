@@ -62,7 +62,7 @@ app.use(express.static(path.join(akar, 'public'), {
   // no-cache = selalu tanya server dulu apakah berkasnya berubah; private = jangan disimpan Cloudflare,
   // karena Cloudflare mengabaikan no-cache biasa dan menyuruh browser
   // menyimpannya 4 jam. Akibatnya setelah update sebagian pengunjung memakai campuran kode lama dan baru.
-  setHeaders: (res, berkas) => { if (/\.(js|css|html)$/.test(berkas)) res.set('Cache-Control', 'private, no-cache'); }
+  setHeaders: (res, berkas) => { if (/\.(js|css|html|svg)$/.test(berkas)) res.set('Cache-Control', 'private, no-cache'); }
 }));
 app.use('/uploads/publik', express.static(path.join(FOLDER_UNGGAHAN, 'publik'), {
   index: false,

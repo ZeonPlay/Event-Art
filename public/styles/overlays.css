@@ -69,6 +69,8 @@
 @media (max-width: 680px) { .event-poster-fallback strong { font-size: 23px; } }
 
 /* Masuk / daftar */
+.auth-setuju { margin: 12px 0 0; text-align: center; color: var(--muted); font-size: 13px; text-wrap: balance; }
+.auth-setuju a { color: var(--brand); text-decoration: underline; text-underline-offset: 3px; }
 .auth-switch { margin: 14px 0 0; text-align: center; color: var(--muted); font-size: 13px; }
 .auth-switch button { padding: 0; border: 0; background: transparent; color: var(--brand); font-weight: 600; cursor: pointer; }
 

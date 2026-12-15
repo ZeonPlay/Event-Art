@@ -111,7 +111,11 @@
 }
 .event-mini:hover { background: var(--surface-soft); }
 .event-mini:focus-visible { outline-offset: -2px; }
-.right-footnote { color: var(--subtle); font-size: 13px; line-height: 1.8; padding-top: 8px; }
+.right-footnote { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 16px; padding: 4px 16px 0; color: var(--muted); font-size: 13px; }
+.right-footnote nav { display: flex; gap: 16px; }
+.right-footnote a { padding: 8px 0; }
+.right-footnote a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
+.right-footnote small { font-size: 13px; }
 
 @media (max-height: 500px) {
   .left-rail { padding-top: 10px; }
