@@ -2,7 +2,7 @@
 import { api, ubah, kirim, hapus } from '../core/api.js';
 import { sesi, ROLE_LABEL, avatarClass, adalahSaya } from '../core/store.js';
 import { escapeHtml, icon, lencana, createElement, openModal, closeModal, toast, confirmDialog, isiAvatar, warnaiSampul } from '../core/dom.js';
-import { postCard, decoratePost, rememberPosts, openPost, openLightbox, setelTombolIkuti, paramLanjut, tombolLagi } from './feed.js';
+import { postCard, decoratePost, rememberPosts, openPost, openLightbox, setelTombolIkuti, paramLanjut, kerangka, ujungDaftar } from './feed.js';
 import { aturFoto } from './atur-foto.js';
 import { bukaDaftarMengikuti } from './mengikuti.js';
 import { requireLogin } from './auth.js';
@@ -83,6 +83,7 @@ async function renderProfileContent() {
   const kunci = `${username}|${tab}`;
   const tersimpan = isiTab.get(kunci);
   if (tersimpan && content.firstChild !== tersimpan.node) content.replaceChildren(tersimpan.node);
+  else if (!tersimpan) content.innerHTML = kerangka(tab === 'media' ? 'media' : 'post');
 
   const ambil = lanjut => {
     const params = new URLSearchParams({ tab, ...lanjut });
@@ -92,6 +93,7 @@ async function renderProfileContent() {
   try {
     data = await ambil();
   } catch (error) {
+    if (tab === activeProfileTab && username === profileData?.username) content.querySelector(':scope > .kerangka')?.remove();
     return toast(error.message);
   }
   const posts = data.postingan;
@@ -103,15 +105,13 @@ async function renderProfileContent() {
   }
   const node = isiTabBaru(tab, posts, own);
   const pasangLagi = adaLagi => {
-    if (adaLagi) node.append(tombolLagi(async tombol => {
-      try {
-        const berikut = await ambil(paramLanjut(node));
-        if (tab === 'media') tambahMedia(node.querySelector('.profile-media-grid'), berikut.postingan);
-        else tambahPosts(node.firstElementChild, berikut.postingan);
-        tombol.remove();
-        pasangLagi(berikut.ada_lagi);
-      } catch (error) { toast(error.message); }
-    }));
+    if (adaLagi) node.append(ujungDaftar(async ujung => {
+      const berikut = await ambil(paramLanjut(node));
+      if (tab === 'media') tambahMedia(node.querySelector('.profile-media-grid'), berikut.postingan);
+      else tambahPosts(node.firstElementChild, berikut.postingan);
+      ujung.remove();
+      pasangLagi(berikut.ada_lagi);
+    }, tab === 'media' ? 'media' : 'post'));
   };
   pasangLagi(data.ada_lagi);
   isiTab.set(kunci, { tanda, node });

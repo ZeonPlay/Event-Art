@@ -7,9 +7,10 @@ import { logout, openGantiSandi, requireLogin } from './auth.js';
 import { aturTema, kepalaHalaman } from './navigation.js';
 
 const panah = icon('chevron', 'material-icon st-panah');
-const tautan = (halaman, label, isi = '') => `<li><a class="st-row" href="#/${halaman}" data-buka="${halaman}"><span>${label}</span>${isi}${panah}</a></li>`;
-const aksi = (nama, label) => `<li><button class="st-row" type="button" data-aksi="${nama}"><span>${label}</span>${panah}</button></li>`;
-const grup = (judul, isi) => `<section class="st-grup" aria-labelledby="st-${judul}"><h2 id="st-${judul}">${judul}</h2><ul>${isi}</ul></section>`;
+const ikon = nama => icon(nama, 'material-icon st-ikon');
+const tautan = (halaman, gambar, label, isi = '') => `<li><a class="st-row" href="#/${halaman}" data-buka="${halaman}">${ikon(gambar)}<span class="st-label">${label}</span>${isi}${panah}</a></li>`;
+const aksi = (nama, gambar, label) => `<li><button class="st-row" type="button" data-aksi="${nama}">${ikon(gambar)}<span class="st-label">${label}</span>${panah}</button></li>`;
+const grup = (judul, isi) => `<section class="st-grup" aria-label="${judul}"><h2>${judul}</h2><ul>${isi}</ul></section>`;
 
 const AKSI = {
   edit: openProfileEdit,
@@ -24,12 +25,12 @@ export function renderPengaturan() {
   const tema = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
   const pilihan = (nilai, label) => `<label><input class="visually-hidden" type="radio" name="tema" value="${nilai}" ${tema === nilai ? 'checked' : ''}><span>${label}</span></label>`;
   root.innerHTML = kepalaHalaman('Pengaturan', 'profile')
-    + (p ? grup('Akun', aksi('edit', 'Edit profil') + aksi('sandi', 'Ganti kata sandi')
-        + (p.peran === 'pengguna' ? aksi('verifikasi', 'Ajukan verifikasi penyelenggara') : '')) : '')
-    + grup('Tampilan', `<li class="st-row st-diam"><span id="stTema">Tema</span><div class="st-pilih" role="radiogroup" aria-labelledby="stTema">${pilihan('dark', 'Gelap')}${pilihan('light', 'Terang')}</div></li>`)
-    + (p ? grup('Privasi', tautan('blokir', 'Akun yang diblokir', '<span class="st-nilai" id="stBlokir"></span>')) : '')
-    + grup('Tentang', tautan('tentang', 'Tentang EventArt') + tautan('panduan', 'Panduan komunitas') + tautan('privasi', 'Kebijakan privasi'))
-    + (p ? '<div class="st-akhir"><button class="st-keluar" type="button" data-aksi="keluar">Keluar</button></div>'
+    + (p ? grup('Akun', aksi('edit', 'edit', 'Edit profil') + aksi('sandi', 'lock', 'Ganti kata sandi')
+        + tautan('blokir', 'block', 'Akun yang diblokir', '<span class="st-nilai" id="stBlokir"></span>')
+        + (p.peran === 'pengguna' ? aksi('verifikasi', 'check-circle', 'Jadi penyelenggara') : '')) : '')
+    + grup('Tampilan', `<li class="st-row">${ikon('moon')}<span class="st-label" id="stTema">Tema</span><div class="st-pilih" role="radiogroup" aria-labelledby="stTema">${pilihan('dark', 'Gelap')}${pilihan('light', 'Terang')}</div></li>`)
+    + grup('Tentang', tautan('tentang', 'info', 'Tentang EventArt') + tautan('panduan', 'group', 'Panduan komunitas') + tautan('privasi', 'shield', 'Kebijakan privasi'))
+    + (p ? `<div class="st-akhir"><button class="st-keluar" type="button" data-aksi="keluar">${icon('logout')}Keluar</button></div>`
       : '<div class="st-akhir st-tamu"><button class="button-secondary" type="button" data-auth-open="daftar">Daftar</button><button class="button-primary" type="button" data-auth-open="masuk">Masuk</button></div>');
   root.onclick = event => AKSI[event.target.closest('[data-aksi]')?.dataset.aksi]?.();
   root.onchange = event => { if (event.target.name === 'tema') aturTema(event.target.value); };

@@ -18,6 +18,11 @@ Catatan apa saja yang sudah dikerjakan, dari yang terbaru. Tambahkan bagian baru
 
 ## 15 Desember 2026
 
+### Gulir otomatis, kerangka memuat, dan Pengaturan di HP
+- Tombol "Muat lebih banyak" dihapus. Beranda dan profil memuat lanjutannya sendiri saat digulir, dengan kerangka (ghost loading) selama menunggu.
+- Pengaturan di HP memakai daftar selebar layar dengan ikon, supaya hampir muat satu layar.
+- JS, CSS, dan ikon dipanggil lewat `/v/<versi>/`, jadi browser tidak lagi memakai campuran berkas lama dan baru setelah update. Ini penyebab ikon gerigi di HP tidak membuka Pengaturan.
+
 ### Halaman Pengaturan, Tentang, Panduan komunitas, dan Privasi
 - Halaman Pengaturan: akun, tema, akun yang diblokir, tentang, dan keluar. Dibuka dari ikon gerigi di Profil (HP) atau menu kiri (laptop).
 - Tentang EventArt, Panduan komunitas, dan Kebijakan privasi sekarang bisa dibuka, juga tanpa akun. Isinya di `public/src/features/info.js`.

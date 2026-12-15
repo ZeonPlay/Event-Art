@@ -101,8 +101,7 @@ export function fitScreen() {
 export const skalaLayar = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--z')) || 1;
 
 /** Alamat sprite ikon (public/assets/ikon.svg), benar dari halaman mana pun. */
-// ?v=2: melewati salinan lama yang terlanjur disimpan browser. Sekarang server melarang SVG disimpan, jadi tidak perlu dinaikkan lagi.
-export const IKON = new URL('../../assets/ikon.svg', import.meta.url).pathname + '?v=2';
+export const IKON = new URL('../../assets/ikon.svg', import.meta.url).pathname;
 export const LOGO = new URL('../../assets/logo.svg', import.meta.url).pathname;
 
 /** Ikon Material terisi dari sprite. */

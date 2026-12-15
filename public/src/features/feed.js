@@ -255,15 +255,36 @@ export function paramLanjut(wadah) {
   return { halaman: Math.floor((id.length - dikirim.length) / 20), sudah: dikirim.join(',') };
 }
 
-/** Tombol "Muat lebih banyak". `muat` melempar error kalau gagal; tombolnya lalu bisa ditekan lagi. */
-export function tombolLagi(muat) {
-  const tombol = createElement('button', 'button-secondary feed-more', 'Muat lebih banyak');
-  tombol.type = 'button';
-  tombol.addEventListener('click', async () => {
-    tombol.disabled = true;
-    try { await muat(tombol); } finally { tombol.disabled = false; }
-  });
-  return tombol;
+const HANTU_POST = `<div class="hantu-post"><i class="hantu hantu-bulat"></i><div><i class="hantu" style="width:38%"></i><i class="hantu" style="width:92%"></i><i class="hantu" style="width:64%"></i><i class="hantu hantu-foto"></i></div></div>`;
+/** Bayangan isi yang sedang dimuat. `jenis`: 'post' atau 'media' (kisi foto di profil). */
+export const kerangka = (jenis = 'post', jumlah = jenis === 'media' ? 6 : 3) =>
+  `<div class="kerangka${jenis === 'media' ? ' profile-media-grid' : ''}" role="status" aria-label="Memuat">${(jenis === 'media' ? '<i class="hantu hantu-media"></i>' : HANTU_POST).repeat(jumlah)}</div>`;
+
+/**
+ * Ujung daftar yang masih ada lanjutannya: menampilkan kerangka, dan memuat halaman berikutnya sendiri
+ * sebelum pengguna sampai di sana. `muat(ujung)` mengganti elemen ini, atau melempar error kalau gagal
+ * (baru saat itu muncul tombol Coba lagi).
+ */
+export function ujungDaftar(muat, jenis = 'post') {
+  const ujung = createElement('div', 'feed-ujung');
+  let sibuk = false;
+  const pengamat = new IntersectionObserver(entri => { if (entri.at(-1).isIntersecting) lanjut(); }, { rootMargin: '1000px 0px' });
+  const pantau = () => { ujung.innerHTML = kerangka(jenis, jenis === 'media' ? 3 : 2); pengamat.observe(ujung); };
+  async function lanjut() {
+    if (sibuk) return;
+    sibuk = true;
+    pengamat.unobserve(ujung);
+    try {
+      await muat(ujung);
+      // Masih di sini = permintaannya kalah oleh yang lebih baru: coba lagi sebentar lagi.
+      if (ujung.isConnected) setTimeout(pantau, 500);
+    } catch {
+      ujung.innerHTML = '<p class="feed-gagal">Lanjutannya belum bisa dimuat. <button type="button" class="profile-link">Coba lagi</button></p>';
+      ujung.querySelector('button').addEventListener('click', () => { pantau(); });
+    } finally { sibuk = false; }
+  }
+  pantau();
+  return ujung;
 }
 
 export async function renderPosts({ append = false } = {}) {
@@ -277,24 +298,35 @@ export async function renderPosts({ append = false } = {}) {
     if (empty) { empty.hidden = false; empty.textContent = 'Masuk untuk melihat postingan dari akun yang kamu ikuti.'; }
     return;
   }
+  // Belum ada isi sama sekali: tampilkan kerangka, bukan layar kosong.
+  if (!append && !feedRoot.querySelector('.post')) {
+    feedRoot.innerHTML = kerangka();
+    if (empty) empty.hidden = true;
+  }
   let data;
   try {
     const params = new URLSearchParams({ tab: TAB_API[activeFeedTab], ...(append && paramLanjut(feedRoot)) });
     if (feedQuery) params.set('q', feedQuery);
     data = await api('/postingan?' + params);
   } catch (error) {
+    if (append) throw error;
+    if (request !== feedRequest) return;
     toast(error.message);
+    if (!feedRoot.querySelector('.post')) {
+      feedRoot.innerHTML = '<p class="feed-gagal">Postingan belum bisa dimuat. <button type="button" class="profile-link">Coba lagi</button></p>';
+      feedRoot.querySelector('button').addEventListener('click', () => renderPosts());
+    }
     return;
   }
   if (request !== feedRequest) return;   // ada permintaan yang lebih baru
   rememberPosts(data.postingan);
 
   const html = data.postingan.map(postCard).join('');
-  if (append) feedRoot.querySelector('.feed-more')?.remove();
+  if (append) feedRoot.querySelector('.feed-ujung')?.remove();
   if (append) feedRoot.insertAdjacentHTML('beforeend', html);
   else feedRoot.innerHTML = html;
   feedRoot.querySelectorAll('.post:not(:has(.s-bar))').forEach(decoratePost);
-  if (data.ada_lagi) feedRoot.append(tombolLagi(() => renderPosts({ append: true })));
+  if (data.ada_lagi) feedRoot.append(ujungDaftar(() => renderPosts({ append: true })));
   if (empty) {
     empty.hidden = !!feedRoot.querySelector('.post');
     empty.textContent = feedQuery ? 'Tidak ada postingan yang cocok dengan pencarian ini.'
@@ -307,6 +339,7 @@ export function setFeedTab(tab) {
   activeFeedTab = tab;
   try { sessionStorage.setItem('eventart-tab-beranda', tab); } catch { /* abaikan */ }
   syncFeedTabs();
+  document.getElementById('homePostPreview')?.replaceChildren();   // isi tab lain diganti kerangka
   renderPosts();
 }
 

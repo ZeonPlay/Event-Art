@@ -9,7 +9,8 @@
 .st-grup ul { margin: 0; padding: 0; overflow: hidden; list-style: none; border: 1px solid var(--line); border-radius: 14px; }
 .st-grup li + li { border-top: 1px solid var(--line); }
 .st-row { width: 100%; min-height: 52px; display: flex; align-items: center; gap: 10px; padding: 8px 12px 8px 16px; border: 0; background: transparent; color: var(--ink); font-size: 15px; text-align: left; }
-.st-row > span:first-child { flex: 1; min-width: 0; }
+.st-label { flex: 1; min-width: 0; }
+.st-ikon { width: 20px; height: 20px; margin-right: 4px; color: var(--muted); }
 a.st-row, button.st-row { transition: background-color .15s ease; }
 a.st-row:hover, button.st-row:hover { background: var(--surface-soft); }
 .st-row:focus-visible { outline-offset: -3px; border-radius: 13px; }
@@ -23,7 +24,7 @@ a.st-row:hover, button.st-row:hover { background: var(--surface-soft); }
 .st-akhir { padding: 28px 20px 36px; }
 .st-tamu { display: flex; gap: 10px; }
 .st-tamu > * { flex: 1; }
-.st-keluar { width: 100%; min-height: 48px; border: 1px solid var(--line); border-radius: 14px; background: transparent; color: var(--danger); font-size: 15px; font-weight: 600; }
+.st-keluar { width: 100%; min-height: 48px; display: flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid var(--line); border-radius: 14px; background: transparent; color: var(--danger); font-size: 15px; font-weight: 600; }
 .st-keluar:hover { background: var(--surface-soft); }
 
 .st-ket { margin: 0; padding: 16px 20px 6px; color: var(--muted); font-size: 14px; }
@@ -86,6 +87,15 @@ a.st-row:hover, button.st-row:hover { background: var(--surface-soft); }
 .profile-gear { width: 44px; height: 44px; display: none; place-items: center; margin-right: -10px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--ink); }
 @media (max-width: 680px) {
   .profile-gear { display: grid; }
+  /* HP: daftar selebar layar seperti pengaturan bawaan ponsel, tanpa kotak di dalam kotak */
+  .st-grup ul { margin-inline: -16px; border-width: 1px 0; border-radius: 0; }
+  .st-grup li + li { border-top: 0; }
+  .st-row { min-height: 50px; padding-inline: 16px 12px; }
+  .st-row:focus-visible { border-radius: 0; }
+  .st-grup { padding-top: 16px; }
+  .st-grup h2 { margin-bottom: 6px; font-size: 13px; }
+  .st-pilih span { padding: 0 14px; }
+  .st-akhir { padding-block: 16px 24px; }
   .hl-kepala { padding-inline: 6px 16px; }
   .if-siapa div { grid-template-columns: minmax(0, 1fr); }
   .st-grup, .st-akhir, .if-isi, .st-ket, .st-blokir li { padding-inline: 16px; }

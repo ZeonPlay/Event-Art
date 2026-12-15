@@ -1,6 +1,7 @@
 import express from 'express';
 import path from 'node:path';
-import { readFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { readFile, readdir, stat } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { pool } from './db.js';
 import { GalatHttp, galat } from './galat.js';
@@ -40,10 +41,35 @@ const situs = req => {
 const SKRIP_GA = GA_ID && `<script async src="https://www.googletagmanager.com/gtag/js?id=${GA_ID}"></script>
   <script>window.dataLayer = window.dataLayer || []; function gtag() { dataLayer.push(arguments); } gtag('js', new Date()); gtag('config', '${GA_ID}');</script>`;
 
+/**
+ * Versi tampilan, berubah setiap kali isi public/ berubah. JS, CSS, dan ikon dipanggil lewat /v/<versi>/...,
+ * jadi browser tidak mungkin memakai campuran berkas lama dan baru setelah update.
+ */
+const FOLDER_PUBLIK = path.join(akar, 'public');
+async function versiTampilan() {
+  const hash = createHash('sha1');
+  for (const folder of ['src', 'styles', 'assets']) {
+    const isi = await readdir(path.join(FOLDER_PUBLIK, folder), { recursive: true });
+    for (const nama of isi.sort()) {
+      const info = await stat(path.join(FOLDER_PUBLIK, folder, nama));
+      hash.update(`${folder}/${nama}:${info.size}:${info.mtimeMs}\n`);
+    }
+  }
+  return hash.digest('hex').slice(0, 10);
+}
+async function bacaHalaman(berkas) {
+  const [html, versi] = await Promise.all([readFile(path.join(FOLDER_PUBLIK, berkas), 'utf8'), versiTampilan()]);
+  return html.replace(/(src|href)="(?:\.\.\/)?(src|styles|assets)\//g, `$1="/v/${versi}/$2/`);
+}
+
 app.get(['/', '/index.html'], async (req, res) => {
-  const html = await readFile(path.join(akar, 'public/index.html'), 'utf8');
+  const html = await bacaHalaman('index.html');
   res.type('html').set('Cache-Control', 'no-cache')
     .send(html.replaceAll('%SITUS%', situs(req)).replace('<!--GA-->', SKRIP_GA));
+});
+app.get('/admin/', async (req, res, next) => {
+  if (!req.path.endsWith('/')) return next();   // /admin dialihkan ke /admin/ oleh express.static
+  res.type('html').set('Cache-Control', 'private, no-cache').send(await bacaHalaman('admin/index.html'));
 });
 app.get('/robots.txt', (req, res) => {
   res.type('text/plain').send(`User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /api/\n\nSitemap: ${situs(req)}/sitemap.xml\n`);
@@ -57,7 +83,15 @@ app.get('/sitemap.xml', (req, res) => {
 });
 
 /* ---------- Berkas statis ---------- */
-app.use(express.static(path.join(akar, 'public'), {
+app.use('/v/:versi', async (req, res, next) => {
+  // Alamat versi sekarang boleh disimpan selamanya; alamat versi lama tidak, karena isinya sudah berubah.
+  res.locals.simpan = req.params.versi === await versiTampilan();
+  next();
+}, express.static(FOLDER_PUBLIK, {
+  index: false, redirect: false,
+  setHeaders: res => res.set('Cache-Control', res.locals.simpan ? 'public, max-age=31536000, immutable' : 'private, no-cache')
+}));
+app.use(express.static(FOLDER_PUBLIK, {
   index: 'index.html',
   // no-cache = selalu tanya server dulu apakah berkasnya berubah; private = jangan disimpan Cloudflare,
   // karena Cloudflare mengabaikan no-cache biasa dan menyuruh browser

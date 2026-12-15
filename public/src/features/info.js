@@ -36,7 +36,7 @@ const TENTANG = `
 <h2>Uangnya tidak lewat EventArt</h2>
 <p>Pembayaran langsung masuk ke penyelenggara. EventArt tidak menampung, memeriksa, atau mengembalikannya, jadi baca aturan refund di halaman acara sebelum membayar.</p>
 <h2>Mau buka pendaftaran sendiri?</h2>
-<p>Ajukan verifikasi penyelenggara di <a href="#/settings" data-buka="settings">Pengaturan</a>. Ceritakan kegiatanmu dan lampirkan satu gambar bukti, nanti admin yang meninjau.</p>`;
+<p>Pilih Jadi penyelenggara di <a href="#/settings" data-buka="settings">Pengaturan</a>. Ceritakan kegiatanmu dan lampirkan satu gambar bukti, nanti admin yang meninjau.</p>`;
 
 const PANDUAN = `
 <p class="if-buka">Aturan main sebelum posting, komentar, atau buka pendaftaran</p>
