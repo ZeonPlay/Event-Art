@@ -20,8 +20,14 @@ const STRUK = svg(300, 400, `<path fill="#e8edf1" d="M0 0h300v400H0z"/><path fil
 const PANGGUNG = svg(400, 300, '<path fill="#252b4d" d="M0 0h400v300H0z"/><path fill="#ffd24d" opacity=".35" d="M90 0l-70 210h130zM310 0l-60 210h130zM200 0l-65 210h130z"/><path fill="#e2552b" d="M40 190h320v34H40z"/><g fill="#12152a"><path d="M0 300v-40q20-30 40 0 18-34 38 0 20-28 42 0 18-36 40 0 20-30 42 0 18-34 40 0 20-28 40 0 18-36 40 0 20-30 40 0 18-24 38 0 20-20 40 0v40z"/><circle cx="200" cy="146" r="14"/><path d="M182 190v-16q18-18 36 0v16z"/></g>');
 const PASAR = svg(640, 420, '<path fill="#f7c98b" d="M0 0h640v420H0z"/><circle cx="500" cy="110" r="52" fill="#f2743f"/><path fill="#d99a5b" d="M0 300h640v120H0z"/><g><path fill="#7a3b2e" d="M60 190h12v150H60zM248 190h12v150h-12z"/><path fill="#fff" d="M44 130h232l16 66H28z"/><path fill="#c9401c" d="M44 130h46l-8 66H28zM137 130h46v66h-54zM230 130h46l16 66h-54z"/><path fill="#8d5a3b" d="M60 270h200v70H60z"/><path fill="#1f5fd6" d="M84 236h30v34H84z"/><path fill="#ffd24d" d="M130 226h34v44h-34z"/><path fill="#1f9d61" d="M184 242h44v28h-44z"/></g><g transform="translate(330 10)"><path fill="#7a3b2e" d="M60 190h12v150H60zM248 190h12v150h-12z"/><path fill="#fff" d="M44 130h232l16 66H28z"/><path fill="#1f5fd6" d="M44 130h46l-8 66H28zM137 130h46v66h-54zM230 130h46l16 66h-54z"/><path fill="#8d5a3b" d="M60 270h200v70H60z"/><path fill="#e2552b" d="M90 232h44v38H90z"/><path fill="#fff" d="M160 240h52v30h-52z"/></g>');
 
-/** Berkas bukti bayar contoh untuk kolom unggah. */
-export const berkasStruk = () => new File([STRUK], 'bukti-bayar-contoh.svg', { type: 'image/svg+xml' });
+const POSTER = svg(600, 800, '<path fill="#171a3a" d="M0 0h600v800H0z"/><g fill="#fff" opacity=".7"><circle cx="70" cy="90" r="3"/><circle cx="180" cy="40" r="2"/><circle cx="330" cy="80" r="3"/><circle cx="520" cy="60" r="2"/><circle cx="560" cy="210" r="3"/><circle cx="40" cy="260" r="2"/></g><g stroke="#f7c98b" stroke-width="3"><path d="M150 0v170M310 0v270M470 0v140"/></g><g fill="#f2743f"><ellipse cx="150" cy="225" rx="62" ry="55"/><ellipse cx="470" cy="195" rx="62" ry="55"/></g><ellipse cx="310" cy="335" rx="76" ry="66" fill="#ffd24d"/><g fill="none" stroke="#171a3a" stroke-width="3" opacity=".35"><ellipse cx="150" cy="225" rx="28" ry="55"/><ellipse cx="470" cy="195" rx="28" ry="55"/><ellipse cx="310" cy="335" rx="36" ry="66"/></g><path fill="#0d0f24" d="M0 800V610q80-50 150-10 70-60 160-10 90-60 150 0 80-40 140 10v200z"/><g text-anchor="middle" fill="#fff" font-weight="700"><text x="300" y="490" font-size="58">Malam Lampion</text><text x="300" y="545" font-size="42" fill="#ffd24d">Kota</text></g>');
+
+/** Berkas contoh untuk kolom unggah. */
+const berkasGambar = (isi, nama) => new File([isi], nama, { type: 'image/svg+xml' });
+export const berkasStruk = () => berkasGambar(STRUK, 'bukti-bayar-contoh.svg');
+export const berkasPoster = () => berkasGambar(POSTER, 'poster-contoh.svg');
+export const berkasFoto = () => berkasGambar(PASAR, 'foto-contoh.svg');
+export const berkasQris = async () => berkasGambar((await (await fetch(QR)).text()).replace('<svg', '<svg width="580" height="580"'), 'qris-contoh.svg');
 
 /* ---------- Isi ---------- */
 const KATEGORI = { musik: 'Musik', seni: 'Seni', pop: 'Pop culture', komunitas: 'Komunitas', pasar: 'Pasar kreatif' };
@@ -93,10 +99,16 @@ function susunData() {
   const postingan = [];
   const pos = (penulis, isi, menit, suka, komentar, lain = {}) =>
     postingan.push({ id: id(), isi, gambar: null, dibuat_pada: lalu(menit), penulis, topik: null, jumlah_suka: suka, jumlah_komentar: komentar, disukai: false, disimpan: false, mengikuti_penulis: false, acara: null, ...lain });
-  pos(nara, 'Sketsa suasana pasar sore tadi. Paling suka bagian atap lapaknya! #sketsa', 12, 48, 6, { gambar: alamatGambar(PASAR), topik: 'Seni' });
+  pos(nara, 'Sketsa suasana pasar sore tadi. Paling suka bagian atap lapaknya! #sketsa', 12, 48, 3, { gambar: alamatGambar(PASAR), topik: 'Seni' });
   pos(otaku, null, 45, 32, 4, { id: parade.postingan_id, acara: parade });
   pos(sasa, 'Kostum buat Otaku Parade akhirnya jadi. Tiga minggu menjahit, semoga juri suka.', 90, 27, 9, { topik: 'Pop culture' });
   pos(ara, 'Ada yang mau bareng ke Zine Market? Aku bawa beberapa zine buat ditukar.', 200, 15, 3, { topik: 'Komunitas' });
+
+  const komentar = [
+    [sasa, 'Warnanya hangat banget! Pakai cat apa, Kak?', 9, 5],
+    [dimas, 'Ini pasar yang dekat stasiun, ya?', 7, 2],
+    [ara, 'Minggu depan gambar bareng, yuk!', 4, 3]
+  ].map(([penulis, isi, menit, suka]) => ({ id: id(), postingan_id: postingan[0].id, induk_id: null, isi, dibuat_pada: lalu(menit), penulis, jumlah_suka: suka, disukai: false }));
 
   /* Antrean admin */
   const pengajuan = [
@@ -120,7 +132,7 @@ function susunData() {
   ].map(([tindakan, sasaran_username, alasan, menit]) => ({ id: id(), tindakan, alasan, dibuat_pada: lalu(menit), admin_nama: tari.nama, admin_peran: tari.peran, sasaran_username }));
   const akun = [promo, sasa, dimas, rani, ara, kevin, nara, otaku, bima, tari, { ...saya, aktif: true, dibuat_pada: lalu(200000) }];
 
-  return { acara: daftarAcara, punyaku, pendaftaran, postingan, pengajuan, laporan, log, akun };
+  return { acara: daftarAcara, punyaku, pendaftaran, postingan, komentar, pengajuan, laporan, log, akun };
 }
 
 /* ---------- Jawaban, dengan bentuk yang sama seperti server ---------- */
@@ -130,6 +142,7 @@ const ringkas = a => {
   const harga = a.jenis.filter(j => !j.ditutup).map(j => j.harga || 0);
   return { ...a, jenis: undefined, jumlah_jenis: a.jenis.length, harga: harga.length ? { min: Math.min(...harga), maks: Math.max(...harga) } : null, pendaftaran_dibuka: a.jenis.some(j => bisaDaftar(a, j)) };
 };
+const pos = p => ({ ...p, acara: p.acara && ringkas(p.acara) });
 const punyaSaya = p => p.pengguna.id === sesi.pengguna.id;
 const rinci = a => ({
   ...ringkas(a), milik_saya: a.penyelenggara.id === sesi.pengguna.id,
@@ -162,8 +175,30 @@ const RUTE = [
   /* Pengguna */
   ['GET', /^\/postingan$/, ({ q }) => {
     const kata = (q.get('q') || '').toLowerCase();
-    return { postingan: data.postingan.filter(p => !kata || JSON.stringify([p.isi, p.penulis.nama, p.acara?.judul]).toLowerCase().includes(kata)).map(p => ({ ...p, acara: p.acara && ringkas(p.acara) })), ada_lagi: false };
+    return { postingan: data.postingan.filter(p => !kata || JSON.stringify([p.isi, p.penulis.nama, p.acara?.judul]).toLowerCase().includes(kata)).map(pos), ada_lagi: false };
   }],
+  ['POST', /^\/postingan$/, ({ body }) => {
+    const baru = { id: id(), isi: body.isi, gambar: body.gambar, dibuat_pada: lalu(0), penulis: sesi.pengguna, topik: KATEGORI[body.topik] || null, jumlah_suka: 0, jumlah_komentar: 0, disukai: false, disimpan: false, mengikuti_penulis: false, acara: null };
+    data.postingan.unshift(baru);
+    data.postinganTerakhir = baru.id;
+    return { id: baru.id };
+  }],
+  ['GET', /^\/postingan\/(\d+)$/, ({ nilai }) => {
+    const p = dari(data.postingan, nilai);
+    return { postingan: pos(p), komentar: data.komentar.filter(k => k.postingan_id === p.id).sort((a, b) => b.dibuat_pada.localeCompare(a.dibuat_pada)) };
+  }],
+  ['POST', /^\/postingan\/(\d+)\/komentar$/, ({ nilai, body }) => {
+    const p = dari(data.postingan, nilai);
+    const baru = { id: id(), postingan_id: p.id, induk_id: body.induk_id || null, isi: body.isi, dibuat_pada: lalu(0), penulis: sesi.pengguna, jumlah_suka: 0, disukai: false };
+    p.jumlah_komentar += 1;
+    data.komentar.push(baru);
+    data.komentarTerakhir = baru.id;
+    return { id: baru.id };
+  }],
+  ['POST', /^\/komentar\/(\d+)\/suka$/, ({ nilai }) => { const k = dari(data.komentar, nilai); k.disukai = true; k.jumlah_suka += 1; return OK; }],
+  ['POST', /^\/postingan\/(\d+)\/simpan$/, ({ nilai }) => { dari(data.postingan, nilai).disimpan = true; return OK; }],
+  ['GET', /^\/saya\/simpanan$/, () => ({ postingan: data.postingan.filter(p => p.disimpan).map(pos), ada_lagi: false })],
+  ['POST', /^\/pengguna\/(\d+)\/ikuti$/, ({ nilai }) => { data.postingan.forEach(p => { if (p.penulis.id === Number(nilai)) p.mengikuti_penulis = true; }); return OK; }],
   ['POST', /^\/postingan\/(\d+)\/suka$/, ({ nilai }) => { const p = dari(data.postingan, nilai); p.disukai = true; p.jumlah_suka += 1; return OK; }],
   ['DELETE', /^\/postingan\/(\d+)\/suka$/, ({ nilai }) => { const p = dari(data.postingan, nilai); p.disukai = false; p.jumlah_suka -= 1; return OK; }],
   ['GET', /^\/acara$/, () => ({ acara: data.acara.map(ringkas) })],
@@ -177,6 +212,7 @@ const RUTE = [
   ['GET', /^\/saya\/pendaftaran$/, () => ({ pendaftaran: data.pendaftaran.filter(punyaSaya).sort((a, b) => b.dibuat_pada.localeCompare(a.dibuat_pada)).map(tiketSaya) })],
   ['GET', /^\/pengguna\/kamu$/, () => tamu ? { pengguna: { ...AKUN_TAMU, terverifikasi: false, diikuti: false, diblokir: false, jumlah_postingan: 0, jumlah_mengikuti: 0, jumlah_pengikut: 0, jumlah_pendaftaran: data.pendaftaran.filter(punyaSaya).length } } : undefined],
   ['GET', /^\/pengguna\/kamu\/postingan$/, () => tamu ? { postingan: [], ada_lagi: false } : undefined],
+  ['GET', /^\/saya\/blokir$/, () => tamu ? { akun: [] } : undefined],
 
   /* Penyelenggara */
   ['GET', /^\/penyelenggara\/acara$/, () => ({ acara: data.punyaku.map(a => ({ ...ringkas(a), jumlah_menunggu: data.pendaftaran.filter(p => p.acara === a && p.status === 'menunggu_approval').length })) })],
@@ -195,7 +231,7 @@ const RUTE = [
       id: id(), postingan_id: id(), judul: body.judul, deskripsi: body.deskripsi, poster: body.poster, tempat: body.tempat, kota: body.kota, provinsi_id: body.provinsi_id, provinsi: '',
       mulai_pada: new Date(Date.parse(`${body.tanggal}T${body.jam}:00Z`) - selisih * 60 * MENIT).toISOString(), zona_waktu: body.zona, aturan_refund: body.aturan_refund || null, dibatalkan: false,
       kategori: { kode: body.kategori, nama: KATEGORI[body.kategori] || body.kategori }, penyelenggara: { ...sesi.pengguna, terverifikasi: true },
-      jenis: body.jenis.map(j => ({ ...j, id: id(), kuota: j.kuota ? Number(j.kuota) : null, terisi: 0, tutup_jam_sebelum: j.tutup_jam_sebelum ?? 24, ditutup: false, pertanyaan: [] }))
+      jenis: body.jenis.map(j => ({ ...j, id: id(), kuota: j.kuota ? Number(j.kuota) : null, terisi: 0, tutup_jam_sebelum: j.tutup_jam_sebelum ?? 24, ditutup: false, pertanyaan: j.pertanyaan.map(q => ({ ...q, id: id(), opsi: q.opsi.map(teks => ({ id: id(), teks })) })) }))
     };
     data.punyaku.push(baru);
     data.acara.unshift(baru);
@@ -214,8 +250,8 @@ const RUTE = [
   ['GET', /^\/admin\/laporan$/, () => ({ laporan: data.laporan })],
   ['POST', /^\/admin\/laporan\/(\d+)$/, ({ nilai, body }) => {
     const l = dari(data.laporan, nilai), sembunyi = body.tindakan === 'sembunyikan';
-    Object.assign(l, { status: 'ditutup', disembunyikan: sembunyi });
-    catat(sembunyi ? 'postingan_disembunyikan' : 'laporan_ditutup', l.penulis_username, body.alasan);
+    Object.assign(l, { status: 'ditutup', disembunyikan: sembunyi, bisa_ditampilkan: sembunyi });
+    catat({ sembunyikan: 'postingan_disembunyikan', tampilkan: 'postingan_ditampilkan' }[body.tindakan] || 'laporan_ditutup', l.penulis_username, body.alasan);
     return OK;
   }],
   ['GET', /^\/admin\/pengguna$/, ({ q }) => {
@@ -264,6 +300,10 @@ export function selesaiLatihan() {
 
 /** Yang sedang tutorial sebenarnya belum masuk. */
 export const latihanTamu = () => tamu;
+
+/** Id komentar dan postingan yang baru dibuat pengguna selama latihan. */
+export const komentarTerakhir = () => data?.komentarTerakhir;
+export const postinganTerakhir = () => data?.postinganTerakhir;
 
 /* Peran "pihak lain" di dalam cerita, dimainkan maskot. */
 const tiketku = () => data?.pendaftaran.find(p => punyaSaya(p) && !p.cekin_pada);

@@ -315,6 +315,26 @@ export async function jalankanTutorial(nama, susun, { siapkan, bereskan, ulang =
         el.dispatchEvent(new Event('change', { bubbles: true }));
         await bantu.jeda(250);
       },
+      /** Tekan tombol yang dibutuhkan isian berikutnya. Tetap ditekan walau pengguna sudah lanjut, supaya formulirnya lengkap. */
+      async klik(pemilih) {
+        if (!cari(pemilih) || berhenti) return;
+        if (masih) { elemen = cari(pemilih); p.sorot(elemen); await bantu.jeda(650); }
+        if (masih && !berhenti) { p.riak(cari(pemilih) || elemen); bunyi('tekan'); }
+        if (!berhenti) cari(pemilih)?.click();
+        await bantu.jeda(450);
+      },
+      /** Pasang berkas contoh ke kolom unggah. */
+      async berkas(pemilih, file) {
+        const el = cari(pemilih);
+        if (!el || berhenti) return;
+        if (masih) { elemen = el.closest('.field, .upload-box, .pc') || el; p.sorot(elemen); await bantu.jeda(700); }
+        const isi = new DataTransfer();
+        isi.items.add(file);
+        el.files = isi.files;
+        for (const jenis of ['input', 'change']) el.dispatchEvent(new Event(jenis, { bubbles: true }));
+        bunyi('tekan');
+        await bantu.jeda(500);
+      },
       async ketuk(el) { if (!masih || berhenti || !terlihat(el)) return; p.riak(el); bunyi('tekan'); await jeda(160); if (masih && !berhenti) el.click(); }
     };
     const aksi = l.aksi?.(bantu).then(f => { pulihkan = f; });

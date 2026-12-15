@@ -16,6 +16,16 @@ Catatan apa saja yang sudah dikerjakan, dari yang terbaru. Tambahkan bagian baru
 - [ ] Coba di HP sungguhan: scan QR dengan kamera, unggah foto dari Safari/iPhone.
 - [ ] Versi berikutnya: verifikasi email, lupa kata sandi lewat email, pembayaran otomatis.
 
+## 16 Desember 2026
+
+- Laporan di Area admin: postingan atau acara yang keliru disembunyikan bisa dikembalikan lewat tombol **Tampilkan lagi** di laporannya. Wajib beralasan dan tercatat di Log moderasi; foto dan posternya ikut bisa dibuka lagi.
+- Kolom `log_moderasi.tindakan` bertambah nilai `postingan_ditampilkan`. Database yang sudah berisi data cukup menjalankan `npm run db:perbarui` (tidak menghapus apa pun), lalu server dinyalakan ulang.
+- Musik latar tutorial (`public/src/features/musik.js`), disusun dan direkam oleh browser sendiri. Ikut mati lewat ikon speaker, dan berhenti saat pindah tab.
+- Tutorial umum sekarang mencoba isi postingan satu per satu: komentar, suka komentar, balas, simpan, bagikan, ikuti, membuat postingan berfoto, dan tab Tersimpan.
+- Tutorial penyelenggara mengisi formulir acara sampai lengkap: poster, tiket dan kuota, lomba dengan jam, biaya, QRIS, pertanyaan, sampai aturan refund.
+- Musik dan efek suara tutorial dikeraskan, dengan pembatas supaya tidak pecah.
+- Perbaikan: tamu yang menekan Ulangi tutorial di Pengaturan tidak lagi tertutup form masuk.
+
 ## 15 Desember 2026
 
 ### Tutorial yang dipandu maskot

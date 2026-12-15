@@ -1,5 +1,5 @@
 /** Beranda, kartu postingan, detail postingan, komentar, suka, simpan, ikuti, blokir, laporan. */
-import { api, kirim, hapus } from '../core/api.js';
+import { api, kirim, hapus, sedangLatihan } from '../core/api.js';
 import { sesi, adalahSaya, adalahAdmin } from '../core/store.js';
 import { escapeHtml, icon, lencana, actionIcon, createElement, toast, askReason, confirmDialog, mediaStyle, avatarHtml, tutupDenganKembali, skalaLayar, semburkan, gulirAngka, simpanGulir, tambahRiwayat, tutupModalHalaman } from '../core/dom.js';
 import { alamatPostingan, alamatProfil, idPostingan } from '../core/alamat.js';
@@ -191,6 +191,7 @@ async function toggleFlag(post, key) {
 const alamatPost = id => postIndex.has(id) ? alamatPostingan(postIndex.get(id)) : `/post/${id}`;
 
 async function sharePost(id) {
+  if (sedangLatihan()) return toast('Tautan contoh disalin');   // postingan latihan tidak punya alamat sungguhan
   const url = location.origin + alamatPost(id);
   try {
     if (navigator.share) await navigator.share({ url });

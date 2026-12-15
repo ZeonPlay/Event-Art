@@ -1,65 +1,19 @@
 /**
- * Efek suara tutorial, dibuat langsung oleh browser (Web Audio), jadi tidak ada berkas suara yang diunduh.
- * Resep klik, lonceng FM, dan desir diadaptasi dari ui-sound-design-skill oleh dannyjpwilliams (lisensi MIT).
+ * Efek suara tutorial dan pemutar musik latarnya (musik.js). Semuanya dibuat langsung oleh browser,
+ * jadi tidak ada berkas suara yang diunduh.
  *
  * Browser baru mengizinkan suara setelah layar disentuh atau tombol ditekan. Kalau tutorial muncul sendiri,
  * kalimat pertamanya bisu dan suaranya mulai dari ketukan pertama.
  */
+import { desir, lonceng, nada } from './suara-bahan.js';
+import { buatLagu } from './musik.js';
+
 const KUNCI = 'eventart-tutorial-suara';
 let nyala = true;
 try { nyala = localStorage.getItem(KUNCI) !== '0'; } catch { /* abaikan */ }
 
 let ctx = null, utama = null, dipakai = false;
-
-/* ---------- Bahan ----------
- * Semua memakai `k` = { ctx, keluar, t }: konteks, tujuan, dan waktu mulainya.
- * Volume turun ke .001 (bukan 0) karena ramp eksponensial tidak bisa ke nol.
- */
-function selubung({ ctx, keluar }, t, lama, volume, masuk = .006) {
-  const g = ctx.createGain();
-  g.gain.setValueAtTime(.001, t);
-  g.gain.exponentialRampToValueAtTime(volume, t + masuk);
-  g.gain.exponentialRampToValueAtTime(.001, t + lama);
-  g.connect(keluar);
-  return g;
-}
-/** Nada yang meluncur dari `dari` ke `ke` Hz. */
-function nada(k, dari, ke, lama, volume, { tunda = 0, bentuk = 'sine', masuk } = {}) {
-  const t = k.t + tunda, o = k.ctx.createOscillator(), g = selubung(k, t, lama, volume, masuk);
-  o.type = bentuk;
-  o.frequency.setValueAtTime(dari, t);
-  o.frequency.exponentialRampToValueAtTime(ke, t + lama * .8);
-  o.connect(g);
-  o.start(t);
-  o.stop(t + lama + .02);
-  o.onended = () => g.disconnect();
-}
-/** Lonceng: satu nada menggetarkan nada lain (FM). */
-function lonceng(k, hz, lama, volume, tunda = 0) {
-  const t = k.t + tunda, o = k.ctx.createOscillator(), m = k.ctx.createOscillator(), dalam = k.ctx.createGain(), g = selubung(k, t, lama, volume, .004);
-  o.frequency.value = hz;
-  m.frequency.value = hz * 2;
-  dalam.gain.setValueAtTime(hz * .9, t);
-  dalam.gain.exponentialRampToValueAtTime(.001, t + lama * .6);
-  m.connect(dalam).connect(o.frequency);
-  o.connect(g);
-  for (const x of [o, m]) { x.start(t); x.stop(t + lama + .02); }
-  o.onended = () => { g.disconnect(); dalam.disconnect(); };
-}
-/** Desir: derau yang saringannya menyapu dari `dari` ke `ke` Hz. Pendek sekali = bunyi klik. */
-function desir(k, dari, ke, lama, volume, { tunda = 0, q = 1, masuk = lama * .3 } = {}) {
-  const t = k.t + tunda, isi = k.ctx.createBuffer(1, Math.ceil(k.ctx.sampleRate * lama), k.ctx.sampleRate), d = isi.getChannelData(0);
-  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-  const s = k.ctx.createBufferSource(), f = k.ctx.createBiquadFilter(), g = selubung(k, t, lama, volume, masuk);
-  s.buffer = isi;
-  f.type = 'bandpass';
-  f.Q.value = q;
-  f.frequency.setValueAtTime(dari, t);
-  f.frequency.exponentialRampToValueAtTime(ke, t + lama);
-  s.connect(f).connect(g);
-  s.start(t);
-  s.onended = () => { f.disconnect(); g.disconnect(); };
-}
+let lagu = null, musik = null;   // rekaman lagunya (Promise), dan yang sedang diputar { sumber, volume }
 
 /* ---------- Bunyi ---------- */
 const DO = 523.25, RE = 587.33, MI = 659.25, SOL = 783.99, LA = 880, DO2 = 1046.5, MI2 = 1318.5, SOL2 = 1568;
@@ -99,11 +53,17 @@ export const bicara = (k, emosi) => {
   nada(k, hz, hz * 1.12, .055, .2, { bentuk: 'triangle', masuk: .004 });
 };
 
-/** Penguat akhir: volume seluruhnya, lalu peredam supaya bunyi yang bertumpuk tidak pecah. */
+/** Penguat akhir: suaranya dikeraskan, lalu puncaknya dilengkungkan supaya yang bertumpuk tidak pecah. */
+const PENGUAT = 2.6, BATAS = .92;
+const LENGKUNG = Float32Array.from({ length: 2049 }, (_, i) => {
+  const x = (i / 1024 - 1) * 4, a = Math.abs(x);   // sampai .5 apa adanya, di atasnya mendekati BATAS
+  return Math.sign(x) * (a < .5 ? a : .5 + (BATAS - .5) * Math.tanh((a - .5) / (BATAS - .5)));
+});
 export function buatKeluaran(ctx) {
-  const volume = ctx.createGain(), peredam = ctx.createDynamicsCompressor();
-  volume.gain.value = .8;
-  volume.connect(peredam).connect(ctx.destination);
+  const volume = ctx.createGain(), batas = ctx.createWaveShaper();
+  volume.gain.value = PENGUAT / 4;   // lengkungnya menerima masukan sampai 4
+  batas.curve = LENGKUNG;
+  volume.connect(batas).connect(ctx.destination);
   return volume;
 }
 
@@ -116,9 +76,44 @@ export function bukaSuara() {
   if (!Konteks) return;
   try {
     if (!ctx) { ctx = new Konteks(); utama = buatKeluaran(ctx); }
-    if (ctx.state !== 'running') ctx.resume().catch(() => { /* tetap bisu */ });
+    if (ctx.state !== 'running' && !document.hidden) ctx.resume().catch(() => { /* tetap bisu */ });
+    mulaiMusik();
   } catch { ctx = null; }   // tanpa suara pun tutorialnya tetap jalan
 }
+
+const VOLUME_MUSIK = .65;
+
+/** Musik latar, berulang sampai tutorial selesai. Masuk pelan-pelan supaya tidak mengagetkan. */
+async function mulaiMusik() {
+  if (musik) return;
+  const ini = musik = {};
+  try {
+    const isi = await (lagu ||= buatLagu());
+    if (musik !== ini) return;   // tutorialnya keburu selesai
+    ini.sumber = ctx.createBufferSource();
+    ini.volume = ctx.createGain();
+    ini.sumber.buffer = isi;
+    ini.sumber.loop = true;
+    ini.volume.gain.setValueAtTime(.001, ctx.currentTime);
+    ini.volume.gain.exponentialRampToValueAtTime(VOLUME_MUSIK, ctx.currentTime + 2);
+    ini.sumber.connect(ini.volume).connect(utama);
+    ini.sumber.start();
+  } catch { lagu = null; }   // tanpa musik pun tutorialnya tetap jalan
+}
+function hentikanMusik() {
+  const { sumber, volume } = musik || {};
+  musik = null;
+  if (!sumber) return;
+  volume.gain.cancelScheduledValues(ctx.currentTime);
+  volume.gain.setTargetAtTime(.0001, ctx.currentTime, .25);
+  sumber.stop(ctx.currentTime + 1.1);
+  sumber.onended = () => volume.disconnect();
+}
+// Pindah tab atau mengunci HP: musiknya ikut berhenti, lalu lanjut saat kembali.
+document.addEventListener('visibilitychange', () => {
+  if (!ctx || !dipakai || !nyala) return;
+  if (document.hidden) ctx.suspend(); else ctx.resume().catch(() => { /* lanjut di ketukan berikutnya */ });
+});
 
 function mainkan(buat) {
   if (!nyala || !dipakai || !ctx || document.hidden) return;
@@ -142,4 +137,5 @@ export function mulaiSuara() {
 export function selesaiSuara() {
   setTimeout(() => { if (!dipakai) ctx?.suspend(); }, 1200);   // ekor bunyi terakhir dihabiskan dulu
   dipakai = false;
+  hentikanMusik();
 }

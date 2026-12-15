@@ -10,9 +10,11 @@ import { toast } from '../core/dom.js';
 import { navigate } from './navigation.js';
 import { openAuth } from './auth.js';
 import { lupakanAcara } from './events.js';
+import { getDetailId } from './feed.js';
 import { lupakanAcaraku } from './organizer.js';
+import { lupakanProfil } from './profile.js';
 import { renderTickets, lupakanTiket } from './tickets.js';
-import { berkasStruk, kodeTerakhir, latihanTamu, mulaiLatihan, pindaiTiketku, selesaiLatihan, setujuiTiketku } from './latihan.js';
+import { berkasFoto, berkasPoster, berkasQris, berkasStruk, kodeTerakhir, komentarTerakhir, postinganTerakhir, latihanTamu, mulaiLatihan, pindaiTiketku, selesaiLatihan, setujuiTiketku } from './latihan.js';
 import { bolehOtomatis, cari, jalankanTutorial, permintaanTutorial, semua, tampak, terlihat } from './pemandu.js';
 
 const modalBuka = id => () => document.getElementById(id).classList.contains('open');
@@ -28,6 +30,11 @@ function kartuContoh() {
 const tombolDaftar = () => tampak('#eventModalContent .registration-choice .button-primary');
 const tiketPertama = () => tampak('[data-view-panel="tickets"] .tk');
 const tiketTerbuka = () => cari('#ticketModal .tk-qrwrap');
+const diDetail = () => !!cari('[data-view-panel="post"]:not([hidden]) .d-post .post');
+const komentarku = () => komentarTerakhir() && tampak(`#cList [data-cid="${komentarTerakhir()}"]`);
+/** Komentar pertama yang bukan milik pengguna. */
+const komentarOrang = () => semua('#cList .c-row:not(.is-reply)').find(el => Number(el.dataset.cid) !== komentarTerakhir() && terlihat(el));
+const modalPosting = modalBuka('postModal');
 const keBeranda = () => { navigate('home'); window.scrollTo({ top: 0, behavior: 'instant' }); };
 
 const langkahUmum = () => {
@@ -48,7 +55,45 @@ const langkahUmum = () => {
       }
     },
     { sasaran: () => tampak('#homePostPreview [data-act="heart"]:not(.on)'), tunggu: 4000, tekan: true, emosi: 'sayang', teks: 'Suka karyanya? Tekan hatinya!' },
-    { sasaran: () => tampak('.composer'), emosi: 'ide', teks: `Punya karya atau cerita? Bagikan dari sini${tamu ? ' setelah kamu punya akun' : ''}.` },
+
+    // Di dalam postingan: komentar, balas, simpan, bagikan, ikuti.
+    { sasaran: () => tampak('#homePostPreview [data-act="chat"]'), tekan: true, teks: 'Mau ikut mengobrol? Tekan ikon komentar untuk membuka postingannya!' },
+    { kalau: diDetail, sasaran: komentarOrang, tunggu: 5000, teks: 'Semua komentar ada di sini. Yang terbaru paling atas.' },
+    { kalau: diDetail, sasaran: () => { const el = komentarOrang()?.querySelector('.c-like:not(.on)'); return el && terlihat(el) ? el : null; }, tekan: true, emosi: 'sayang', teks: 'Komentar juga bisa disukai. Coba tekan hatinya!' },
+    {
+      kalau: diDetail, sasaran: () => tampak('#cForm'), emosi: 'ide', teks: 'Sekarang giliranmu berkomentar. Aku tuliskan contohnya, ya!',
+      async aksi(bantu) { await bantu.jeda(1200); await bantu.isi('#cForm input', 'Keren banget! Atap lapaknya detail sekali.'); }
+    },
+    { kalau: () => cari('#cForm input')?.value, sasaran: () => tampak('#cForm [type="submit"]'), tekan: true, teks: 'Tekan Kirim!' },
+    { kalau: diDetail, sasaran: komentarku, tunggu: 4000, emosi: 'senang', teks: 'Komentarmu langsung muncul! Kalau salah tulis, tekan Hapus di bawahnya.' },
+    { kalau: diDetail, sasaran: () => komentarOrang()?.querySelector('.c-reply'), tekan: true, teks: 'Mau menanggapi komentar orang? Tekan ini untuk membalas.' },
+    {
+      kalau: () => cari('#cList .c-field'), sasaran: () => tampak('#cList .c-field'), emosi: 'ide', teks: 'Balasanmu otomatis menyebut namanya. Aku tuliskan, ya.',
+      async aksi(bantu) { await bantu.jeda(1200); await bantu.isi('#cList .c-field input', 'Setuju, aku juga penasaran!'); }
+    },
+    { kalau: () => cari('#cList .c-field input')?.value, sasaran: () => tampak('#cList .c-field .button-primary'), tekan: true, teks: 'Kirim balasannya!' },
+    { kalau: () => diDetail() && cari('#cList .is-reply'), sasaran: komentarku, tunggu: 4000, emosi: 'senang', teks: 'Balasanmu masuk tepat di bawah komentarnya, jadi obrolannya tidak tercampur.' },
+    { kalau: diDetail, sasaran: () => tampak('#detail .d-post [data-act="mark"]:not(.on)'), tekan: true, teks: 'Mau lihat lagi nanti? Tekan Simpan!' },
+    { kalau: diDetail, sasaran: () => tampak('#detail .d-post [data-act="share"]'), tekan: true, teks: 'Mau kasih lihat teman? Tekan Bagikan!' },
+    { kalau: diDetail, sasaran: () => tampak('#detail .d-post [data-act="share"]'), emosi: 'senang', teks: 'Di HP kamu bisa langsung memilih WhatsApp atau aplikasi lain. Di laptop, tautannya disalin dan tinggal ditempel.' },
+    { kalau: diDetail, sasaran: () => tampak('#detail .d-post .s-follow'), tekan: true, emosi: 'semangat', teks: 'Suka karya-karyanya? Ikuti orangnya, dan kabarnya muncul di tab Mengikuti.' },
+    { kalau: diDetail, sasaran: () => tampak('#detail .d-post .more-btn'), teks: 'Ada postingan yang mengganggu? Laporkan atau blokir akunnya dari titik tiga ini.' },
+    { kalau: diDetail, sasaran: () => tampak('#dBack'), tekan: true, teks: 'Oke, kembali ke Beranda.' },
+
+    // Membuat postingan.
+    { sasaran: () => tampak('.composer'), tunggu: 4000, tekan: true, emosi: 'ide', teks: 'Punya karya atau cerita? Coba buat postingan dari sini!' },
+    {
+      kalau: modalPosting, sasaran: () => tampak('#postText'), emosi: 'semangat', teks: 'Tulis ceritamu, lalu tambahkan foto dan topiknya. Aku contohkan!',
+      async aksi(bantu) {
+        await bantu.jeda(1200);
+        await bantu.isi('#postText', 'Jalan-jalan ke pasar kreatif hari ini. Seru banget!');
+        await bantu.berkas('#postPhoto', berkasFoto());
+        await bantu.isi('#postTopic', 'pasar');
+      }
+    },
+    { kalau: () => modalPosting() && cari('#postText').value, sasaran: () => tampak('.pc-submit'), tekan: true, teks: 'Sudah siap. Tekan Posting!' },
+    { kalau: () => !modalPosting(), sasaran: () => postinganTerakhir() && tampak(`#homePostPreview .post[data-post-id="${postinganTerakhir()}"]`), tunggu: 5000, emosi: 'senang', teks: 'Terbit! Postinganmu bisa disukai, dikomentari, dan dibagikan juga.' },
+
     { sasaran: () => tampak('#homeEventStrip') || (cari('#upcomingEvents .event-mini') && tampak('.right-block')), emosi: 'senang', teks: 'Acara yang paling dekat waktunya selalu ada di sini.' },
     { sasaran: () => tampak('[data-nav="explore"]'), tekan: true, teks: 'Mau lihat semua acara? Tekan Jelajahi!' },
     {
@@ -79,10 +124,7 @@ const langkahUmum = () => {
       kalau: () => cari('#paymentProof'), sasaran: () => tampak('#registerContent .upload-box'), emosi: 'ide', teks: 'Setelah bayar, unggah tangkapan layarnya di sini. Aku pasangkan bukti contoh, ya.',
       async aksi(bantu) {
         await bantu.jeda(1300);
-        const berkas = new DataTransfer();
-        berkas.items.add(berkasStruk());
-        const input = cari('#paymentProof');
-        if (input) input.files = berkas.files;
+        await bantu.berkas('#paymentProof', berkasStruk());
       }
     },
     { kalau: () => cari('#paySend'), sasaran: () => tampak('#paySend'), tekan: true, teks: 'Tinggal kirim! Tekan tombolnya.' },
@@ -103,6 +145,8 @@ const langkahUmum = () => {
 
     { sasaran: () => tampak('.mobile-bottom [data-nav="profile"], .left-rail [data-nav="profile"]'), tekan: true, teks: 'Terakhir, tekan profilmu.' },
     { sasaran: () => tampak('.profile-overview:not(.is-memuat)'), tunggu: 5000, teks: `Ini profilmu${tamu ? ' nanti' : ''}. Ganti foto dan bio, atau lihat lagi postinganmu dari sini.` },
+    { sasaran: () => tampak('[data-profile-tab="saved"]'), tekan: true, teks: 'Ingat postingan yang kamu simpan tadi? Tekan Tersimpan!' },
+    { kalau: () => cari('[data-profile-tab="saved"].active'), sasaran: () => tampak('#profileContent .post'), tunggu: 4000, emosi: 'senang', teks: 'Nah, ini dia! Cuma kamu yang bisa melihat daftar ini.' },
     { kalau: adalahAdmin, sasaran: () => tampak('[data-role-admin]'), emosi: 'ide', teks: 'Kamu juga admin! Area admin dibuka dari sini. Nanti aku pandu juga di sana.' },
     {
       emosi: 'sayang', pesta: true, sebelum: keBeranda,
@@ -116,6 +160,7 @@ const diKelola = () => cari('#organizerRoot .og-tabs');
 const tabKelola = nama => () => tampak(`.og-tabs [data-tab="${nama}"]`);
 /** Baris pendaftar yang tadi disetujui, dikenali dari kode tiketnya. */
 const barisDisetujui = () => semua('#organizerRoot .og-reg').find(el => kodeTerakhir() && el.querySelector('.og-ticket code')?.textContent === kodeTerakhir());
+const diFormLomba = () => diFormAcara() && cari('#ceTypes .ce-type');
 const tigaMingguLagi = () => new Date(Date.now() + 21 * 86400000).toISOString().slice(0, 10);
 
 const langkahPenyelenggara = () => [
@@ -144,19 +189,80 @@ const langkahPenyelenggara = () => [
   // Membuat acara.
   { sasaran: () => tampak('.og-create'), tunggu: 6000, tekan: true, emosi: 'semangat', teks: 'Sekarang bikin acara sendiri. Tekan Buat acara!' },
   {
-    kalau: diFormAcara, sasaran: () => tampak('#createEventForm .field'), tunggu: 4000, emosi: 'ide', teks: 'Isi judul, waktu, dan tempatnya. Aku contohkan, ya!',
+    kalau: diFormAcara, sasaran: () => tampak('#createEventForm .field'), tunggu: 4000, emosi: 'ide', teks: 'Mulai dari nama, kategori, dan jadwalnya. Aku contohkan, ya!',
+    async aksi(bantu) {
+      await bantu.jeda(1200);
+      for (const [pemilih, nilai] of [['#ceTitle', 'Malam Lampion Kota'], ['#ceCategory', 'seni'], ['#ceDate', tigaMingguLagi()], ['#ceTime', '18:00']]) await bantu.isi(pemilih, nilai);
+    }
+  },
+  {
+    kalau: diFormAcara, sasaran: () => cari('#ceProvince')?.closest('.field'), teks: 'Lalu tempatnya. Tulis yang jelas supaya pengunjung tidak nyasar.',
     async aksi(bantu) {
       await bantu.jeda(1000);
       const provinsi = [...cari('#ceProvince').options].find(o => o.textContent === 'Lampung') || cari('#ceProvince').options[1];
-      for (const [pemilih, nilai] of [
-        ['#ceTitle', 'Malam Lampion Kota'], ['#ceCategory', 'seni'], ['#ceDate', tigaMingguLagi()], ['#ceTime', '18:00'],
-        ['#ceProvince', provinsi.value], ['#ceCity', 'Bandar Lampung'], ['#ceVenue', 'Taman Gajah'], ['#ceDesc', 'Merakit lampion, lalu menyalakannya bersama.']
-      ]) await bantu.isi(pemilih, nilai);
+      for (const [pemilih, nilai] of [['#ceProvince', provinsi.value], ['#ceCity', 'Bandar Lampung'], ['#ceVenue', 'Taman Gajah'], ['#ceDesc', 'Merakit lampion, lalu menyalakannya bersama.']]) await bantu.isi(pemilih, nilai);
     }
   },
-  { kalau: diFormAcara, sasaran: () => tampak('#ceTiket'), teks: 'Pengunjung boleh bebas datang, atau pakai tiket. Lomba dan stan berbayar ditambahkan di bawahnya.' },
-  { kalau: diFormAcara, sasaran: () => tampak('#createEventForm [type="submit"]'), tekan: true, teks: 'Formulirnya sudah lengkap. Terbitkan!' },
+  {
+    kalau: diFormAcara, sasaran: () => cari('#cePoster')?.closest('.field'), emosi: 'senang', teks: 'Pasang poster biar acaramu menarik di Jelajahi. Ini aku pilihkan satu.',
+    async aksi(bantu) { await bantu.jeda(900); await bantu.berkas('#cePoster', berkasPoster()); }
+  },
+
+  // Cara masuk: tiket dan kuotanya.
+  { kalau: diFormAcara, sasaran: () => tampak('#ceTiket'), teks: 'Bebas datang artinya pengunjung tinggal datang. Kalau mau mendata orangnya, pakai tiket.' },
+  { kalau: diFormAcara, sasaran: () => tampak('[data-ce="masuk-tiket"]'), tekan: true, teks: 'Kita coba pakai tiket. Tekan ini!' },
+  {
+    kalau: () => cari('#ceTiket .ce-tiket'), sasaran: () => tampak('#ceTiket .ce-tiket'), emosi: 'ide', teks: 'Tiketnya bisa gratis atau berbayar, dan jumlahnya bisa dibatasi. Aku batasi 100 orang, ya.',
+    async aksi(bantu) {
+      await bantu.jeda(1500);
+      await bantu.klik('#ceTiket [data-ce="add-quota"]');
+      await bantu.isi('#ceTiket [data-t="quota"]', '100');
+    }
+  },
+
+  // Lomba: jam, kuota, biaya dengan QRIS, dan pertanyaan.
+  { kalau: diFormAcara, sasaran: () => tampak('[data-ce="add-type"]'), tekan: true, emosi: 'semangat', teks: 'Ada lomba atau stan juga? Tekan Tambah lomba atau stan!' },
+  {
+    kalau: diFormLomba, sasaran: () => tampak('#ceTypes .field'), emosi: 'ide', teks: 'Beri nama lombanya, lalu atur jam dan jumlah pesertanya.',
+    async aksi(bantu) {
+      await bantu.jeda(1000);
+      await bantu.isi('#ceTypes [data-t="name"]', 'Lomba Merakit Lampion');
+      await bantu.klik('#ceTypes [data-ce="add-schedule"]');
+      await bantu.isi('#ceTypes [data-t="start"]', '19:00');
+      await bantu.isi('#ceTypes [data-t="end"]', '20:30');
+      await bantu.klik('#ceTypes [data-ce="add-quota"]');
+      await bantu.isi('#ceTypes [data-t="quota"]', '30');
+    }
+  },
+  {
+    kalau: diFormLomba, sasaran: () => tampak('#ceTypes [data-ce="add-fee"]'), teks: 'Lombanya berbayar? Isi biayanya dan unggah QRIS-mu. Uangnya langsung masuk ke rekeningmu, bukan lewat EventArt.',
+    async aksi(bantu) {
+      const qris = await berkasQris();
+      await bantu.jeda(1500);
+      await bantu.klik('#ceTypes [data-ce="add-fee"]');
+      await bantu.isi('#ceTypes [data-t="price"]', '25000');
+      await bantu.berkas('#ceTypes [data-t="qris"]', qris);
+    }
+  },
+  {
+    kalau: diFormLomba, sasaran: () => tampak('#ceTypes .ce-suggest'), emosi: 'mikir', teks: 'Perlu data lain dari peserta? Pilih contoh cepat, atau tulis pertanyaanmu sendiri.',
+    async aksi(bantu) {
+      await bantu.jeda(1500);
+      await bantu.klik('#ceTypes [data-ce="suggest"][data-s="1"]');
+      await bantu.klik('#ceTypes [data-ce="add-field"]');
+      await bantu.isi('#ceTypes [data-fi="1"] [data-f="label"]', 'Ukuran lampion');
+      await bantu.isi('#ceTypes [data-fi="1"] [data-f="kind"]', 'pilihan');
+      await bantu.isi('#ceTypes [data-fi="1"] [data-f="options"]', 'Kecil, Sedang, Besar');
+    }
+  },
+  {
+    kalau: () => cari('#ceRefundWrap:not([hidden])'), sasaran: () => tampak('#ceRefundWrap'), teks: 'Karena ada yang berbayar, tulis juga aturan pengembalian uangnya.',
+    async aksi(bantu) { await bantu.jeda(1000); await bantu.isi('#ceRefund', 'Jika acara dibatalkan, biaya dikembalikan penuh dalam 7 hari.'); }
+  },
+  { kalau: diFormAcara, sasaran: () => tampak('#createEventForm [type="submit"]'), tekan: true, emosi: 'semangat', teks: 'Formulirnya sudah lengkap. Terbitkan!' },
   { kalau: () => !diFormAcara(), sasaran: () => cari('.og-hero')?.textContent.includes('Malam Lampion') && tampak('.og-hero'), tunggu: 6000, emosi: 'senang', teks: 'Terbit! Kalau sungguhan, acaranya langsung muncul di Jelajahi dan beranda.' },
+  { kalau: diKelola, sasaran: () => tampak('#organizerRoot .og-types'), teks: 'Tiket dan lombamu sudah siap menerima pendaftar. Kalau perlu, jam kegiatannya masih bisa diubah di sini.' },
+  { kalau: diKelola, sasaran: () => tampak('#organizerRoot [data-org="edit"]'), teks: 'Ada yang salah tulis? Edit acaranya dari sini, paling lambat 48 jam sebelum mulai.' },
   { emosi: 'sayang', pesta: true, sebelum: () => navigate('organizer'), teks: 'Kamu sudah siap! Data latihannya aku bereskan. Semoga acaramu ramai!', pilihan: [['Siap']] }
 ];
 
@@ -167,14 +273,27 @@ function gantiData() {
   lupakanAcara();
   lupakanAcaraku();
   lupakanTiket();
-  ['homePostPreview', 'eventModalContent', 'registerContent', 'createEventForm'].forEach(id => document.getElementById(id)?.replaceChildren());
+  lupakanProfil();
+  ['homePostPreview', 'eventModalContent', 'registerContent', 'createEventForm', 'detail'].forEach(id => document.getElementById(id)?.replaceChildren());
   return window.EventArt.refresh();
 }
 
-export const mulaiTutorial = (nama = 'umum') => jalankanTutorial(nama, TUTORIAL[nama], {
-  siapkan: () => { mulaiLatihan(); return gantiData(); },
-  bereskan: () => { selesaiLatihan(); return gantiData(); }
-});
+export const mulaiTutorial = (nama = 'umum') => {
+  const teks = document.getElementById('postText'), draf = teks.value;   // tulisan pengguna yang belum diposting
+  return jalankanTutorial(nama, TUTORIAL[nama], {
+    siapkan: () => { mulaiLatihan(); return gantiData(); },
+    bereskan: () => {
+      // Dilewati saat postingan latihan terbuka: alamatnya tidak ada di server.
+      if (getDetailId()) { history.replaceState({ view: 'home' }, '', '/'); navigate('home', false); }
+      selesaiLatihan();
+      document.getElementById('postForm').reset();
+      document.getElementById('postPhotoRemove').click();
+      document.getElementById('postTopicChip').classList.remove('is-set');
+      teks.value = draf;
+      return gantiData();
+    }
+  });
+};
 
 function cobaOtomatis(halaman) {
   const nama = halaman === 'home' ? 'umum' : halaman === 'organizer' && location.pathname === '/organizer' ? 'penyelenggara' : null;

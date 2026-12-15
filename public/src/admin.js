@@ -41,7 +41,7 @@ const STATUS_VERIF = {
 };
 const TINDAKAN = {
   verifikasi_disetujui: 'Verifikasi disetujui', verifikasi_ditolak: 'Verifikasi ditolak',
-  verifikasi_ditolak_permanen: 'Verifikasi ditolak permanen', postingan_disembunyikan: 'Postingan disembunyikan', postingan_dihapus: 'Postingan dihapus',
+  verifikasi_ditolak_permanen: 'Verifikasi ditolak permanen', postingan_disembunyikan: 'Postingan disembunyikan', postingan_ditampilkan: 'Postingan ditampilkan lagi', postingan_dihapus: 'Postingan dihapus',
   laporan_ditutup: 'Laporan ditutup', akun_dinonaktifkan: 'Akun dinonaktifkan', akun_diaktifkan: 'Akun diaktifkan',
   admin_ditambahkan: 'Dijadikan admin', admin_dicabut: 'Admin dicabut'
 };
@@ -110,6 +110,7 @@ async function laporanHtml() {
       ${kutipan}
       ${alasan('Alasan pelapor', l.alasan)}
       ${l.status === 'baru' ? `<div class="adm-actions">${l.postingan_dihapus ? '' : button('laporan', l.id, 'Sembunyikan postingan', 'button-primary', ' data-tindakan="sembunyikan"')}${button('laporan', l.id, 'Tutup tanpa tindakan', 'button-secondary', ' data-tindakan="tutup"')}</div>` : ''}
+      ${l.bisa_ditampilkan ? `<div class="adm-actions">${button('laporan', l.id, 'Tampilkan lagi', 'button-secondary', ' data-tindakan="tampilkan"')}</div>` : ''}
     </div>
   </article>`;
   };

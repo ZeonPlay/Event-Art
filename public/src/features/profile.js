@@ -75,6 +75,13 @@ function tambahMedia(grid, posts) {
 const isiTab = new Map();      // 'username|tab' -> { tanda, node }
 let isiTabAkun = null;
 
+/** Buang isi tab yang tersimpan. Dipakai tutorial saat berganti antara data latihan dan data sungguhan. */
+export function lupakanProfil() {
+  isiTab.clear();
+  activeProfileTab = 'posts';
+  document.getElementById('profileContent')?.replaceChildren();
+}
+
 async function renderProfileContent() {
   const content = document.getElementById('profileContent');
   if (!content || !profileData) return;

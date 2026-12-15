@@ -69,12 +69,12 @@ export async function denganBerkas(fungsi) {
 }
 
 /**
- * Salin berkas publik ke folder privat dan kembalikan path barunya. Dipakai saat admin
- * menyembunyikan postingan; berkas publiknya dihapus pemanggil setelah database tersimpan.
+ * Salin berkas ke folder lain ('privat' atau 'publik') dan kembalikan path barunya. Dipakai saat admin
+ * menyembunyikan atau menampilkan lagi postingan; berkas lamanya dihapus pemanggil setelah database tersimpan.
  */
-export async function salinKePrivat(relatif) {
-  if (!relatif?.startsWith('publik/')) return relatif;
-  const baru = relatif.replace(/^publik/, 'privat');
+export async function salinKe(folder, relatif) {
+  if (!relatif || relatif.startsWith(`${folder}/`)) return relatif;
+  const baru = relatif.replace(/^(publik|privat)(?=\/)/, folder);
   const tujuan = path.join(FOLDER_UNGGAHAN, baru);
   await mkdir(path.dirname(tujuan), { recursive: true });
   await copyFile(path.join(FOLDER_UNGGAHAN, relatif), tujuan).catch(error => { if (error.code !== 'ENOENT') throw error; });

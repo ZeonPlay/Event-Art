@@ -11,6 +11,7 @@
     "start": "node --env-file-if-exists=.env server/index.js",
     "dev": "node --env-file-if-exists=.env --watch server/index.js",
     "db:siapkan": "node --env-file-if-exists=.env scripts/siapkan-db.js",
+    "db:perbarui": "node --env-file-if-exists=.env scripts/perbarui-db.js",
     "db:contoh": "node --env-file-if-exists=.env scripts/data-contoh.js",
     "super-admin": "node --env-file-if-exists=.env scripts/super-admin.js",
     "reset-sandi": "node --env-file-if-exists=.env scripts/reset-sandi.js",

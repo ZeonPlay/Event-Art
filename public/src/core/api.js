@@ -21,9 +21,11 @@ export function aturPenanganSesi(fungsi) { penanganSesi = fungsi; }
  */
 let latihan = null;
 export function aturLatihan(fungsi) { latihan = fungsi; }
+export const sedangLatihan = () => !!latihan;
 
 export async function api(path, { method = 'GET', body } = {}) {
-  if (latihan) {
+  const saatLatihan = !!latihan;
+  if (saatLatihan) {
     const jawaban = await latihan(method, path, body);
     if (jawaban !== undefined) return jawaban;
     // Pengaman: apa pun yang mengubah data tidak pernah sampai ke server selama tutorial.
@@ -44,7 +46,8 @@ export async function api(path, { method = 'GET', body } = {}) {
   if (!res.ok) {
     // Tanpa pesan dari server kita = jawaban Cloudflare saat server atau tunnel mati.
     const error = new ApiError(res.status, data.pesan || (res.status >= 502 ? 'EventArt sedang tidak aktif. Coba lagi nanti.' : 'Terjadi kesalahan'), data.kode);
-    if (['BELUM_MASUK', 'GANTI_SANDI', 'NONAKTIF'].includes(error.kode)) penanganSesi?.(error);
+    // Saat tutorial, tamu memakai akun latihan yang tidak dikenal server. Jangan sampai form masuk menutupi tutorialnya.
+    if (!saatLatihan && ['BELUM_MASUK', 'GANTI_SANDI', 'NONAKTIF'].includes(error.kode)) penanganSesi?.(error);
     throw error;
   }
   return data;

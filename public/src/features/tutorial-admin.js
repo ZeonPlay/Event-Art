@@ -43,7 +43,7 @@ const langkahAdmin = () => {
     { sasaran: di('laporan', ANTREAN), tunggu: 8000, emosi: 'marah', teks: 'Lihat ini! Ada yang menipu dan meminta kode OTP. Untung ada yang melapor.' },
     { sasaran: di('laporan', `${ANTREAN} [data-tindakan="sembunyikan"]`), tekan: true, teks: 'Jelas melanggar. Tekan Sembunyikan postingan!' },
     ...isiAlasan('Penipuan, meminta kode OTP', 'Tulis alasannya dengan jelas, supaya admin lain paham.', 'Sekarang konfirmasi.'),
-    { sasaran: di('laporan', '.adm-case.is-selesai', '.adm-case'), tunggu: 4000, emosi: 'senang', teks: 'Postingannya sudah tidak tampil. Kalau laporannya keliru, pilih Tutup tanpa tindakan.' },
+    { sasaran: di('laporan', '.adm-case.is-selesai', '.adm-case'), tunggu: 4000, emosi: 'senang', teks: 'Postingannya sudah tidak tampil. Ternyata keliru? Tenang, ada tombol Tampilkan lagi.' },
 
     { sasaran: () => menu('akun'), tekan: true, teks: 'Akunnya juga perlu ditindak. Tekan Akun.' },
     {

@@ -67,6 +67,8 @@ Buka `http://localhost:3000`. Area admin ada di `http://localhost:3000/admin/`.
 
 Untuk mencoba tutorial maskot kapan saja: `npm run tutorial` (tutorial penyelenggara: `npm run tutorial -- penyelenggara`, tutorial admin: `npm run tutorial -- admin`, setelah masuk dengan akunnya). Server dinyalakan dulu kalau belum jalan.
 
+Setelah mengambil versi baru, jalankan `npm run db:perbarui` untuk menyesuaikan database tanpa menghapus data, lalu nyalakan ulang server.
+
 `npm run db:siapkan` **menghapus semua data**. Kalau database sudah berisi akun, perintah ini menolak berjalan kecuali ditambah `-- --ya`.
 
 ## Struktur
@@ -83,7 +85,7 @@ server/
   kueri.js          potongan SQL bersama (postingan, acara)
   rute/             akun, postingan, acara, pendaftaran, admin, berkas
 database/           skema.sql, seed.sql
-scripts/            siapkan-db, super-admin, reset-sandi, data-contoh, backup, online, tutorial, buat-worker
+scripts/            siapkan-db, perbarui-db, super-admin, reset-sandi, data-contoh, backup, online, tutorial, buat-worker
 cloudflare/         worker halaman situs mati (worker.js dibuat otomatis)
 public/             frontend (index.html, admin/, src/, styles/, assets/ = ikon.svg + logo.svg)
 uploads/            berkas unggahan (dibuat otomatis, tidak masuk git)

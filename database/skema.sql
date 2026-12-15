@@ -341,7 +341,7 @@ CREATE TABLE log_moderasi (
   id                    INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   admin_id              INT UNSIGNED NOT NULL,
   tindakan              ENUM('verifikasi_disetujui','verifikasi_ditolak','verifikasi_ditolak_permanen',
-                             'postingan_disembunyikan','postingan_dihapus','laporan_ditutup',
+                             'postingan_disembunyikan','postingan_ditampilkan','postingan_dihapus','laporan_ditutup',
                              'akun_dinonaktifkan','akun_diaktifkan','admin_ditambahkan','admin_dicabut') NOT NULL,
   sasaran_pengguna_id   INT UNSIGNED NULL,
   sasaran_pengajuan_id  INT UNSIGNED NULL,
