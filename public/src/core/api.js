@@ -29,7 +29,8 @@ export async function api(path, { method = 'GET', body } = {}) {
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const error = new ApiError(res.status, data.pesan || 'Terjadi kesalahan', data.kode);
+    // Tanpa pesan dari server kita = jawaban Cloudflare saat server atau tunnel mati.
+    const error = new ApiError(res.status, data.pesan || (res.status >= 502 ? 'EventArt sedang tidak aktif. Coba lagi nanti.' : 'Terjadi kesalahan'), data.kode);
     if (['BELUM_MASUK', 'GANTI_SANDI', 'NONAKTIF'].includes(error.kode)) penanganSesi?.(error);
     throw error;
   }

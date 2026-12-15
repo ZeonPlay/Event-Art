@@ -290,3 +290,6 @@ async function initialise() {
 }
 
 initialise();
+
+// Simpan halaman "situs sedang mati" di browser, untuk ditampilkan kalau EventArt tidak bisa dihubungi.
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => { /* tidak wajib, mis. tanpa HTTPS */ });

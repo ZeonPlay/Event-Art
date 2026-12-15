@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0c0e13">
+<title>%JUDUL% · EventArt</title>
+<script>try { document.documentElement.dataset.theme = localStorage.getItem('eventart-tema') || 'dark'; } catch { /* abaikan */ }</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
+<style>
+/* Halaman ini harus utuh sendiri (tanpa berkas lain): dipakai juga saat server mati. Warna sama dengan tokens.css. */
+:root { color-scheme: dark; --bg: #0c0e13; --ink: #eef0f5; --muted: #a3a9b8; --line: #262b36; --solid: #1f5fd6; --brand: #5c9bff; --bayang: rgba(0, 0, 0, .55); }
+[data-theme="light"] { color-scheme: light; --bg: #fff; --ink: #14181d; --muted: #4d5b67; --line: #bcc7cf; --brand: #1f5fd6; --bayang: rgba(20, 24, 29, .2); }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 32px 20px; overflow-x: hidden; background: var(--bg); color: var(--ink); font: 400 16px/1.6 Poppins, Inter, system-ui, sans-serif; }
+main { width: min(560px, 100%); text-align: center; }
+h1 { margin: 28px 0 8px; font-size: clamp(24px, 6vw, 32px); line-height: 1.25; font-weight: 600; text-wrap: balance; }
+p { margin: 0 auto; max-width: 42ch; color: var(--muted); text-wrap: pretty; }
+.aksi { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 24px; }
+.aksi > * { min-height: 44px; padding: 10px 20px; border: 1px solid var(--line); border-radius: 10px; background: none; color: var(--ink); font-family: inherit; font-size: 15px; font-weight: 600; line-height: 1.5; text-decoration: none; cursor: pointer; }
+.aksi > :first-child { border-color: var(--solid); background: var(--solid); color: #fff; }
+:focus-visible { outline: 3px solid var(--brand); outline-offset: 3px; }
+
+/* ---------- Angka kode, dengan logo di tempat angka nol ---------- */
+.kode { --u: clamp(84px, 25vw, 150px); display: flex; justify-content: center; align-items: flex-end; gap: calc(var(--u) * .08); height: calc(var(--u) * 1.75); font-size: calc(var(--u) * 1.22); line-height: calc(var(--u) * 1.02); font-weight: 700; }
+.kode b { display: block; font-weight: inherit; transform-origin: 50% 100%; animation: getar 1.6s infinite; }
+.logo { position: relative; z-index: 1; padding: 0; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.kode .logo { width: var(--u); height: var(--u); margin: 0 calc(var(--u) * .04); }
+.logo svg { position: relative; display: block; width: 100%; height: 100%; transform-origin: 50% 100%; }
+.kode .logo svg { animation: lompat 1.6s infinite; }
+.logo::before { content: ""; position: absolute; left: 8%; right: 8%; bottom: -7%; height: 10%; border-radius: 50%; background: var(--bayang); animation: bayang 1.6s infinite; }
+@keyframes lompat {
+  0%, 100% { transform: scale(1.12, .86); animation-timing-function: cubic-bezier(.2, .7, .4, 1); }
+  12% { transform: translateY(-12%) scale(.94, 1.08); animation-timing-function: cubic-bezier(.2, .6, .4, 1); }
+  42% { transform: translateY(-62%) rotate(var(--putar, 0deg)); animation-timing-function: cubic-bezier(.6, 0, .8, .4); }
+  70% { transform: translateY(0) scale(.95, 1.06) rotate(var(--putar, 0deg)); }
+  78% { transform: scale(1.16, .82) rotate(var(--putar, 0deg)); }
+  88% { transform: scale(.98, 1.03); }
+}
+@keyframes bayang { 0%, 70%, 100% { transform: none; opacity: 1; } 42% { transform: scaleX(.55); opacity: .4; } }
+@keyframes getar { 0%, 72%, 100% { transform: none; } 80% { transform: translateY(-5%) scaleY(1.03); } 88% { transform: scaleY(.97); } }
+/* 5xx: salah mendarat, terguling, lalu bangun lagi */
+.jatuh .logo svg { animation: jatuh 3.2s infinite; }
+.jatuh .logo::before, .jatuh .kode b { animation-duration: 3.2s; }
+.jatuh .kode b { animation-name: kaget; }
+@keyframes jatuh {
+  0%, 100% { transform: scale(1.12, .86); animation-timing-function: cubic-bezier(.2, .7, .4, 1); }
+  18% { transform: translateY(-62%) rotate(8deg); animation-timing-function: cubic-bezier(.6, 0, .8, .4); }
+  32% { transform: translateY(0) rotate(22deg); }
+  38% { transform: translateY(-6%) rotate(14deg); }
+  44%, 68% { transform: rotate(19deg); }
+  56% { transform: rotate(17deg); }
+  80% { transform: rotate(-6deg); }
+  90% { transform: rotate(0); }
+}
+@keyframes kaget { 0%, 30%, 100% { transform: none; } 34% { transform: translateY(-7%) rotate(-3deg); } 38% { transform: rotate(2deg); } 43% { transform: none; } }
+/* 401/403: menggeleng di depan pintu */
+.tolak .logo svg { animation: tolak 2.4s infinite; }
+.tolak .logo::before, .tolak .kode b { animation: none; }
+@keyframes tolak { 0%, 50%, 100% { transform: none; } 8%, 24%, 40% { transform: translateX(-9%) rotate(-5deg); } 16%, 32% { transform: translateX(9%) rotate(5deg); } }
+
+/* ---------- Mini game (saat situs mati) ---------- */
+.arena { position: relative; display: block; width: 100%; height: 220px; padding: 0; overflow: hidden; border: 0; border-bottom: 3px solid var(--ink); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.pelompat { position: absolute; left: 12%; bottom: 0; width: 60px; height: 60px; }
+.pelompat svg { display: block; width: 100%; height: 100%; transform-origin: 50% 100%; }
+.siap .pelompat svg { animation: lompat 1.6s infinite; }
+.kalah .pelompat svg { transform: rotate(24deg); transition: transform .2s; }
+.tiket { position: absolute; left: 0; bottom: 0; width: 30px; border-radius: 5px; background: radial-gradient(circle at 0 50%, var(--bg) 6px, transparent 6.5px), radial-gradient(circle at 100% 50%, var(--bg) 6px, transparent 6.5px), var(--w); }
+.skor { position: absolute; top: 4px; right: 0; color: var(--muted); font-weight: 600; font-variant-numeric: tabular-nums; }
+.ajakan { position: absolute; top: 32px; left: 0; color: var(--muted); font-size: 15px; }
+.status { margin-top: 16px; font-size: 14px; }
+
+.konfeti { position: fixed; z-index: 2; width: 10px; height: 10px; border-radius: 2px; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .kode b, .logo svg, .logo::before, .siap .pelompat svg { animation: none !important; } }
+</style>
+</head>
+<body class="%GAYA%">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="g" x1="46" y1="46" x2="36" y2="36" gradientUnits="userSpaceOnUse"><stop stop-color="#e2502b"/><stop offset="1" stop-color="#ffa27c"/></linearGradient><symbol id="logo" viewBox="0 0 64 64"><path d="M16 0h32a16 16 0 0 1 16 16v12L28 64H16A16 16 0 0 1 0 48V16A16 16 0 0 1 16 0z" fill="#1f5fd6"/><path d="M14.5 29h28A14.5 14.5 0 1 0 39 39" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><path d="M61.5 25.5C48 29 39.5 32.5 35 35.5c-3 4.5-6.5 13-10 26z" fill="#0a2a6e" opacity=".45"/><path d="M64 28C50.5 31.5 42 35 37.5 38c-3 4.5-6.5 13-9.5 26z" fill="url(#g)"/></symbol></defs></svg>
+<main>
+%PANGGUNG%
+<h1 id="judul">%JUDUL%</h1>
+<p id="teks">%TEKS%</p>
+<div class="aksi">%AKSI%</div>%BAWAH%
+</main>
+<script>
+(() => {
+  const WARNA = ['#ff8fc0', '#7fd9a0', '#ffd24d', '#8ec5ff', '#ffa970'];   // warna stiker kategori
+  const tenang = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const acak = (a, b) => a + Math.random() * (b - a);
+
+  function konfeti(x, y, jumlah = 14) {
+    if (tenang) return;
+    for (let i = 0; i < jumlah; i++) {
+      const k = document.createElement('i');
+      k.className = 'konfeti';
+      k.style.cssText = `left:${x - 5}px;top:${y - 5}px;background:${WARNA[i % WARNA.length]}`;
+      document.body.append(k);
+      const dx = acak(-110, 110), naik = acak(50, 150);
+      k.animate([
+        { transform: 'none', easing: 'cubic-bezier(.2,.7,.5,1)' },
+        { transform: `translate(${dx * .6}px,${-naik}px) rotate(${acak(-200, 200)}deg)`, easing: 'cubic-bezier(.5,0,.9,.6)' },
+        { transform: `translate(${dx}px,60px) rotate(${acak(-500, 500)}deg)`, opacity: 0 }
+      ], { duration: acak(800, 1300) }).onfinish = () => k.remove();
+    }
+  }
+
+  document.querySelectorAll('[data-ulang]').forEach(t => t.addEventListener('click', () => location.reload()));
+
+  /* Halaman error: ketuk logonya, dan ia melompat sambil berputar. */
+  const logo = document.querySelector('.kode .logo');
+  logo?.addEventListener('click', () => {
+    const r = logo.getBoundingClientRect();
+    konfeti(r.left + r.width / 2, r.top + r.height / 2, 20);
+    const poros = { transformOrigin: '50% 50%' };
+    if (!tenang) logo.querySelector('svg').animate([{ ...poros, transform: 'none' }, { ...poros, transform: 'translateY(-75%) rotate(180deg)' }, { ...poros, transform: 'rotate(360deg)' }], { duration: 650, easing: 'cubic-bezier(.3,.6,.5,1)' });
+  });
+  // Sesekali miring ke kiri atau kanan saat melompat, seperti sedang mencari.
+  logo?.querySelector('svg').addEventListener('animationiteration', event => event.target.style.setProperty('--putar', acak(-14, 14) + 'deg'));
+
+  /* ---------- Situs mati: mini game dan coba sambung lagi ---------- */
+  const arena = document.querySelector('.arena');
+  if (!arena) return;
+  const $ = id => document.getElementById(id);
+  const pelompat = arena.querySelector('.pelompat'), gambar = pelompat.querySelector('svg');
+  const GRAVITASI = 2600, LONCATAN = 880;
+  let terbaik = 0;
+  try { terbaik = Number(localStorage.getItem('eventart-lompat')) || 0; } catch { /* abaikan */ }
+  let main = false, y = 0, v = 0, tiket = [], skor = 0, jarak = 0, lalu = 0, kalahPada = 0;
+
+  const tulisSkor = () => { $('skor').textContent = terbaik ? `${skor} · terbaik ${terbaik}` : skor; };
+  tulisSkor();
+
+  function mulai() {
+    tiket.forEach(t => t.el.remove());
+    tiket = []; skor = 0; jarak = 0; y = 0; v = LONCATAN; main = true;
+    arena.className = 'arena';
+    $('ajakan').textContent = '';
+    tulisSkor();
+    lalu = performance.now();
+    requestAnimationFrame(gerak);
+  }
+  function kalah() {
+    main = false;
+    kalahPada = performance.now();
+    arena.className = 'arena kalah';
+    gambar.style.transform = '';
+    if (skor > terbaik) {
+      terbaik = skor;
+      try { localStorage.setItem('eventart-lompat', skor); } catch { /* abaikan */ }
+      const r = pelompat.getBoundingClientRect();
+      konfeti(r.left + 30, r.top, 26);
+      $('ajakan').textContent = 'Rekor baru! Ketuk untuk main lagi';
+    } else $('ajakan').textContent = 'Kena! Ketuk untuk main lagi';
+    tulisSkor();
+  }
+  function gerak(kini) {
+    if (!main) return;
+    const dt = Math.min(.034, (kini - lalu) / 1000);
+    lalu = kini;
+    const lebar = arena.clientWidth, laju = Math.min(560, 270 + skor * 11);
+    v -= GRAVITASI * dt;
+    y = Math.max(0, y + v * dt);
+    if (!y) v = 0;
+    pelompat.style.transform = `translateY(${-y}px)`;
+    gambar.style.transform = y ? `rotate(${Math.max(-12, Math.min(12, -v / 70))}deg)` : '';
+    jarak -= laju * dt;
+    if (jarak <= 0) {
+      const el = document.createElement('span');
+      el.className = 'tiket';
+      const tinggi = acak(34, Math.min(66, 46 + skor * 2));
+      el.style.cssText = `height:${tinggi}px;--w:${WARNA[Math.floor(Math.random() * WARNA.length)]}`;
+      arena.append(el);
+      tiket.push({ el, x: lebar, tinggi });
+      jarak = laju * acak(.95, 1.7);   // jarak antar-tiket selalu cukup untuk mendarat dulu
+    }
+    const kiri = lebar * .12 + 9, kanan = kiri + 42;   // sedikit lebih kecil dari logonya, supaya tidak terasa curang
+    for (const t of tiket) {
+      t.x -= laju * dt;
+      t.el.style.transform = `translateX(${t.x}px)`;
+      if (t.x < kanan && t.x + 30 > kiri && y < t.tinggi - 5) return kalah();
+      if (!t.lewat && t.x + 30 < kiri) { t.lewat = true; skor += 1; tulisSkor(); }
+    }
+    tiket = tiket.filter(t => t.x > -40 || t.el.remove());
+    requestAnimationFrame(gerak);
+  }
+  function tekan() {
+    if (!main) { if (performance.now() - kalahPada > 400) mulai(); }
+    else if (y < 12) v = LONCATAN;   // sedikit longgar: boleh ditekan tepat sebelum mendarat
+  }
+  arena.addEventListener('pointerdown', event => { event.preventDefault(); arena.focus({ preventScroll: true }); tekan(); });
+  arena.addEventListener('click', event => { if (!event.detail) tekan(); });   // pembaca layar
+  addEventListener('keydown', event => {
+    if (event.repeat || !['Space', 'ArrowUp'].includes(event.code) || event.target.closest?.('a, button:not(.arena)')) return;
+    event.preventDefault();
+    tekan();
+  });
+  addEventListener('keyup', event => { if (event.code === 'Space' && event.target === arena) event.preventDefault(); });
+  document.addEventListener('visibilitychange', () => { lalu = performance.now(); });
+
+  const TEKS_AWAL = [$('judul').textContent, $('teks').textContent];
+  function tulisSebab() {
+    const putus = !navigator.onLine;
+    $('judul').textContent = putus ? 'Internetmu terputus' : TEKS_AWAL[0];
+    $('teks').textContent = putus ? 'Cek Wi-Fi atau data selulermu. Halaman ini langsung terbuka begitu tersambung lagi.' : TEKS_AWAL[1];
+  }
+  let hidup = false;
+  async function cek(manual = false) {
+    if (hidup) return location.reload();
+    $('status').textContent = 'Mencoba menyambung…';
+    const ok = await fetch('/offline.html', { cache: 'no-store' }).then(r => r.ok, () => false);
+    if (!ok) {
+      tulisSebab();
+      $('status').textContent = `Belum bisa. Terakhir dicoba ${new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`;
+      return;
+    }
+    if (!main || manual) return location.reload();
+    // Sedang main: jangan diputus, beri tahu saja.
+    hidup = true;
+    $('judul').textContent = 'EventArt sudah hidup lagi!';
+    $('teks').textContent = 'Selesaikan dulu mainnya, lalu buka EventArt.';
+    $('status').textContent = '';
+    $('coba').textContent = 'Buka EventArt';
+  }
+  if (location.pathname === '/offline.html') {
+    $('coba').addEventListener('click', () => { location.href = '/'; });
+    return;   // dibuka langsung, bukan karena situs mati
+  }
+  $('coba').addEventListener('click', () => cek(true));
+  tulisSebab();
+  addEventListener('online', () => cek());
+  addEventListener('offline', tulisSebab);
+  setInterval(() => { if (!hidup && !document.hidden) cek(); }, 15000);
+})();
+</script>
+</body>
+</html>

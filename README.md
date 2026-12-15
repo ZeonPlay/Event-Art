@@ -12,7 +12,8 @@ Media sosial untuk acara: temukan acara, daftar lomba atau stan, bayar lewat QRI
 1. [Spesifikasi produk](docs/EventArt_Spesifikasi.md)
 2. [Desain logika](docs/DESAIN-LOGIKA.md)
 3. [Penjelasan database](docs/DATABASE.md): tabel, relasi, kunci asing, dan normalisasi
-4. [Skema SQL](database/skema.sql) dan [data awal](database/seed.sql)
+4. [Catatan progres](docs/PROGRES.md): apa saja yang sudah dan belum dikerjakan
+5. [Skema SQL](database/skema.sql) dan [data awal](database/seed.sql)
 
 ## Menjalankan di Arch Linux
 
@@ -76,10 +77,12 @@ server/
   sandi.js          hash kata sandi (scrypt)
   aturan.js         aturan bisnis: kuota, batas tutup, status tiket, kode tiket
   berkas.js         simpan unggahan (cek isi berkas), publik vs privat
+  galat.html        templat halaman error dan halaman situs mati (diisi halaman-galat.js)
   kueri.js          potongan SQL bersama (postingan, acara)
   rute/             akun, postingan, acara, pendaftaran, admin, berkas
 database/           skema.sql, seed.sql
-scripts/            siapkan-db, super-admin, reset-sandi, data-contoh, backup, online
+scripts/            siapkan-db, super-admin, reset-sandi, data-contoh, backup, online, buat-worker
+cloudflare/         worker halaman situs mati (worker.js dibuat otomatis)
 public/             frontend (index.html, admin/, src/, styles/, assets/ = ikon.svg + logo.svg)
 uploads/            berkas unggahan (dibuat otomatis, tidak masuk git)
 ```
@@ -117,6 +120,19 @@ npm run online     # terminal 2: sambungkan ke eventart.my.id
 ```
 
 Tekan Ctrl+C di terminal 2 untuk mematikan. Di `.env`, isi `COOKIE_SECURE=1`, `TRUST_PROXY=1`, dan `SITE_URL=https://eventart.my.id`. Website hanya bisa dibuka selama laptop menyala dan kedua perintah itu berjalan.
+
+## Halaman error dan halaman situs mati
+
+Semua halamannya berasal dari `server/galat.html`; teks tiap kode ada di `server/halaman-galat.js`. Untuk melihat halaman situs mati tanpa mematikan server, buka `/offline.html`.
+
+Saat laptop mati, pengunjung yang pernah membuka EventArt melihat halaman "sedang istirahat" dari browsernya. Pengunjung baru melihat error bawaan Cloudflare, kecuali Worker ini dipasang (sekali saja, gratis):
+
+```bash
+npx wrangler login                                   # buka browser, setujui akses akun Cloudflare
+npx wrangler deploy -c cloudflare/wrangler.toml
+```
+
+Kalau `server/galat.html` diubah, jalankan `npm run worker` lalu `deploy` lagi. Paket gratis dibatasi 100.000 permintaan per hari, dan setiap berkas halaman dihitung. Untuk melepasnya: `npx wrangler delete -c cloudflare/wrangler.toml`.
 
 ## Backup
 

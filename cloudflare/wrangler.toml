@@ -1,0 +1,9 @@
+# Halaman "situs sedang mati" untuk eventart.my.id. Cara pasang ada di README.
+name = "eventart-mati"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = false
+routes = [
+  { pattern = "eventart.my.id/*", zone_name = "eventart.my.id" },
+  { pattern = "www.eventart.my.id/*", zone_name = "eventart.my.id" }
+]

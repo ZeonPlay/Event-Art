@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { pool } from './db.js';
 import { GalatHttp, galat } from './galat.js';
 import { muatPengguna, bersihkanSesi } from './auth.js';
+import { halamanGalat, halamanMati } from './halaman-galat.js';
 import { FOLDER_UNGGAHAN } from './berkas.js';
 import ruteAkun from './rute/akun.js';
 import rutePostingan from './rute/postingan.js';
@@ -71,6 +72,9 @@ app.use('/uploads/publik', express.static(path.join(FOLDER_UNGGAHAN, 'publik'), 
 }));
 app.get('/vendor/jsQR.js', (req, res) => res.sendFile(path.join(akar, 'node_modules/jsqr/dist/jsQR.js')));
 
+// Halaman "situs sedang mati", disimpan service worker (public/sw.js) selagi situs hidup.
+app.get('/offline.html', (req, res) => res.set('Cache-Control', 'private, no-cache').type('html').send(halamanMati()));
+
 /* ---------- API ---------- */
 const api = express.Router();
 
@@ -100,21 +104,35 @@ api.use((req, res, next) => {
   baca(req, res, next);
 });
 api.use(ruteAkun, rutePostingan, ruteAcara, rutePendaftaran, ruteAdmin, ruteBerkas);
-api.use((req, res) => res.status(404).json({ pesan: 'Alamat API tidak ditemukan' }));
+api.use(() => { throw galat(404, 'Alamat API tidak ditemukan'); });
 
 app.use('/api', api);
 
 /* ---------- Penanganan error ---------- */
+app.use(() => { throw galat(404, 'Tidak ditemukan'); });
+
+/** Browser yang membuka halaman mendapat halaman error; skrip (fetch) dan gambar mendapat JSON. */
+function kirimGalat(req, res, status, pesan, kode) {
+  res.status(status).set('Cache-Control', 'no-store').vary('Accept');
+  if (['GET', 'HEAD'].includes(req.method) && (req.get('accept') || '').includes('text/html')) return res.type('html').send(halamanGalat(status));
+  res.json({ pesan, kode });
+}
+
+// Database mati atau tidak menjawab: koneksi ditolak, atau antrean koneksi kehabisan waktu.
+const databaseMati = error => ['ECONNREFUSED', 'ER_GET_CONNECTION_TIMEOUT', 'ER_SOCKET_UNEXPECTED_CLOSE', 'ER_CONNECTION_TIMEOUT'].includes(error.code)
+  || error.cause?.code === 'ECONNREFUSED';
+
 app.use((error, req, res, next) => {
   if (res.headersSent) return next(error);   // jawaban sudah terlanjur dikirim: biarkan Express memutusnya
-  if (error instanceof GalatHttp) return res.status(error.status).json({ pesan: error.message, kode: error.kode });
-  if (error.type === 'entity.too.large') return res.status(413).json({ pesan: 'Berkas terlalu besar' });
-  if (error.type === 'entity.parse.failed') return res.status(400).json({ pesan: 'Data tidak valid' });
-  if (error.status === 404 || error.code === 'ENOENT') return res.status(404).json({ pesan: 'Tidak ditemukan' });
+  if (error instanceof GalatHttp) return kirimGalat(req, res, error.status, error.message, error.kode);
+  if (error.type === 'entity.too.large') return kirimGalat(req, res, 413, 'Berkas terlalu besar');
+  if (error.type === 'entity.parse.failed') return kirimGalat(req, res, 400, 'Data tidak valid');
+  if (error.status === 404 || error.code === 'ENOENT') return kirimGalat(req, res, 404, 'Tidak ditemukan');
   // Kesalahan permintaan lain (alamat rusak, koneksi terputus, dsb.) bukan kesalahan server.
-  if (error.status >= 400 && error.status < 500) return res.status(error.status).json({ pesan: 'Permintaan tidak valid' });
+  if (error.status >= 400 && error.status < 500) return kirimGalat(req, res, error.status, 'Permintaan tidak valid');
   console.error('[EventArt]', req.method, req.originalUrl, error);
-  res.status(500).json({ pesan: 'Terjadi kesalahan di server' });
+  if (databaseMati(error)) return kirimGalat(req, res, 503, 'Database sedang tidak bisa dihubungi. Coba lagi sebentar.');
+  kirimGalat(req, res, 500, 'Terjadi kesalahan di server');
 });
 
 const port = Number(process.env.PORT || 3000);

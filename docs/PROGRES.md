@@ -1,0 +1,54 @@
+# Progres EventArt
+
+Catatan apa saja yang sudah dikerjakan, dari yang terbaru. Tambahkan bagian baru di atas setiap kali ada perubahan besar. Rincian tiap perubahan ada di `git log`.
+
+## Keadaan sekarang (15 Desember 2026)
+
+- Situs: https://eventart.my.id, jalan dari laptop lewat Cloudflare Tunnel.
+- Cara menyalakan masih manual: `npm start` dan `npm run online` di dua terminal.
+- Database: MariaDB di laptop yang sama. Backup manual dengan `npm run backup`.
+
+## Belum dikerjakan
+
+- [ ] Pasang Cloudflare Worker, supaya pengunjung baru juga melihat halaman "sedang istirahat" (langkahnya di README).
+- [ ] Server dan tunnel menyala otomatis saat laptop dihidupkan.
+- [ ] Coba di HP sungguhan: scan QR dengan kamera, unggah foto dari Safari/iPhone.
+- [ ] Versi berikutnya: verifikasi email, lupa kata sandi lewat email, pembayaran otomatis.
+
+## 15 Desember 2026
+
+### Halaman error dan halaman situs mati
+- Halaman error sendiri untuk 400, 401, 403, 404, 500, 503, dan kode lainnya. Logo EventArt menggantikan angka nol: melompat di 404, jatuh di 500, menggeleng di 403. Logonya bisa diketuk.
+- Database mati sekarang dijawab 503 dengan pesan yang jelas, bukan 500.
+- Halaman "EventArt sedang istirahat" saat server mati atau internet terputus, dengan mini game melompati tiket dan skor terbaik. Halaman mencoba menyambung lagi sendiri tiap 15 detik.
+- Pengunjung yang pernah membuka situs mendapat halaman itu dari browsernya (`public/sw.js`). Untuk pengunjung baru disiapkan Cloudflare Worker (`cloudflare/`), belum dipasang.
+
+### Perbaikan 52 bug dan batas login (`9a3c156`)
+- Batas login gagal per akun dan per jaringan, supaya satu orang tidak mengunci semua orang di Wi-Fi yang sama.
+- Blokir berlaku juga untuk acara. Foto postingan yang disembunyikan admin ikut tertutup.
+- Super Admin boleh mendaftar acara, admin tidak (sesuai spesifikasi).
+- Pendaftaran, cek-in, hapus postingan, unggah berkas, dan tombol Kembali di HP diperbaiki.
+- Berkas JS dan CSS selalu diperiksa ulang browser, jadi perubahan tampilan langsung terlihat.
+
+### Domain dan backup (`f37a975`)
+- Domain eventart.my.id dengan HTTPS, dan `npm run backup`.
+
+### Lainnya
+- `npm run reset-sandi` untuk pengguna yang lupa kata sandi (`92f2106`).
+- Pesan email kembar saat daftar akun diperbaiki (`9fcc625`).
+- Poster promosi.
+
+## 4 Desember 2026
+- Logo stiker, SEO, Google Analytics, tombol Ikuti, dan tinjauan verifikasi.
+- Situs bisa dibuka dari internet lewat Cloudflare Tunnel.
+- Kunci jadwal 48 jam, sesi dicabut saat ganti sandi, dan Area admin di HP.
+
+## 3 Desember 2026
+- Foto profil, kartu acara, tema terang, dan desain ulang Acara mendatang.
+
+## 2 Desember 2026
+- Skema database MariaDB (3NF), backend Express 5, dan tampilan disambungkan ke API.
+- Jam lomba, QR tiket, dan hapus postingan.
+
+## 30 November – 1 Desember 2026
+- Tampilan awal (dummy), versi desktop, dan kode dipisah per berkas.

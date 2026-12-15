@@ -9,3 +9,6 @@ database/eventart.sql
 
 .agents/
 skills-lock.json
+
+# Berkas sementara wrangler (Cloudflare Worker)
+.wrangler/
