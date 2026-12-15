@@ -11,6 +11,7 @@ import { applySearch, browseCategory, setActiveFilter } from './features/search.
 import { cariAkun, initialiseCariAkun, lupakanHasilAkun, modeAkun } from './features/cari-akun.js';
 import { renderPengaturan, renderBlokir } from './features/pengaturan.js';
 import { navigate, handleRoute, kembali, syncWarnaBrowser } from './features/navigation.js';
+import { usernameProfil } from './core/alamat.js';
 import { openAuth, requireLogin, handleSessionError } from './features/auth.js';
 
 // Jembatan untuk atribut onclick di HTML dan template: hanya fungsi yang benar-benar dipanggil dari sana.
@@ -248,6 +249,13 @@ function initialiseStaticControls() {
     if (authButton) openAuth(authButton.dataset.authOpen);
     const halaman = event.target.closest('a[data-buka]');
     if (halaman && !event.ctrlKey && !event.metaKey && !event.shiftKey) { event.preventDefault(); navigate(halaman.dataset.buka); }
+    // Tautan profil (/@username) dibuka di tempat, tanpa memuat ulang halaman.
+    const profil = event.target.closest('a[href^="/@"]');
+    if (profil && !event.defaultPrevented && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+      event.preventDefault();
+      navigate('profile', true, usernameProfil(profil.getAttribute('href')));
+      pulihkanGulir(0);
+    }
     const tombolKembali = event.target.closest('[data-kembali]');
     if (tombolKembali) kembali(tombolKembali.dataset.kembali);
     const backdrop = event.target;

@@ -102,7 +102,7 @@ async function laporanHtml() {
     const siapa = l.postingan_dihapus ? 'Postingan sudah dihapus' : `${escapeHtml(l.penulis_nama)} <span class="adm-meta">@${escapeHtml(l.penulis_username)}</span>`;
     const kutipan = l.postingan_dihapus
       ? '<div class="adm-quote"><p class="adm-meta">Isi postingan sudah tidak ada. Laporan ini disimpan sebagai riwayat.</p></div>'
-      : `<div class="adm-quote"><p class="adm-case-text">${escapeHtml(l.cuplikan)}</p>${l.gambar ? `<img class="adm-quote-foto" src="${escapeHtml(l.gambar)}" alt="Foto di postingan yang dilaporkan" loading="lazy">` : ''}<a href="../#/post/${l.postingan_id}" target="_blank" rel="noopener">Buka postingan ${ikon('buka')}</a></div>`;
+      : `<div class="adm-quote"><p class="adm-case-text">${escapeHtml(l.cuplikan)}</p>${l.gambar ? `<img class="adm-quote-foto" src="${escapeHtml(l.gambar)}" alt="Foto di postingan yang dilaporkan" loading="lazy">` : ''}<a href="/post/${l.postingan_id}" target="_blank" rel="noopener">Buka postingan ${ikon('buka')}</a></div>`;
     return `<article class="adm-case no-side">
     <div class="adm-case-main">
       <div class="adm-case-head"><div><strong>${siapa}</strong><span class="adm-meta">Dilaporkan @${escapeHtml(l.pelapor)} · ${tanggalJam(l.dibuat_pada)}</span></div>${st}</div>

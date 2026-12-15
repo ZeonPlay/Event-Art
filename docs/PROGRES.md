@@ -18,6 +18,11 @@ Catatan apa saja yang sudah dikerjakan, dari yang terbaru. Tambahkan bagian baru
 
 ## 15 Desember 2026
 
+### Tautan yang mudah dibaca dan pratinjau per tautan
+- Profil sekarang `/@zeon`, postingan `/@username/judul-62`, halaman lain `/explore`, `/settings`, dan seterusnya, tanpa `#`. Bentuknya diatur di `public/src/core/alamat.js`.
+- Saat dibagikan, pratinjau profil memakai nama, bio, dan fotonya; pratinjau postingan dan acara memakai isi, tanggal, dan gambarnya (`server/pratinjau.js`).
+- Tautan lama (`/#/post/62`, `/#/u/zeon`) tetap bisa dibuka dan beralih sendiri ke bentuk baru.
+
 ### Ghost loading di semua halaman
 - Kerangka memuat sekarang juga ada di Jelajahi, Acara mendatang, detail acara, detail postingan dan komentar, profil akun lain, Tiket saya, Acaraku, Kelola acara, daftar Mengikuti, Akun yang diblokir, pencarian @akun, dan area admin. Semua bentuknya di `public/src/core/kerangka.js`.
 - Kalau data gagal dimuat, halaman menampilkan "Coba lagi", bukan kosong.

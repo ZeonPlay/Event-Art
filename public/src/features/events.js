@@ -111,7 +111,7 @@ export function inlineEventCard(post, moreMenu) {
   const bisaDaftar = !batal && !lewat && acara.pendaftaran_dibuka;
   const tombol = `<button class="${bisaDaftar ? 'button-primary' : 'button-secondary'} ev-cta" type="button" onclick="event.stopPropagation();${buka}">${bisaDaftar ? 'Lihat &amp; daftar' : 'Lihat acara'}</button>`;
   return `<article class="post post-event" data-post-id="${post.id}" data-author-id="${pemilik.id}" data-search="${escapeHtml(searchText(acara) + ' ' + pemilik.username)}">
-    <div class="post-top">${avatarHtml(pemilik, { href: `#/u/${pemilik.username}` })}<div class="post-user"><strong><a href="#/u/${escapeHtml(pemilik.username)}">${escapeHtml(pemilik.nama)}</a> ${lencana(pemilik.peran || 'penyelenggara')}</strong><small>@${escapeHtml(pemilik.username)} · ${relatif(post.dibuat_pada, true)}</small></div>${moreMenu}</div>
+    <div class="post-top">${avatarHtml(pemilik, { href: `/@${pemilik.username}` })}<div class="post-user"><strong><a href="/@${escapeHtml(pemilik.username)}">${escapeHtml(pemilik.nama)}</a> ${lencana(pemilik.peran || 'penyelenggara')}</strong><small>@${escapeHtml(pemilik.username)} · ${relatif(post.dibuat_pada, true)}</small></div>${moreMenu}</div>
     <p class="ev-lead">${icon('event')}Membagikan acara${acara.kategori?.nama ? ` di <span>${escapeHtml(acara.kategori.nama)}</span>` : ''}</p>
     <div class="ev-card${batal ? ' is-cancelled' : ''}" role="link" tabindex="0" aria-label="Buka acara ${judul}" onclick="${buka}" onkeydown="if(event.key==='Enter'){${buka}}">
       <div class="ev-poster${acara.poster ? '' : ' is-empty'}"${acara.poster ? mediaStyle(acara.poster) : ''}>${poster}<span class="xp-date" aria-hidden="true"><strong>${waktu.tanggal}</strong><small>${waktu.bulan}</small></span></div>
@@ -248,7 +248,7 @@ export async function openEvent(id) {
   const refund = acara.aturan_refund
     ? `<section class="event-registration"><h3>Aturan refund</h3><p class="event-description">${escapeHtml(acara.aturan_refund)}</p></section>`
     : '';
-  const organizer = `<p class="event-description">Diselenggarakan oleh <a href="#/u/${escapeHtml(acara.penyelenggara.username)}" onclick="window.EventArt.closeModal('eventModal')">${escapeHtml(acara.penyelenggara.nama)}</a></p>`;
+  const organizer = `<p class="event-description">Diselenggarakan oleh <a href="/@${escapeHtml(acara.penyelenggara.username)}" onclick="window.EventArt.closeModal('eventModal')">${escapeHtml(acara.penyelenggara.nama)}</a></p>`;
   content.innerHTML = `<div class="modal-head"><strong class="event-modal-category">${escapeHtml(acara.kategori.nama)}</strong><button class="modal-close" type="button" onclick="window.EventArt.closeModal('eventModal')" aria-label="Tutup">${icon('close')}</button></div>${posterHtml(acara)}<div class="event-modal-content"><h2 id="eventTitle">${escapeHtml(acara.judul)}</h2><div class="meta-line"><span>${icon('event')}${escapeHtml(waktu.full)}</span><span>${icon('location')}${escapeHtml([acara.tempat, acara.kota, acara.provinsi].join(', '))}</span></div>${cancelled}${freeEntry}${acara.deskripsi ? `<p class="event-description">${escapeHtml(acara.deskripsi)}</p>` : ''}${organizer}${registration}${refund}${acara.postingan_id ? `<p><button class="profile-link" type="button" onclick="window.EventArt.closeModal('eventModal');window.EventArt.openPost(${acara.postingan_id})">Lihat komentar</button></p>` : ''}</div>`;
   const modal = document.querySelector('#eventModal .modal');
   if (modal) modal.scrollTop = 0;

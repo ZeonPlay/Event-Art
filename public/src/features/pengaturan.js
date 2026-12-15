@@ -1,4 +1,4 @@
-/** Halaman Pengaturan (#/settings) dan daftar akun yang diblokir (#/blokir). */
+/** Halaman Pengaturan (/settings) dan daftar akun yang diblokir (/blokir). */
 import { api, hapus } from '../core/api.js';
 import { sesi } from '../core/store.js';
 import { escapeHtml, icon, createElement, toast, isiAvatar } from '../core/dom.js';
@@ -9,7 +9,7 @@ import { aturTema, kepalaHalaman } from './navigation.js';
 
 const panah = icon('chevron', 'material-icon st-panah');
 const ikon = nama => icon(nama, 'material-icon st-ikon');
-const tautan = (halaman, gambar, label, isi = '') => `<li><a class="st-row" href="#/${halaman}" data-buka="${halaman}">${ikon(gambar)}<span class="st-label">${label}</span>${isi}${panah}</a></li>`;
+const tautan = (halaman, gambar, label, isi = '') => `<li><a class="st-row" href="/${halaman}" data-buka="${halaman}">${ikon(gambar)}<span class="st-label">${label}</span>${isi}${panah}</a></li>`;
 const aksi = (nama, gambar, label) => `<li><button class="st-row" type="button" data-aksi="${nama}">${ikon(gambar)}<span class="st-label">${label}</span>${panah}</button></li>`;
 const grup = (judul, isi) => `<section class="st-grup" aria-label="${judul}"><h2>${judul}</h2><ul>${isi}</ul></section>`;
 

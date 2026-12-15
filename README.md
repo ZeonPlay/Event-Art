@@ -102,7 +102,7 @@ Sesuai spesifikasi, ini masih Versi 1. Yang belum ada: verifikasi email, lupa ka
 
 ## SEO, Google Analytics, dan Google Search
 
-Sudah disiapkan: judul dan deskripsi halaman, pratinjau saat tautan dibagikan (`public/assets/og.png`), data terstruktur schema.org, `/robots.txt`, `/sitemap.xml`, dan `/llms.txt` (ringkasan situs untuk mesin AI seperti ChatGPT dan Perplexity).
+Sudah disiapkan: judul dan deskripsi halaman, pratinjau saat tautan dibagikan (`public/assets/og.png`; profil dan postingan punya pratinjau sendiri dari `server/pratinjau.js`), data terstruktur schema.org, `/robots.txt`, `/sitemap.xml`, dan `/llms.txt` (ringkasan situs untuk mesin AI seperti ChatGPT dan Perplexity).
 
 Setelah situs online di domain sendiri:
 

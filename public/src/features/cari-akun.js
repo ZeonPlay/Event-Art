@@ -20,7 +20,7 @@ const angka = n => Number(n || 0).toLocaleString('id-ID');
 
 function barisAkun(akun, i, awalanId) {
   const bio = akun.bio ? `<span class="ak-bio">${escapeHtml(akun.bio)}</span>` : '';
-  return `<a class="ak-row" id="${awalanId}-${i}" role="option" href="#/u/${escapeHtml(akun.username)}">
+  return `<a class="ak-row" id="${awalanId}-${i}" role="option" href="/@${escapeHtml(akun.username)}">
     ${avatarHtml(akun)}
     <span class="ak-text">
       <strong><span class="ak-name">${escapeHtml(akun.nama)}</span>${lencana(akun.peran)}</strong>

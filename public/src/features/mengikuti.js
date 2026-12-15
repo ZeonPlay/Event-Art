@@ -15,7 +15,7 @@ const tombolIkuti = akun => akun.diikuti
 function barisAkun(akun) {
   const diriSendiri = sesi.pengguna?.id === akun.id;
   return `<li class="fl-row">
-    <a class="fl-user" href="#/u/${escapeHtml(akun.username)}" data-fl-buka="${escapeHtml(akun.username)}">
+    <a class="fl-user" href="/@${escapeHtml(akun.username)}" data-fl-buka="${escapeHtml(akun.username)}">
       ${avatarHtml(akun)}
       <span class="fl-text"><strong><span class="fl-name">${escapeHtml(akun.nama)}</span>${lencana(akun.peran)}</strong><small>@${escapeHtml(akun.username)}</small></span>
     </a>

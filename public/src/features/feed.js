@@ -2,6 +2,7 @@
 import { api, kirim, hapus } from '../core/api.js';
 import { sesi, adalahSaya, adalahAdmin } from '../core/store.js';
 import { escapeHtml, icon, lencana, actionIcon, createElement, toast, askReason, confirmDialog, mediaStyle, avatarHtml, tutupDenganKembali, skalaLayar, semburkan, gulirAngka, simpanGulir, tambahRiwayat, tutupModalHalaman } from '../core/dom.js';
+import { alamatPostingan, alamatProfil, idPostingan } from '../core/alamat.js';
 import { relatif } from '../core/waktu.js';
 import { kerangka, gagalMuat } from '../core/kerangka.js';
 import { inlineEventCard } from './events.js';
@@ -63,7 +64,7 @@ export function postCard(post) {
     .join('');
   const foot = post.topik ? `<div class="post-foot"><span class="topic-dot"></span><span>${escapeHtml(post.topik)}</span></div>` : '';
   return `<article class="post" data-post-id="${post.id}" data-author-id="${author.id}" data-search="${escapeHtml((post.isi + ' ' + author.nama + ' ' + author.username).toLowerCase())}">
-    <div class="post-top">${avatarHtml(author, { href: `#/u/${author.username}` })}<div class="post-user"><strong><a href="#/u/${escapeHtml(author.username)}">${escapeHtml(author.nama)}</a> ${verification}</strong><small>@${escapeHtml(author.username)} · ${relatif(post.dibuat_pada, true)}</small></div>${moreMenu(post)}</div>
+    <div class="post-top">${avatarHtml(author, { href: alamatProfil(author.username) })}<div class="post-user"><strong><a href="/@${escapeHtml(author.username)}">${escapeHtml(author.nama)}</a> ${verification}</strong><small>@${escapeHtml(author.username)} · ${relatif(post.dibuat_pada, true)}</small></div>${moreMenu(post)}</div>
     <div class="post-copy"><p>${paragraph}</p></div>${image}${foot}
   </article>`;
 }
@@ -186,8 +187,11 @@ async function toggleFlag(post, key) {
   if (key === 'disimpan') toast(on ? 'Dihapus dari simpanan' : 'Disimpan');
 }
 
+/** Alamat lengkap postingan; bentuk pendek kalau isinya belum dimuat. */
+const alamatPost = id => postIndex.has(id) ? alamatPostingan(postIndex.get(id)) : `/post/${id}`;
+
 async function sharePost(id) {
-  const url = location.origin + location.pathname + '#/post/' + id;
+  const url = location.origin + alamatPost(id);
   try {
     if (navigator.share) await navigator.share({ url });
     else { await navigator.clipboard.writeText(url); toast('Tautan postingan disalin'); }
@@ -396,7 +400,7 @@ export function openPost(id, push = true) {
   if (push) simpanGulir();   // sebelum halaman berganti, selagi posisi gulir masih utuh
   showPanel('post');
   document.querySelectorAll('[data-nav]').forEach(item => item.classList.remove('active'));
-  if (push && location.hash !== '#/post/' + id) tambahRiwayat({}, '#/post/' + id);
+  if (push && idPostingan(location.pathname) !== String(id)) tambahRiwayat({}, alamatPost(id));
   document.title = 'EventArt — Postingan';
   // Langsung ke atas tanpa animasi (html memakai scroll-behavior: smooth).
   window.scrollTo({ top: 0, behavior: 'instant' });
@@ -603,6 +607,8 @@ export async function renderDetail() {
   }
   if (id !== detailId) return;
   rememberPosts([data.postingan]);
+  // Dibuka lewat bentuk pendek, atau username penulisnya sudah berganti: rapikan alamatnya.
+  if (idPostingan(location.pathname) === String(id) && location.pathname !== alamatPost(id)) history.replaceState(history.state, '', alamatPost(id));
   showDetailPost(box, data.postingan);
   renderComments(box.querySelector('#cList'), data.komentar, data.postingan);
 }
@@ -675,7 +681,7 @@ function renderComments(list, comments, post) {
     const mention = parent
       ? `<button type="button" class="c-mention" data-jump="${parent.id}" title="Lihat komentar @${escapeHtml(parent.penulis.username)}">@${escapeHtml(parent.penulis.username)}</button> `
       : '';
-    const row = createElement('div', 'c-row' + (reply ? ' is-reply' : '') + (isOpen ? ' is-target' : ''), `<div class="c-av">${avatarHtml(comment.penulis, { kelas: 'small', href: `#/u/${handle}` })}${stem ? '<i class="c-stem"></i>' : ''}</div><div class="c-body"><div class="c-head"><a href="#/u/${escapeHtml(handle)}"><b>${escapeHtml(handle)}</b></a>${lencana(comment.penulis.peran)}<span class="c-time">${relatif(comment.dibuat_pada)}</span></div><p>${mention}${escapeHtml(comment.isi)}</p><div class="c-actions"><button type="button" class="c-like${comment.disukai ? ' on' : ''}" aria-label="Suka komentar" aria-pressed="${comment.disukai}">${actionIcon('heart')}<span>${comment.jumlah_suka ? comment.jumlah_suka.toLocaleString('id-ID') : ''}</span></button><button type="button" class="c-reply${isOpen ? ' on' : ''}" aria-label="Balas @${escapeHtml(handle)}">${actionIcon('chat')}<span>${threadSize || 'Balas'}</span></button>${bisaHapus(comment) ? `<button type="button" class="c-delete" aria-label="Hapus komentar">${actionIcon('trash')}<span>Hapus</span></button>` : ''}</div></div>`);
+    const row = createElement('div', 'c-row' + (reply ? ' is-reply' : '') + (isOpen ? ' is-target' : ''), `<div class="c-av">${avatarHtml(comment.penulis, { kelas: 'small', href: alamatProfil(handle) })}${stem ? '<i class="c-stem"></i>' : ''}</div><div class="c-body"><div class="c-head"><a href="/@${escapeHtml(handle)}"><b>${escapeHtml(handle)}</b></a>${lencana(comment.penulis.peran)}<span class="c-time">${relatif(comment.dibuat_pada)}</span></div><p>${mention}${escapeHtml(comment.isi)}</p><div class="c-actions"><button type="button" class="c-like${comment.disukai ? ' on' : ''}" aria-label="Suka komentar" aria-pressed="${comment.disukai}">${actionIcon('heart')}<span>${comment.jumlah_suka ? comment.jumlah_suka.toLocaleString('id-ID') : ''}</span></button><button type="button" class="c-reply${isOpen ? ' on' : ''}" aria-label="Balas @${escapeHtml(handle)}">${actionIcon('chat')}<span>${threadSize || 'Balas'}</span></button>${bisaHapus(comment) ? `<button type="button" class="c-delete" aria-label="Hapus komentar">${actionIcon('trash')}<span>Hapus</span></button>` : ''}</div></div>`);
     row.dataset.cid = comment.id;
     if (sorotId === comment.id) row.classList.add('is-flash');
     row.querySelector('[data-jump]')?.addEventListener('click', () => lompatKe(Number(parent.id)));

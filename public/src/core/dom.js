@@ -25,9 +25,9 @@ window.addEventListener('popstate', event => {
 });
 
 /** Pindah alamat (pengganti history.pushState). Entri sisa modal yang baru ditutup dipakai ulang. */
-export function tambahRiwayat(state, hash) {
-  if (entriSisa) { entriSisa = 0; history.replaceState(state, '', hash); }
-  else history.pushState(state, '', hash);
+export function tambahRiwayat(state, alamat) {
+  if (entriSisa) { entriSisa = 0; history.replaceState(state, '', alamat); }
+  else history.pushState(state, '', alamat);
 }
 
 /** Catat lapisan baru beserta entri riwayatnya. */

@@ -13,7 +13,7 @@ const ISI = {
   400: ['Alamat ini tidak bisa dibaca', 'Ada bagian tautan yang rusak atau terpotong. Coba salin ulang tautannya.', BERANDA, 'tolak'],
   401: ['Masuk dulu, ya', 'Halaman ini hanya bisa dibuka setelah kamu masuk ke akunmu.', BERANDA, 'tolak'],
   403: ['Kamu tidak punya akses ke sini', 'Halaman ini hanya untuk akun tertentu. Kalau menurutmu ini keliru, coba masuk dengan akun lain.', BERANDA, 'tolak'],
-  404: ['Halaman ini tidak ketemu', 'Alamatnya mungkin salah ketik, atau halamannya sudah dihapus.', `${BERANDA}<a href="/#/explore">Jelajahi acara</a>`, ''],
+  404: ['Halaman ini tidak ketemu', 'Alamatnya mungkin salah ketik, atau halamannya sudah dihapus.', `${BERANDA}<a href="/explore">Jelajahi acara</a>`, ''],
   500: ['Ada yang jatuh di server kami', 'Ini bukan salahmu. Tunggu sebentar, lalu coba muat ulang.', ULANG + BERANDA, 'jatuh'],
   503: ['EventArt sedang kewalahan', 'Sebagian sistem belum bisa dihubungi. Coba muat ulang beberapa saat lagi.', ULANG + BERANDA, 'jatuh']
 };

@@ -37,12 +37,12 @@ let regFilter = 'semua';
 let editJamId = null;
 
 const TAB_KELOLA = ['pendaftar', 'cekin', 'pengaturan'];
-/** Simpan posisi di alamat (#/organizer, #/organizer/12, #/organizer/12/cekin) supaya bertahan saat refresh. */
-function syncHash(push = true) {
-  const hash = manageId ? `#/organizer/${manageId}${manageTab !== 'pendaftar' ? '/' + manageTab : ''}` : '#/organizer';
-  if (location.hash === hash) return;
-  if (push) { simpanGulir(); tambahRiwayat({}, hash); }
-  else history.replaceState({}, '', hash);
+/** Simpan posisi di alamat (/organizer, /organizer/12, /organizer/12/cekin) supaya bertahan saat refresh. */
+function syncAlamat(push = true) {
+  const alamat = manageId ? `/organizer/${manageId}${manageTab !== 'pendaftar' ? '/' + manageTab : ''}` : '/organizer';
+  if (location.pathname === alamat) return;
+  if (push) { simpanGulir(); tambahRiwayat({}, alamat); }
+  else history.replaceState({}, '', alamat);
 }
 
 /** Dipanggil router saat halaman Acaraku dibuka dari alamat. */
@@ -290,7 +290,7 @@ export async function renderOrganizer() {
     pemilikDaftar = sesi.pengguna.id;
     const selected = myEvents.find(item => item.id === manageId);
     if (!selected) {
-      if (manageId) { manageId = null; syncHash(false); }
+      if (manageId) { manageId = null; syncAlamat(false); }
       if (heading) heading.hidden = false;
       root.innerHTML = listHtml();
       root.dataset.tampil = `${sesi.pengguna.id}/daftar`;
@@ -535,10 +535,10 @@ async function onOrganizerClick(event) {
   const acara = selectedEvent();
 
   if (action === 'create') return openEventForm();
-  if (action === 'manage') { setOrganizerRoute(target.dataset.id); syncHash(); window.scrollTo({ top: 0, behavior: 'instant' }); return renderOrganizer(); }
+  if (action === 'manage') { setOrganizerRoute(target.dataset.id); syncAlamat(); window.scrollTo({ top: 0, behavior: 'instant' }); return renderOrganizer(); }
   if (action === 'filter') { regFilter = target.dataset.filter; document.getElementById('organizerRoot').innerHTML = manageHtml(acara); return; }
-  if (action === 'back') { setOrganizerRoute(null); syncHash(); window.scrollTo({ top: 0, behavior: 'instant' }); return renderOrganizer(); }
-  if (action === 'tab') { manageTab = target.dataset.tab; checkinResult = null; editJamId = null; syncHash(false); stopScan(); document.getElementById('organizerRoot').innerHTML = manageHtml(acara); return; }
+  if (action === 'back') { setOrganizerRoute(null); syncAlamat(); window.scrollTo({ top: 0, behavior: 'instant' }); return renderOrganizer(); }
+  if (action === 'tab') { manageTab = target.dataset.tab; checkinResult = null; editJamId = null; syncAlamat(false); stopScan(); document.getElementById('organizerRoot').innerHTML = manageHtml(acara); return; }
   if (action === 'scan') return startScan();
   if (action === 'scan-stop') return stopScan();
   if (!acara) return;
@@ -923,7 +923,7 @@ async function onCreateSubmit(event) {
       const diAcaraku = !document.querySelector('[data-view-panel="organizer"]').hidden;
       closeModal('createEventModal');
       setOrganizerRoute(id, 'pengaturan');
-      if (diAcaraku) syncHash();   // alamatnya ikut, supaya muat ulang dan Kembali membuka halaman yang benar
+      if (diAcaraku) syncAlamat();   // alamatnya ikut, supaya muat ulang dan Kembali membuka halaman yang benar
       toast('Acara diterbitkan. Sekarang muncul di Jelajahi dan beranda.');
     }
     draft = null;

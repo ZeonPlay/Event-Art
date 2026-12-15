@@ -8,6 +8,8 @@ import { GalatHttp, galat } from './galat.js';
 import { muatPengguna, bersihkanSesi } from './auth.js';
 import { halamanGalat, halamanMati } from './halaman-galat.js';
 import { FOLDER_UNGGAHAN } from './berkas.js';
+import { pratinjauPostingan, pratinjauProfil, tagPratinjau } from './pratinjau.js';
+import { idPostingan, usernameProfil } from '../public/src/core/alamat.js';
 import ruteAkun from './rute/akun.js';
 import rutePostingan from './rute/postingan.js';
 import ruteAcara from './rute/acara.js';
@@ -62,10 +64,34 @@ async function bacaHalaman(berkas) {
   return html.replace(/(src|href)="(?:\.\.\/)?(src|styles|assets)\//g, `$1="/v/${versi}/$2/`);
 }
 
-app.get(['/', '/index.html'], async (req, res) => {
-  const html = await bacaHalaman('index.html');
-  res.type('html').set('Cache-Control', 'no-cache')
-    .send(html.replaceAll('%SITUS%', situs(req)).replace('<!--GA-->', SKRIP_GA));
+/** Kirim aplikasinya. `pratinjau` (server/pratinjau.js) mengganti judul dan gambar saat tautan dibagikan. */
+async function kirimAplikasi(req, res, pratinjau) {
+  let html = (await bacaHalaman('index.html')).replaceAll('%SITUS%', situs(req)).replace('<!--GA-->', () => SKRIP_GA);
+  // Pengganti ditulis sebagai fungsi: tanda $ di teks pengguna tidak boleh dibaca sebagai pola.
+  if (pratinjau) html = html.replace(/<!--PRATINJAU-->[^]*<!--\/PRATINJAU-->/, () => tagPratinjau(situs(req), pratinjau));
+  res.type('html').set('Cache-Control', 'no-cache').send(html);
+}
+// Halaman yang alamatnya diatur browser (public/src/features/navigation.js).
+app.get(['/', '/index.html', /^\/(home|explore|tickets|profile|settings|blokir|tentang|panduan|privasi)\/?$/, /^\/organizer(\/\d+(\/(pendaftar|cekin|pengaturan))?)?\/?$/],
+  (req, res) => kirimAplikasi(req, res));
+
+// Profil (/@zeon) dan postingan (/@zeon/judul-62, /post/62).
+app.get(/^\/(@|%40|post\/)/i, async (req, res, next) => {
+  const alamat = req.path.replace(/^\/%40/, '/@');   // sebagian aplikasi menulis @ sebagai %40
+  const id = idPostingan(alamat), username = usernameProfil(alamat);
+  if (!id && !username) return next();
+  let pratinjau;
+  try {
+    pratinjau = await (id ? pratinjauPostingan(Number(id)) : pratinjauProfil(username));
+  } catch (error) {
+    console.error('[EventArt] Pratinjau gagal dimuat:', error.message);
+    return kirimAplikasi(req, res);   // tanpa pratinjau khusus, halamannya tetap bisa dibuka
+  }
+  // Tidak ada, atau tidak untuk umum. Aplikasinya tetap dikirim: admin masih boleh membuka postingan yang disembunyikan.
+  if (!pratinjau) { res.status(404).set('X-Robots-Tag', 'noindex'); return kirimAplikasi(req, res); }
+  // Satu halaman satu alamat: bentuk pendek, judul lama, dan username lama dialihkan.
+  if (req.path !== pratinjau.alamat) return res.redirect(302, pratinjau.alamat);
+  await kirimAplikasi(req, res, pratinjau);
 });
 app.get('/admin/', async (req, res, next) => {
   if (!req.path.endsWith('/')) return next();   // /admin dialihkan ke /admin/ oleh express.static

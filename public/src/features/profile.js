@@ -1,8 +1,9 @@
-/** Profil sendiri (#/profile) dan profil akun lain (#/u/username). */
+/** Profil sendiri (/profile) dan profil akun lain (/@username). */
 import { api, ubah, kirim, hapus } from '../core/api.js';
 import { sesi, ROLE_LABEL, avatarClass, adalahSaya } from '../core/store.js';
 import { escapeHtml, icon, lencana, createElement, openModal, closeModal, toast, confirmDialog, isiAvatar, warnaiSampul } from '../core/dom.js';
 import { postCard, decoratePost, rememberPosts, openPost, openLightbox, setelTombolIkuti, paramLanjut, ujungDaftar } from './feed.js';
+import { alamatProfil } from '../core/alamat.js';
 import { kerangka, gagalMuat } from '../core/kerangka.js';
 import { aturFoto } from './atur-foto.js';
 import { bukaDaftarMengikuti } from './mengikuti.js';
@@ -338,7 +339,7 @@ function syncProfileEditor() {
   hint.textContent = v.username && !handleOk
     ? HINT_USERNAME
     : v.username !== p.username && handleOk
-      ? `Tautan profilmu akan berubah menjadi #/u/${v.username}`
+      ? `Tautan profilmu akan berubah menjadi ${location.host}/@${v.username}`
       : HINT_USERNAME;
   document.getElementById('editProfileName').closest('.pe-field').classList.toggle('is-invalid', !v.nama);
 
@@ -413,7 +414,7 @@ async function saveProfileFromForm() {
 async function shareProfile() {
   const username = profileData?.username || sesi.pengguna?.username;
   if (!username) return;
-  const url = location.origin + location.pathname + '#/u/' + username;
+  const url = location.origin + alamatProfil(username);
   try {
     if (navigator.share) await navigator.share({ url });
     else { await navigator.clipboard.writeText(url); toast('Tautan profil disalin'); }

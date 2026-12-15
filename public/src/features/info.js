@@ -1,9 +1,11 @@
 /**
- * Halaman Tentang EventArt (#/tentang), Panduan komunitas (#/panduan), dan Kebijakan privasi (#/privasi).
+ * Halaman Tentang EventArt (/tentang), Panduan komunitas (/panduan), dan Kebijakan privasi (/privasi).
  * Isi Kebijakan privasi harus sesuai cara kerja server. Ubah di sini kalau data yang disimpan,
  * yang boleh melihatnya (server/rute/berkas.js), atau layanan pihak lain berubah.
  */
 import { kepalaHalaman } from './navigation.js';
+
+const QR_CONTOH = new URL('../../assets/qr-contoh.svg', import.meta.url).pathname;   // benar dari alamat halaman mana pun
 
 // TODO: isi dengan kontak yang boleh dilihat umum, mis. '<a href="mailto:…">…</a>'.
 const KONTAK = '';
@@ -21,7 +23,7 @@ const TENTANG = `
       <span>Bandar Lampung</span>
       <span class="if-tiket-nama"><small>Peserta</small>Rani Ayu</span>
     </div>
-    <div class="if-tiket-qr"><img src="assets/qr-contoh.svg" width="96" height="96" alt="QR contoh berisi tautan ke EventArt"><code>CONTOH</code></div>
+    <div class="if-tiket-qr"><img src="${QR_CONTOH}" width="96" height="96" alt="QR contoh berisi tautan ke EventArt"><code>CONTOH</code></div>
   </div>
   <figcaption>Tiket contoh. QR-nya bisa dipindai dan membuka EventArt.</figcaption>
 </figure>
@@ -36,7 +38,7 @@ const TENTANG = `
 <h2>Uangnya tidak lewat EventArt</h2>
 <p>Pembayaran langsung masuk ke penyelenggara. EventArt tidak menampung, memeriksa, atau mengembalikannya, jadi baca aturan refund di halaman acara sebelum membayar.</p>
 <h2>Mau buka pendaftaran sendiri?</h2>
-<p>Pilih Jadi penyelenggara di <a href="#/settings" data-buka="settings">Pengaturan</a>. Ceritakan kegiatanmu dan lampirkan satu gambar bukti, nanti admin yang meninjau.</p>`;
+<p>Pilih Jadi penyelenggara di <a href="/settings" data-buka="settings">Pengaturan</a>. Ceritakan kegiatanmu dan lampirkan satu gambar bukti, nanti admin yang meninjau.</p>`;
 
 const PANDUAN = `
 <p class="if-buka">Aturan main sebelum posting, komentar, atau buka pendaftaran</p>

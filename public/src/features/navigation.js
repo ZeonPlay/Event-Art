@@ -7,6 +7,7 @@ import { renderPengaturan, renderBlokir } from './pengaturan.js';
 import { renderInfo } from './info.js';
 import { currentMode } from '../core/store.js';
 import { icon, simpanGulir, tambahRiwayat, tutupModalHalaman } from '../core/dom.js';
+import { alamatProfil, dariAlamatLama, idPostingan, usernameProfil } from '../core/alamat.js';
 
 const JUDUL_BERANDA = 'EventArt — Acara kreatif, lomba, dan tiket QR';
 
@@ -18,7 +19,7 @@ const pageTitles = {
   settings: 'Pengaturan', blokir: 'Akun yang diblokir', tentang: 'Tentang EventArt', panduan: 'Panduan komunitas', privasi: 'Kebijakan privasi'
 };
 
-/** Pindah halaman. `username` diisi untuk membuka profil akun lain (#/u/username). */
+/** Pindah halaman. `username` diisi untuk membuka profil akun lain (/@username). */
 export function navigate(view, updateHistory = true, username = null, keepOrganizer = false) {
   if (!allowedViews.includes(view)) view = 'home';
   if (view === 'organizer' && currentMode() !== 'penyelenggara') view = 'home';
@@ -43,13 +44,13 @@ export function navigate(view, updateHistory = true, username = null, keepOrgani
     const tujuan = !diPengaturan ? view : item.closest('.mobile-bottom') ? 'profile' : 'settings';
     item.classList.toggle('active', item.dataset.nav === tujuan && !username);
   });
-  const hash = username ? `#/u/${username}` : `#/${view}`;
-  if (updateHistory && location.hash !== hash) tambahRiwayat({ view }, hash);
+  const alamat = username ? alamatProfil(username) : view === 'home' ? '/' : `/${view}`;
+  if (updateHistory && location.pathname !== alamat) tambahRiwayat({ view }, alamat);
   // Beranda memakai judul lengkap yang sama dengan <title> di index.html (untuk mesin pencari).
   document.title = view === 'home' && !username ? JUDUL_BERANDA : `EventArt — ${username ? '@' + username : pageTitles[view]}`;
   if (view === 'profile') { setViewedProfile(username); renderProfile(); }
   if (view === 'organizer') {
-    // Menu Acaraku selalu membuka daftar; alamat #/organizer/12 membuka halaman Kelola.
+    // Menu Acaraku selalu membuka daftar; alamat /organizer/12 membuka halaman Kelola.
     if (!keepOrganizer) setOrganizerRoute(null);
     renderOrganizer();
   }
@@ -62,16 +63,19 @@ export function navigate(view, updateHistory = true, username = null, keepOrgani
 }
 
 export function handleRoute() {
-  const postMatch = location.hash.match(/^#\/post\/(\d+)/);
-  if (postMatch) return openPost(postMatch[1], false);
-  const userMatch = location.hash.match(/^#\/u\/([a-z0-9._]{3,24})/i);
-  if (userMatch) return navigate('profile', false, userMatch[1].toLowerCase());
-  const orgMatch = location.hash.match(/^#\/organizer\/(\d+)(?:\/(pendaftar|cekin|pengaturan))?/);
+  const alamatBaru = dariAlamatLama(location.hash);
+  if (alamatBaru) history.replaceState(history.state, '', alamatBaru);
+  const alamat = location.pathname;
+  const postId = idPostingan(alamat);
+  if (postId) return openPost(postId, false);
+  const username = usernameProfil(alamat);
+  if (username) return navigate('profile', false, username);
+  const orgMatch = alamat.match(/^\/organizer\/(\d+)(?:\/(pendaftar|cekin|pengaturan))?/);
   if (orgMatch) {
     setOrganizerRoute(orgMatch[1], orgMatch[2]);
     return navigate('organizer', false, null, true);
   }
-  const viewMatch = location.hash.match(/^#\/(home|explore|tickets|profile|organizer|settings|blokir|tentang|panduan|privasi)(?=$|\/)/);
+  const viewMatch = alamat.match(/^\/(home|explore|tickets|profile|organizer|settings|blokir|tentang|panduan|privasi)(?=$|\/)/);
   navigate(viewMatch?.[1] || 'home', false);
 }
 
