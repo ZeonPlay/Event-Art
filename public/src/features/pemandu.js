@@ -5,6 +5,7 @@
  */
 import { createElement, escapeHtml, skalaLayar, tutupModalHalaman } from '../core/dom.js';
 import { buatMaskot } from './maskot.js';
+import { aturSuara, bukaSuara, bunyi, bunyiBicara, mulaiSuara, selesaiSuara, suaraNyala } from './suara.js';
 
 export const cari = pemilih => document.querySelector(pemilih);
 export const semua = pemilih => [...document.querySelectorAll(pemilih)];
@@ -44,6 +45,7 @@ function buatPanggung() {
     <div class="tur-lubang"><button class="tur-tekan" type="button" hidden></button></div>
     <section class="tur-dialog">
       <b class="tur-nama">EventArt</b>
+      <button class="tur-suara" type="button" aria-label="Suara" title="Suara"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5z"/><path class="tur-suara-nyala" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/><path class="tur-suara-mati" d="M16 9.5l5 5m0-5l-5 5"/></svg></button>
       <button class="tur-lewati" type="button">Lewati</button>
       <p class="tur-teks" aria-hidden="true"><span></span><span class="tur-sisa"></span></p>
       <p class="visually-hidden" aria-live="polite"></p>
@@ -66,6 +68,17 @@ function buatPanggung() {
   const dialog = el.querySelector('.tur-dialog'), tombol = el.querySelector('.tur-tombol');
   const [ketikan, sisa] = el.querySelectorAll('.tur-teks span');
   const maskot = buatMaskot(el);
+
+  const tombolSuara = el.querySelector('.tur-suara');
+  tombolSuara.setAttribute('aria-pressed', String(suaraNyala()));
+  tombolSuara.addEventListener('click', event => {
+    event.stopPropagation();   // bukan ketukan untuk lanjut
+    aturSuara(!suaraNyala());
+    tombolSuara.setAttribute('aria-pressed', String(suaraNyala()));
+    bunyi('lanjut');
+  });
+  el.addEventListener('click', bukaSuara, true);
+  mulaiSuara();
   dialog.before(maskot.el);
 
   let sasaran = null, emosi = 'tenang', bingkai = 0, lalu = performance.now(), ketik = 0, hilangSejak = 0;
@@ -161,11 +174,12 @@ function buatPanggung() {
       let n = seketika || kurangGerak() ? teks.length : 0;
       const tampilkan = () => { ketikan.textContent = teks.slice(0, n); sisa.textContent = teks.slice(n); };
       tampilkan();
-      if (n < teks.length) ketik = setInterval(() => { n += 1; tampilkan(); if (n >= teks.length) clearInterval(ketik); }, 24);
+      if (n < teks.length) ketik = setInterval(() => { n += 1; tampilkan(); if (n % 3 === 1 && /[\p{L}\d]/u.test(teks[n - 1])) bunyiBicara(emosi); if (n >= teks.length) clearInterval(ketik); }, 24);
     },
     dialog(tampil) { dialogTampil = tampil; dialog.classList.toggle('is-tampil', tampil); dialog.inert = !tampil; },
     progres(ke, jumlah) { el.querySelector('.tur-progres i').style.transform = `scaleX(${ke / jumlah})`; },
     sorot(elemen, bisaTekan = false) {
+      if (elemen && elemen !== sasaran) bunyi('sorot');
       sasaran = elemen;
       hilangSejak = 0;
       tekan.hidden = !bisaTekan;
@@ -182,7 +196,7 @@ function buatPanggung() {
       elemen.style.scrollMarginTop = '';
     },
     /** Ganti emosi dan susun ulang di frame berikutnya. */
-    rasa(baru) { emosi = baru; tertata = ''; },
+    rasa(baru, bersuara = true) { emosi = baru; tertata = ''; if (bersuara) bunyi(baru); },
     riak(elemen) {
       const z = skalaLayar(), r = elemen.getBoundingClientRect(), titik = createElement('i', 'tur-riak');
       titik.style.left = `${(r.left + r.width / 2) / z}px`;
@@ -191,6 +205,7 @@ function buatPanggung() {
       el.append(titik);
     },
     pesta() {
+      bunyi('pesta');
       if (kurangGerak()) return;
       const { w, h } = layar(), warna = ['musik', 'seni', 'pop', 'komunitas', 'pasar'];
       for (let i = 0; i < 44; i++) {
@@ -207,6 +222,7 @@ function buatPanggung() {
       }
     },
     async tutup() {
+      selesaiSuara();
       penjaga.disconnect();
       terkunci.forEach(n => { n.inert = false; });
       clearInterval(ketik);
@@ -276,7 +292,7 @@ export async function jalankanTutorial(nama, susun, { siapkan, bereskan, ulang =
       .map(([label], i, daftar) => `<button type="button" class="${i === daftar.length - 1 ? 'is-utama' : ''}" data-pilih="${i}">${escapeHtml(label)}</button>`).join('');
     p.tulis(l.teks);
     p.dialog(true);
-    p.rasa(rasa);
+    p.rasa(rasa, !l.pesta);   // pesta punya bunyinya sendiri
     p.sorot(elemen, !!l.tekan);
     if (l.pesta) p.pesta();
     if (l.tekan) p.tekan.setAttribute('aria-label', `Tekan ${(elemen.getAttribute('aria-label') || elemen.textContent).trim().replace(/\s+/g, ' ').slice(0, 60)}`);
@@ -293,29 +309,29 @@ export async function jalankanTutorial(nama, susun, { siapkan, bereskan, ulang =
         if (masih) { elemen = el.closest('.field') || el; p.sorot(elemen); await bantu.jeda(450); }
         const beri = isi => { if (el.type === 'checkbox') el.checked = isi; else el.value = isi; el.dispatchEvent(new Event('input', { bubbles: true })); };
         if (el.matches('textarea, input:not([type]), input[type="text"]')) {
-          for (let n = 1; n < nilai.length && masih && !kurangGerak(); n++) { beri(nilai.slice(0, n)); await bantu.jeda(28); }
+          for (let n = 1; n < nilai.length && masih && !kurangGerak(); n++) { beri(nilai.slice(0, n)); if (n % 2) bunyi('ketik'); await bantu.jeda(28); }
         }
         beri(nilai);
         el.dispatchEvent(new Event('change', { bubbles: true }));
         await bantu.jeda(250);
       },
-      async ketuk(el) { if (!masih || berhenti || !terlihat(el)) return; p.riak(el); await jeda(160); if (masih && !berhenti) el.click(); }
+      async ketuk(el) { if (!masih || berhenti || !terlihat(el)) return; p.riak(el); bunyi('tekan'); await jeda(160); if (masih && !berhenti) el.click(); }
     };
     const aksi = l.aksi?.(bantu).then(f => { pulihkan = f; });
 
     p.el.onclick = event => {
       diamSejak = performance.now();
       const pilih = event.target.closest('[data-pilih]');
-      if (event.target.closest('.tur-tekan')) return jawab('tekan');
+      if (event.target.closest('.tur-tekan')) { bunyi('tekan'); return jawab('tekan'); }
       if (p.mengetik() && !l.pilihan) return p.selesaikanKetikan();   // ketukan pertama: tampilkan seluruh teks
-      if (pilih) { setelahTutup = l.pilihan?.[pilih.dataset.pilih]?.[1] || null; return jawab('lanjut'); }
+      if (pilih) { setelahTutup = l.pilihan?.[pilih.dataset.pilih]?.[1] || null; bunyi('lanjut'); return jawab('lanjut'); }
       if (l.pilihan) return;
-      if (!l.tekan) return jawab('lanjut');
+      if (!l.tekan) { bunyi('lanjut'); return jawab('lanjut'); }
       const [marah, teks] = OMELAN[Math.min(salah++, OMELAN.length - 1)];
       p.rasa(marah);
       p.tulis(teks);
       clearTimeout(redaOmelan);
-      redaOmelan = setTimeout(() => { p.rasa(rasa); p.tulis(l.teks, true); }, 2400);
+      redaOmelan = setTimeout(() => { p.rasa(rasa, false); p.tulis(l.teks, true); }, 2400);
     };
 
     const pantau = setInterval(() => {
@@ -339,7 +355,7 @@ export async function jalankanTutorial(nama, susun, { siapkan, bereskan, ulang =
       p.riak(elemen);
       p.sorot(null);
       p.dialog(false);
-      p.rasa('senang');
+      p.rasa('senang', false);
       elemen.click();
       await jeda(kurangGerak() ? 0 : 420);
     }
@@ -363,7 +379,8 @@ export async function jalankanTutorial(nama, susun, { siapkan, bereskan, ulang =
       p.tombol.innerHTML = '';
       p.el.querySelector('.tur-lewati').hidden = true;
       p.dialog(true);
-      p.rasa('sapa');
+      p.rasa('sapa', false);
+      bunyi('pamit');
       p.tulis(`Oke! Kalau butuh aku lagi, ${ulang}.`, true);
       await Promise.race([jeda(2800), new Promise(resolve => { p.el.onclick = resolve; })]);
     }

@@ -78,7 +78,7 @@ const privasi = () => `
 </dl>
 <p>Kata sandi disimpan dalam bentuk teracak (hash), jadi kami pun tidak bisa membacanya. Pengelola server secara teknis bisa membuka database untuk perawatan dan backup. Data tidak dijual.</p>
 <h2>Yang tersimpan di browsermu</h2>
-<p>Satu cookie supaya kamu tetap masuk, paling lama 30 hari, pilihan tema gelap atau terang, dan catatan bahwa tutorialnya sudah pernah kamu lihat.</p>
+<p>Satu cookie supaya kamu tetap masuk, paling lama 30 hari, pilihan tema gelap atau terang, catatan bahwa tutorialnya sudah pernah kamu lihat, dan pilihan suaranya.</p>
 <h2>Layanan lain yang ikut terlibat</h2>
 <p>Situs ini lewat jaringan Cloudflare dan memakai huruf dari Google Fonts. Keduanya menerima alamat IP-mu saat halaman dibuka.${window.dataLayer ? ' Google Analytics menghitung kunjungan dan memasang cookie-nya sendiri.' : ''}</p>
 <h2>Berapa lama disimpan</h2>

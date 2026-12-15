@@ -25,6 +25,7 @@ Catatan apa saja yang sudah dikerjakan, dari yang terbaru. Tambahkan bagian baru
 - Selama tutorial, halaman berisi data latihan (`public/src/features/latihan.js`) yang hanya hidup di memori browser. Permintaan yang mengubah data tidak pernah dikirim ke server, jadi database dan pengunjung lain tidak terpengaruh. Setelah selesai atau dilewati, data asli dimuat lagi.
 - Bisa dilewati kapan saja dan diulang dari Pengaturan. Orang yang datang dari tautan postingan atau profil tidak diganggu sampai mereka membuka Beranda.
 - Isi langkahnya di `public/src/features/tutorial.js` dan `tutorial-admin.js`, mesinnya di `pemandu.js`, emosi maskotnya di `public/src/features/maskot.js`. Mencobanya: `npm run tutorial`.
+- Efek suara (`public/src/features/suara.js`) dibuat langsung oleh browser tanpa berkas audio: suara bicara maskot, bunyi tiap emosi, tekan tombol, dan perayaan. Bisa dimatikan dari ikon speaker di dialog, dan pilihannya diingat. Resep dasarnya dari [ui-sound-design-skill](https://github.com/dannyjpwilliams/ui-sound-design-skill) (MIT).
 - "Sudah pernah dilihat" disimpan di browser, bukan di database.
 
 ### Tautan yang mudah dibaca dan pratinjau per tautan
