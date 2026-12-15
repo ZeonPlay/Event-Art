@@ -16,7 +16,8 @@
     "reset-sandi": "node --env-file-if-exists=.env scripts/reset-sandi.js",
     "worker": "node scripts/buat-worker.js",
     "backup": "node --env-file-if-exists=.env scripts/backup.js",
-    "online": "bash scripts/online.sh"
+    "online": "bash scripts/online.sh",
+    "tutorial": "bash scripts/tutorial.sh"
   },
   "dependencies": {
     "express": "^5.3.0",

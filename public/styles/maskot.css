@@ -1,0 +1,34 @@
+/* Maskot (features/maskot.js): badan dan tangan digerakkan JavaScript, simbol emosinya digerakkan di sini. */
+.maskot { position: absolute; top: 0; left: 0; width: var(--maskot, 180px); aspect-ratio: 1; pointer-events: none; will-change: transform; }
+.maskot svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.maskot [class^="mk-"] { animation: 1s ease-in-out infinite both; }
+.maskot .mk-hentak { animation: mk-hentak .5s cubic-bezier(.2, 1.6, .4, 1) both; }
+.maskot .mk-muncul { animation: mk-hentak .35s cubic-bezier(.2, 1.4, .4, 1) both; }
+.maskot .mk-kejut { animation: mk-kejut .6s ease-out both; }
+.maskot .mk-kelip { animation-name: mk-kelip; animation-duration: 1.2s; }
+.maskot .mk-apung { animation-name: mk-apung; animation-duration: 1.7s; }
+.maskot .mk-denyut { animation-name: mk-denyut; animation-duration: .5s; }
+.maskot .mk-sembur { animation-name: mk-sembur; animation-duration: .9s; animation-timing-function: ease-out; }
+.maskot .mk-goyang { animation-name: mk-goyang; animation-duration: 1.4s; }
+.maskot .mk-titik { animation-name: mk-titik; animation-duration: 1.1s; }
+.maskot .mk-percik, .maskot .mk-percik-kiri, .maskot .mk-percik-kanan { animation-name: mk-percik; animation-duration: .7s; animation-timing-function: ease-out; }
+.maskot .mk-awan { animation-name: mk-awan; animation-duration: 3s; }
+.maskot .mk-hujan { animation-name: mk-hujan; animation-duration: .8s; animation-timing-function: linear; }
+.maskot .mk-zzz { animation-name: mk-zzz; animation-duration: 2.7s; animation-timing-function: linear; }
+.maskot .mk-bara { animation-name: mk-bara; animation-duration: .45s; transform-origin: 0 20px; }
+.maskot .mk-ketuk { animation-name: mk-ketuk; animation-duration: .9s; }
+@keyframes mk-hentak { from { transform: translateY(26px) scale(0); opacity: 0; } }
+@keyframes mk-kejut { 0% { transform: scaleY(0); opacity: 0; } 35% { transform: translateY(-4px); opacity: 1; } 100% { transform: translateY(-16px); opacity: 0; } }
+@keyframes mk-kelip { 0%, 100% { transform: scale(.35) rotate(-20deg); opacity: .25; } 50% { transform: scale(1) rotate(12deg); opacity: 1; } }
+@keyframes mk-apung { 0% { transform: translateY(16px) scale(.3); opacity: 0; } 25% { transform: translate(4px, 4px); opacity: 1; } 70% { transform: translate(-4px, -14px) rotate(-8deg); opacity: 1; } 100% { transform: translate(3px, -28px) rotate(8deg); opacity: 0; } }
+@keyframes mk-denyut { 0%, 100% { transform: scale(.85); } 45% { transform: scale(1.18) rotate(6deg); } }
+@keyframes mk-sembur { 0% { transform: translateY(16px) scale(.2); opacity: 0; } 30% { opacity: 1; } 100% { transform: translateY(-24px) scale(1.15); opacity: 0; } }
+@keyframes mk-goyang { 0%, 100% { transform: rotate(-12deg); } 50% { transform: translateY(-6px) rotate(12deg); } }
+@keyframes mk-titik { 0%, 60%, 100% { transform: none; opacity: .4; } 30% { transform: translateY(-6px); opacity: 1; } }
+@keyframes mk-percik { 0% { transform: translateY(14px) scale(.3); opacity: 0; } 30% { opacity: 1; } 100% { transform: translateY(-24px); opacity: 0; } }
+@keyframes mk-awan { 0%, 100% { transform: translateX(-4px); } 50% { transform: translateX(4px); } }
+@keyframes mk-hujan { 0% { transform: translateY(-6px); opacity: 0; } 25% { opacity: 1; } 100% { transform: translateY(24px); opacity: 0; } }
+@keyframes mk-zzz { 0% { transform: scale(.3); opacity: 0; } 20% { opacity: 1; } 75% { opacity: 1; } 100% { transform: translate(30px, -46px) scale(1.5) rotate(14deg); opacity: 0; } }
+@keyframes mk-bara { 0%, 100% { transform: scale(1, .88) rotate(-3deg); } 50% { transform: scale(.92, 1.14) rotate(4deg); } }
+@keyframes mk-ketuk { 0%, 20% { transform: translateY(6px); opacity: 0; } 45% { opacity: 1; } 100% { transform: translateY(-8px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .maskot [class^="mk-"] { animation: none !important; } }

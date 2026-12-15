@@ -13,6 +13,7 @@ import { renderPengaturan, renderBlokir } from './features/pengaturan.js';
 import { navigate, handleRoute, kembali, syncWarnaBrowser } from './features/navigation.js';
 import { usernameProfil } from './core/alamat.js';
 import { openAuth, requireLogin, handleSessionError } from './features/auth.js';
+import { pasangTutorial } from './features/tutorial.js';
 
 // Jembatan untuk atribut onclick di HTML dan template: hanya fungsi yang benar-benar dipanggil dari sana.
 window.EventArt = {
@@ -305,6 +306,7 @@ async function initialise() {
   syncFeedTabs();
   handleRoute();
   await Promise.all([loadEvents(), renderPosts()]);
+  pasangTutorial();
 }
 
 initialise();

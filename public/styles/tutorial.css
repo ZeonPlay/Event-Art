@@ -1,0 +1,50 @@
+/* Tutorial yang dipandu maskot (features/tutorial.js). Di atas modal (60) dan toast (80). */
+.tur { position: fixed; inset: 0; z-index: 100; overflow: hidden; touch-action: none; overscroll-behavior: contain; user-select: none; -webkit-user-select: none; animation: tur-masuk .3s ease-out; transition: opacity .25s ease; }
+.tur.is-pergi { opacity: 0; pointer-events: none; }
+html:has(.tur) { overflow: hidden; }
+@keyframes tur-masuk { from { opacity: 0; } }
+
+/* Lubang terang: seluruh gelapnya adalah bayangan dari kotak ini, jadi isi kotaknya tidak tertutup apa pun. */
+.tur-lubang { position: absolute; top: 0; left: 0; box-shadow: 0 0 0 250vmax rgba(0, 0, 0, .7); pointer-events: none; }
+.tur-lubang::before, .tur-lubang::after { content: ""; position: absolute; inset: 0; border-radius: inherit; opacity: 0; }
+.tur-lubang::before { box-shadow: 0 0 0 2px #fff; transition: opacity .2s ease; }
+.tur-lubang.is-sorot::before { opacity: .55; }
+.tur-lubang.is-tekan::before { box-shadow: 0 0 0 3px #fff; opacity: 1; }
+.tur-lubang.is-tekan::after { border: 3px solid #fff; animation: tur-denyut 1.3s ease-out infinite; }
+@keyframes tur-denyut { 0% { inset: 0; opacity: .9; } 100% { inset: -16px; opacity: 0; } }
+.tur-tekan { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; border-radius: inherit; background: transparent; pointer-events: auto; touch-action: manipulation; }
+
+.tur .maskot { transition: width .35s ease; }
+
+.tur-dialog { position: absolute; top: 0; left: 0; width: min(560px, calc(100% - 24px)); padding: 24px 20px 14px; border-radius: 16px; background: #fff; color: #14181d; box-shadow: 0 16px 44px rgba(0, 0, 0, .35); opacity: 0; transition: transform .4s cubic-bezier(.2, .9, .3, 1), opacity .2s ease; }
+.tur-dialog.is-tampil { opacity: 1; }
+.tur-nama { position: absolute; top: -15px; left: 16px; padding: 3px 14px; border-radius: 99px; background: #c9401c; color: #fff; font-size: 14px; font-weight: 600; }
+.tur-lewati { position: absolute; top: 0; right: 6px; min-height: 40px; padding: 0 12px; border: 0; background: transparent; color: #4d5b67; font-size: 14px; font-weight: 500; }
+.tur-lewati:hover { color: #14181d; text-decoration: underline; text-underline-offset: 3px; }
+.tur-teks { min-height: 3.1em; margin: 10px 0 0; font-size: 16px; line-height: 1.55; overflow-wrap: anywhere; }
+.tur-sisa { visibility: hidden; }
+.tur-kaki { display: flex; align-items: center; gap: 16px; min-height: 44px; margin-top: 6px; }
+.tur-progres { flex: 1; height: 5px; overflow: hidden; border-radius: 9px; background: #e4e9ee; }
+.tur-progres i { display: block; height: 100%; border-radius: inherit; background: #1f5fd6; transform: scaleX(0); transform-origin: left; transition: transform .4s ease; }
+.tur-tombol { display: flex; gap: 8px; }
+.tur-tombol:empty { display: none; }
+.tur-tombol button { min-height: 44px; padding: 0 18px; border: 0; border-radius: 10px; background: #e8edf1; color: #14181d; font-size: 15px; font-weight: 600; touch-action: manipulation; }
+.tur-tombol button.is-utama { background: #1f5fd6; color: #fff; }
+.tur-tombol button:hover { filter: brightness(1.06); }
+.tur-dialog button:focus-visible { outline-color: #1f5fd6; }
+.tur:not(.is-papan) button:focus-visible { outline: 0; }
+
+.tur-riak { position: absolute; width: 56px; height: 56px; margin: -28px 0 0 -28px; border: 4px solid #ffd24d; border-radius: 50%; pointer-events: none; animation: tur-riak .55s ease-out both; }
+@keyframes tur-riak { from { transform: scale(.15); } to { transform: scale(1.5); opacity: 0; } }
+.tur-kertas { position: absolute; top: 0; left: 0; width: 10px; height: 14px; border-radius: 2px; pointer-events: none; }
+
+@media (max-height: 480px) {
+  .tur-dialog { padding: 18px 18px 8px; }
+  .tur-teks { min-height: 0; margin-top: 8px; padding-right: 60px; font-size: 15px; line-height: 1.4; }
+  .tur-kaki { margin-top: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tur, .tur-lubang.is-tekan::after, .tur-riak { animation: none; }
+  .tur-riak { display: none; }
+  .tur, .tur-dialog, .tur .maskot, .tur-progres i { transition: none; }
+}

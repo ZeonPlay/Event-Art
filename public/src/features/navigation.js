@@ -60,6 +60,7 @@ export function navigate(view, updateHistory = true, username = null, keepOrgani
   if (HALAMAN_INFO.includes(view)) renderInfo(view);
   if (diPengaturan) window.scrollTo({ top: 0, behavior: 'instant' });
   if (view === 'explore') { applySearch(); window.scrollTo({ top: 0, behavior: 'instant' }); }
+  document.dispatchEvent(new CustomEvent('eventart:halaman', { detail: view }));   // didengar tutorial.js
 }
 
 export function handleRoute() {
