@@ -79,7 +79,7 @@ server/
   kueri.js          potongan SQL bersama (postingan, acara)
   rute/             akun, postingan, acara, pendaftaran, admin, berkas
 database/           skema.sql, seed.sql
-scripts/            siapkan-db, super-admin, reset-sandi, data-contoh
+scripts/            siapkan-db, super-admin, reset-sandi, data-contoh, backup, online
 public/             frontend (index.html, admin/, src/, styles/, assets/ = ikon.svg + logo.svg)
 uploads/            berkas unggahan (dibuat otomatis, tidak masuk git)
 ```
@@ -108,11 +108,27 @@ Setelah situs online di domain sendiri:
 
 ## Online-kan dari laptop (gratis)
 
-Pakai Cloudflare Tunnel. Link tetap yang dibagikan ke orang lain: **https://zeonplay.github.io/Event-Art/**. Halaman itu (branch `gh-pages`) otomatis mengarah ke alamat tunnel yang sedang aktif.
+Alamat situs: **https://eventart.my.id**, disambungkan ke laptop lewat Cloudflare Tunnel bernama `eventart`. Persiapan sekali per laptop ada di awal `scripts/online.sh`.
 
 ```bash
 npm start          # terminal 1: server EventArt
-npm run online     # terminal 2: tunnel + perbarui link tetap
+npm run online     # terminal 2: sambungkan ke eventart.my.id
 ```
 
-Tekan Ctrl+C di terminal 2 untuk mematikan; link tetap berganti menjadi halaman "EventArt sedang offline". Di `.env`, isi `COOKIE_SECURE=1` dan `TRUST_PROXY=1`. Website hanya bisa dibuka selama laptop menyala dan kedua perintah itu berjalan.
+Tekan Ctrl+C di terminal 2 untuk mematikan. Di `.env`, isi `COOKIE_SECURE=1`, `TRUST_PROXY=1`, dan `SITE_URL=https://eventart.my.id`. Website hanya bisa dibuka selama laptop menyala dan kedua perintah itu berjalan.
+
+## Backup
+
+```bash
+npm run backup
+```
+
+Menyimpan database dan folder `uploads/` ke satu berkas di `~/Backup-EventArt/` (ubah lewat `BACKUP_DIR` di `.env`). Isinya data pribadi pengguna, jadi jangan dibagikan atau dimasukkan ke git. `.env` tidak ikut tersimpan.
+
+Memulihkan (**menimpa** isi database sekarang, jadi matikan server dan buat backup baru dulu):
+
+```bash
+mkdir pulih && tar -xzf ~/Backup-EventArt/eventart-TANGGAL.tar.gz -C pulih
+mariadb -u eventart -p eventart < pulih/eventart.sql
+cp -r pulih/uploads/. uploads/
+```
