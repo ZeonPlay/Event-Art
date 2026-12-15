@@ -284,4 +284,12 @@ try {
   toast(error.message);
 }
 await render();
-if (adalahAdmin() && !sesi.pengguna.wajib_ganti_sandi) pasangTutorialAdmin();
+if (adalahAdmin() && !sesi.pengguna.wajib_ganti_sandi) {
+  pasangTutorialAdmin(() => {
+    cariAkun = cariCalon = '';
+    antrean.verifikasi = antrean.laporan = 0;
+    antreanDimuat = false;
+    tabTampil = null;
+    return render();
+  });
+}

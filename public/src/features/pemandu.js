@@ -39,7 +39,7 @@ function tandaiLihat(nama) {
 const SISA = 6;             // jarak tepi sorotan dari elemennya
 const TEPI_LAYAR = 12;
 
-function buatPanggung(jumlah) {
+function buatPanggung() {
   const el = createElement('div', 'tur', `
     <div class="tur-lubang"><button class="tur-tekan" type="button" hidden></button></div>
     <section class="tur-dialog">
@@ -56,6 +56,11 @@ function buatPanggung(jumlah) {
   const terkunci = [...document.body.children].filter(n => !n.inert && n.id !== 'toast' && !['SCRIPT', 'NOSCRIPT'].includes(n.tagName));
   terkunci.forEach(n => { n.inert = true; });
   document.body.append(el);
+  // Dialog yang muncul di tengah tutorial (mis. konfirmasi) ikut dikunci.
+  const penjaga = new MutationObserver(daftar => daftar.forEach(({ addedNodes }) => addedNodes.forEach(n => {
+    if (n.nodeType === 1 && n !== el && !n.inert) { n.inert = true; terkunci.push(n); }
+  })));
+  penjaga.observe(document.body, { childList: true });
 
   const lubang = el.querySelector('.tur-lubang'), tekan = el.querySelector('.tur-tekan');
   const dialog = el.querySelector('.tur-dialog'), tombol = el.querySelector('.tur-tombol');
@@ -159,7 +164,7 @@ function buatPanggung(jumlah) {
       if (n < teks.length) ketik = setInterval(() => { n += 1; tampilkan(); if (n >= teks.length) clearInterval(ketik); }, 24);
     },
     dialog(tampil) { dialogTampil = tampil; dialog.classList.toggle('is-tampil', tampil); dialog.inert = !tampil; },
-    progres(ke) { el.querySelector('.tur-progres i').style.transform = `scaleX(${ke / jumlah})`; },
+    progres(ke, jumlah) { el.querySelector('.tur-progres i').style.transform = `scaleX(${ke / jumlah})`; },
     sorot(elemen, bisaTekan = false) {
       sasaran = elemen;
       hilangSejak = 0;
@@ -202,6 +207,7 @@ function buatPanggung(jumlah) {
       }
     },
     async tutup() {
+      penjaga.disconnect();
       terkunci.forEach(n => { n.inert = false; });
       clearInterval(ketik);
       el.classList.add('is-pergi');
@@ -225,15 +231,16 @@ const OMELAN = [
 /**
  * Jalankan tutorial. `susun` mengembalikan daftar langkahnya; `nama` dipakai untuk mencatat bahwa
  * tutorialnya sudah dilihat; `ulang` memberi tahu di mana tutorial ini bisa dibuka lagi.
+ * `siapkan` mengisi halaman dengan data latihan dan `bereskan` mengembalikan data asli; keduanya
+ * dijalankan di balik layar gelap.
  */
-export async function jalankanTutorial(nama, susun, ulang = 'buka Pengaturan lalu Ulangi tutorial') {
+export async function jalankanTutorial(nama, susun, { siapkan, bereskan, ulang = 'buka Pengaturan lalu Ulangi tutorial' } = {}) {
   if (berjalan) return;
   berjalan = true;
   tutupModalHalaman();
   // Penutupan modal membuang entri riwayatnya sesudah ini; tunggu dulu sebelum pindah halaman.
   await jeda(60);
-  const langkah = susun();
-  const p = buatPanggung(langkah.length);
+  const p = buatPanggung();
   let berhenti = false, jawab = null, setelahTutup = null;
 
   const lewati = () => { if (berhenti) return; berhenti = true; jawab?.('lewati'); };
@@ -277,7 +284,21 @@ export async function jalankanTutorial(nama, susun, ulang = 'buka Pengaturan lal
 
     const selesai = new Promise(resolve => { jawab = resolve; });
     const bantu = {
-      jeda: ms => jeda(kurangGerak() ? ms / 2 : ms),
+      /** Menunggu, tapi langsung lanjut kalau pengguna sudah pindah langkah. */
+      jeda: ms => Promise.race([jeda(kurangGerak() ? ms / 2 : ms), selesai]),
+      /** Isi formulir seperti diketik, sorotannya mengikuti. Kalau pengguna sudah lanjut, sisanya langsung terisi. */
+      async isi(pemilih, nilai) {
+        const el = cari(pemilih);
+        if (!el || berhenti) return;
+        if (masih) { elemen = el.closest('.field') || el; p.sorot(elemen); await bantu.jeda(450); }
+        const beri = isi => { if (el.type === 'checkbox') el.checked = isi; else el.value = isi; el.dispatchEvent(new Event('input', { bubbles: true })); };
+        if (el.matches('textarea, input:not([type]), input[type="text"]')) {
+          for (let n = 1; n < nilai.length && masih && !kurangGerak(); n++) { beri(nilai.slice(0, n)); await bantu.jeda(28); }
+        }
+        beri(nilai);
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+        await bantu.jeda(250);
+      },
       async ketuk(el) { if (!masih || berhenti || !terlihat(el)) return; p.riak(el); await jeda(160); if (masih && !berhenti) el.click(); }
     };
     const aksi = l.aksi?.(bantu).then(f => { pulihkan = f; });
@@ -325,10 +346,12 @@ export async function jalankanTutorial(nama, susun, ulang = 'buka Pengaturan lal
   }
 
   try {
+    await siapkan?.();
+    const langkah = susun();
     for (let i = 0; i < langkah.length && !berhenti; i++) {
       const l = langkah[i];
       if (l.kalau && !l.kalau()) continue;
-      p.progres(i + 1);
+      p.progres(i + 1, langkah.length);
       l.sebelum?.();
       await tampilkan(l);
     }
@@ -345,6 +368,16 @@ export async function jalankanTutorial(nama, susun, ulang = 'buka Pengaturan lal
       await Promise.race([jeda(2800), new Promise(resolve => { p.el.onclick = resolve; })]);
     }
   } finally {
+    if (bereskan) {
+      tutupModalHalaman();
+      // Dialog yang masih menunggu jawaban dibatalkan, supaya tidak tertinggal di layar.
+      semua('body > .modal-backdrop [data-cancel], body > .modal-backdrop [data-no]').forEach(n => n.click());
+      p.dialog(false);
+      p.sorot(null);
+      await jeda(60);
+      // Internet lambat: jangan menahan pengguna, sisanya dimuat dengan kerangka seperti biasa.
+      await Promise.race([bereskan(), jeda(1500)]).catch(() => {});
+    }
     window.removeEventListener('keydown', saatTombol, true);
     await p.tutup();
     berjalan = false;

@@ -15,7 +15,20 @@ let penanganSesi = null;
 /** Dipanggil saat server menjawab "belum masuk", "wajib ganti sandi", atau "nonaktif". */
 export function aturPenanganSesi(fungsi) { penanganSesi = fungsi; }
 
+/*
+ * Selama tutorial, permintaan dijawab data latihan (features/latihan.js), bukan server.
+ * `fungsi` mengembalikan jawabannya, atau undefined untuk data yang boleh dibaca dari server.
+ */
+let latihan = null;
+export function aturLatihan(fungsi) { latihan = fungsi; }
+
 export async function api(path, { method = 'GET', body } = {}) {
+  if (latihan) {
+    const jawaban = await latihan(method, path, body);
+    if (jawaban !== undefined) return jawaban;
+    // Pengaman: apa pun yang mengubah data tidak pernah sampai ke server selama tutorial.
+    if (method !== 'GET') throw new ApiError(0, 'Ini cuma latihan, jadi tidak disimpan');
+  }
   const opsi = { method, headers: {}, credentials: 'same-origin' };
   if (method !== 'GET') {
     opsi.headers['Content-Type'] = 'application/json';

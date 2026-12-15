@@ -19,9 +19,10 @@ Catatan apa saja yang sudah dikerjakan, dari yang terbaru. Tambahkan bagian baru
 ## 15 Desember 2026
 
 ### Tutorial yang dipandu maskot
-- Saat pertama kali membuka Beranda, maskot EventArt (ikon situs dengan dua tangan bulat, tanpa wajah) mengajak keliling: Beranda, Jelajahi, detail acara, cara bayar QRIS, Tiket, dan Profil. Layar digelapkan kecuali bagian yang dibahas, dan di langkah "tekan" hanya tombol yang ditunjuk yang bisa ditekan.
-- Penyelenggara mendapat tutorial kedua saat pertama kali membuka Acaraku.
-- Admin mendapat tutorial saat pertama kali membuka Area admin: Verifikasi, Laporan, Akun, Log moderasi, dan (khusus Super Admin) menu Admin. Tombol tindakan hanya disorot, tidak bisa tertekan.
+- Saat pertama kali membuka Beranda, maskot EventArt (ikon situs dengan dua tangan bulat, tanpa wajah) mengajak mencoba langsung: menyukai postingan, mendaftar lomba, membayar dengan QRIS contoh, menerima tiket, sampai cek-in. Layar digelapkan kecuali bagian yang dibahas, dan di langkah "tekan" hanya tombol yang ditunjuk yang bisa ditekan.
+- Penyelenggara mendapat tutorial kedua saat pertama kali membuka Acaraku: menyetujui pendaftar, cek-in dengan kode tiket, dan menerbitkan acara.
+- Admin mendapat tutorial saat pertama kali membuka Area admin: menyetujui pengajuan, menyembunyikan postingan penipu, menonaktifkan akunnya, lalu melihat semuanya tercatat di Log moderasi. Super Admin juga dikenalkan ke menu Admin.
+- Selama tutorial, halaman berisi data latihan (`public/src/features/latihan.js`) yang hanya hidup di memori browser. Permintaan yang mengubah data tidak pernah dikirim ke server, jadi database dan pengunjung lain tidak terpengaruh. Setelah selesai atau dilewati, data asli dimuat lagi.
 - Bisa dilewati kapan saja dan diulang dari Pengaturan. Orang yang datang dari tautan postingan atau profil tidak diganggu sampai mereka membuka Beranda.
 - Isi langkahnya di `public/src/features/tutorial.js` dan `tutorial-admin.js`, mesinnya di `pemandu.js`, emosi maskotnya di `public/src/features/maskot.js`. Mencobanya: `npm run tutorial`.
 - "Sudah pernah dilihat" disimpan di browser, bukan di database.

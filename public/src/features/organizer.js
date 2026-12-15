@@ -307,6 +307,14 @@ export async function renderOrganizer() {
   }
 }
 
+/** Buang acara yang sedang tampil (data latihan tutorial) dan kembali ke daftar. */
+export function lupakanAcaraku() {
+  myEvents = [];
+  manageData = pemilikDaftar = null;
+  if (manageId) { setOrganizerRoute(null); syncAlamat(false); }
+  delete document.getElementById('organizerRoot')?.dataset.tampil;
+}
+
 const selectedEvent = () => myEvents.find(item => item.id === manageId) || null;
 
 /* ---------- Cek-in ---------- */

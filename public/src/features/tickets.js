@@ -23,14 +23,14 @@ const statusHtml = item => {
   return `<span class="tk-status ${tone}">${escapeHtml(label)}</span>`;
 };
 
-const qrSrc = kode => `/api/tiket/${encodeURIComponent(kode)}/qr.svg`;
-const qrImg = kode => `<img class="qr" src="${qrSrc(kode)}" alt="QR tiket ${escapeHtml(kode)}">`;
+const qrSrc = tiket => tiket.qr || `/api/tiket/${encodeURIComponent(tiket.kode)}/qr.svg`;   // tiket.qr: hanya tiket latihan di tutorial
+const qrImg = tiket => `<img class="qr" src="${qrSrc(tiket)}" alt="QR tiket ${escapeHtml(tiket.kode)}">`;
 
 /** QR yang bisa diketuk untuk diperbesar. Di dalam tombol tiket dipakai span (tombol tidak boleh bersarang). */
 function qrZoomable(item, tag = 'button') {
   const dead = item.tiket.status !== 'valid' ? ' is-dead' : '';
   const attrs = tag === 'button' ? 'type="button"' : 'role="button" tabindex="-1"';
-  return `<${tag} ${attrs} class="tk-qrwrap${dead}" data-tk="zoom" data-id="${item.id}" aria-label="Perbesar QR tiket">${qrImg(item.tiket.kode)}<span class="tk-zoom-hint">${icon('zoom-in', 'material-icon')}</span></${tag}>`;
+  return `<${tag} ${attrs} class="tk-qrwrap${dead}" data-tk="zoom" data-id="${item.id}" aria-label="Perbesar QR tiket">${qrImg(item.tiket)}<span class="tk-zoom-hint">${icon('zoom-in', 'material-icon')}</span></${tag}>`;
 }
 
 function stubHtml(item) {
@@ -39,6 +39,13 @@ function stubHtml(item) {
 }
 
 let items = [];
+
+/** Buang tiket yang sedang tampil (data latihan tutorial). */
+export function lupakanTiket() {
+  items = [];
+  document.querySelector('[data-view-panel="tickets"] .ticket-isi')?.remove();
+  ['ticketModal', 'qrZoom'].forEach(id => document.getElementById(id)?.remove());
+}
 
 export async function renderTickets() {
   const panel = document.querySelector('[data-view-panel="tickets"]');
@@ -123,7 +130,7 @@ function openQrZoom(item) {
     <div class="qr-zoom-card${dead ? ' is-dead' : ''}">
       <strong>${escapeHtml(item.acara.judul)}</strong>
       <span>${escapeHtml(item.nama_tampil)} · ${escapeHtml(item.jenis)}</span>
-      <span class="qr-zoom-qr"><img src="${qrSrc(item.tiket.kode)}" alt="QR tiket ${escapeHtml(item.tiket.kode)}"></span>
+      <span class="qr-zoom-qr"><img src="${qrSrc(item.tiket)}" alt="QR tiket ${escapeHtml(item.tiket.kode)}"></span>
       <code>${escapeHtml(item.tiket.kode)}</code>
       ${dead ? `<em>${item.tiket.status === 'hangus' ? 'Tiket hangus' : 'Tiket sudah dipakai'}</em>` : ''}
     </div>

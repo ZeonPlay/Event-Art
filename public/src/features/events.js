@@ -37,6 +37,9 @@ export async function loadEvents() {
   renderEvents();
 }
 
+/** Buang daftar yang sedang tampil (data latihan tutorial), supaya tidak tersisa walau muat ulangnya gagal. */
+export function lupakanAcara() { acaraList = []; acaraDimuat = false; }
+
 const posterClass = acara => `poster-${escapeHtml(acara.kategori.kode)}`;
 const tempatLengkap = acara => [acara.tempat, acara.kota].filter(Boolean).join(', ');
 
