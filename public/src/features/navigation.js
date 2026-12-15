@@ -4,7 +4,7 @@ import { resetPostDetail, openPost, renderPosts } from './feed.js';
 import { renderOrganizer, stopScan, setOrganizerRoute } from './organizer.js';
 import { renderTickets } from './tickets.js';
 import { currentMode } from '../core/store.js';
-import { IKON, simpanGulir } from '../core/dom.js';
+import { IKON, simpanGulir, tambahRiwayat, tutupModalHalaman } from '../core/dom.js';
 
 const JUDUL_BERANDA = 'EventArt — Acara kreatif, lomba, dan tiket QR';
 
@@ -17,6 +17,7 @@ const pageTitles = {
 export function navigate(view, updateHistory = true, username = null, keepOrganizer = false) {
   if (!allowedViews.includes(view)) view = 'home';
   if (view === 'organizer' && currentMode() !== 'penyelenggara') view = 'home';
+  tutupModalHalaman();
   // Sudah di Beranda lalu menekan logo/Beranda lagi: gulung ke atas dan muat postingan terbaru.
   const diBeranda = !document.querySelector('[data-view-panel="home"]')?.hidden;
   if (view === 'home' && diBeranda && updateHistory) {
@@ -34,7 +35,7 @@ export function navigate(view, updateHistory = true, username = null, keepOrgani
     item.classList.toggle('active', item.dataset.nav === view && !username);
   });
   const hash = username ? `#/u/${username}` : `#/${view}`;
-  if (updateHistory && location.hash !== hash) history.pushState({ view }, '', hash);
+  if (updateHistory && location.hash !== hash) tambahRiwayat({ view }, hash);
   // Beranda memakai judul lengkap yang sama dengan <title> di index.html (untuk mesin pencari).
   document.title = view === 'home' && !username ? JUDUL_BERANDA : `EventArt — ${username ? '@' + username : pageTitles[view]}`;
   if (view === 'profile') { setViewedProfile(username); renderProfile(); }

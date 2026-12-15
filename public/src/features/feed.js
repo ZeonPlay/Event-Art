@@ -1,17 +1,16 @@
 /** Beranda, kartu postingan, detail postingan, komentar, suka, simpan, ikuti, blokir, laporan. */
 import { api, kirim, hapus } from '../core/api.js';
 import { sesi, adalahSaya, adalahAdmin } from '../core/store.js';
-import { escapeHtml, icon, lencana, actionIcon, createElement, toast, askReason, confirmDialog, mediaStyle, avatarHtml, tutupDenganKembali, skalaLayar, semburkan, gulirAngka, simpanGulir } from '../core/dom.js';
+import { escapeHtml, icon, lencana, actionIcon, createElement, toast, askReason, confirmDialog, mediaStyle, avatarHtml, tutupDenganKembali, skalaLayar, semburkan, gulirAngka, simpanGulir, tambahRiwayat, tutupModalHalaman } from '../core/dom.js';
 import { relatif } from '../core/waktu.js';
 import { inlineEventCard } from './events.js';
 import { requireLogin } from './auth.js';
+import { stopScan } from './organizer.js';
 
 const TAB_API = { 'for-you': 'untukmu', latest: 'terbaru', following: 'mengikuti' };
 // Tab terakhir disimpan per tab browser, supaya tetap sama setelah refresh.
 let activeFeedTab = (() => { try { const t = sessionStorage.getItem('eventart-tab-beranda'); return TAB_API[t] ? t : 'for-you'; } catch { return 'for-you'; } })();
 let feedQuery = '';
-let feedPage = 0;
-let feedMore = false;
 let feedRequest = 0;
 
 let detailId = null;
@@ -149,7 +148,7 @@ async function blockAccount(post) {
   } catch (error) { return toast(error.message); }
   toast('Akun diblokir. Buka lagi lewat Profil.');
   if (detailId) window.EventArt.navigate('home');
-  else window.EventArt.refresh();
+  window.EventArt.refresh();   // Beranda juga dimuat ulang, supaya postingan akun itu ikut hilang
 }
 
 const labelSuka = n => n ? n.toLocaleString('id-ID') : '';   // 0 suka = tanpa angka
@@ -245,10 +244,31 @@ function redecorateAll() {
 
 /* ---------- Beranda ---------- */
 
+/**
+ * Parameter untuk halaman berikutnya: id yang sudah tampil di `wadah`, supaya server melewatinya
+ * dan tidak ada postingan yang berulang atau terlewat. Hanya 400 id terakhir yang dikirim
+ * (alamat tidak boleh terlalu panjang); selebihnya dilewati dengan nomor halaman.
+ */
+export function paramLanjut(wadah) {
+  const id = [...new Set([...wadah.querySelectorAll('[data-post-id]')].map(el => el.dataset.postId))];
+  const dikirim = id.slice(-400);
+  return { halaman: Math.floor((id.length - dikirim.length) / 20), sudah: dikirim.join(',') };
+}
+
+/** Tombol "Muat lebih banyak". `muat` melempar error kalau gagal; tombolnya lalu bisa ditekan lagi. */
+export function tombolLagi(muat) {
+  const tombol = createElement('button', 'button-secondary feed-more', 'Muat lebih banyak');
+  tombol.type = 'button';
+  tombol.addEventListener('click', async () => {
+    tombol.disabled = true;
+    try { await muat(tombol); } finally { tombol.disabled = false; }
+  });
+  return tombol;
+}
+
 export async function renderPosts({ append = false } = {}) {
   const feedRoot = document.getElementById('homePostPreview');
   if (!feedRoot) return;
-  if (!append) feedPage = 0;
   const request = ++feedRequest;
   const empty = document.getElementById('feedEmpty');
 
@@ -259,7 +279,7 @@ export async function renderPosts({ append = false } = {}) {
   }
   let data;
   try {
-    const params = new URLSearchParams({ tab: TAB_API[activeFeedTab], halaman: feedPage });
+    const params = new URLSearchParams({ tab: TAB_API[activeFeedTab], ...(append && paramLanjut(feedRoot)) });
     if (feedQuery) params.set('q', feedQuery);
     data = await api('/postingan?' + params);
   } catch (error) {
@@ -268,19 +288,13 @@ export async function renderPosts({ append = false } = {}) {
   }
   if (request !== feedRequest) return;   // ada permintaan yang lebih baru
   rememberPosts(data.postingan);
-  feedMore = data.ada_lagi;
 
   const html = data.postingan.map(postCard).join('');
   if (append) feedRoot.querySelector('.feed-more')?.remove();
   if (append) feedRoot.insertAdjacentHTML('beforeend', html);
   else feedRoot.innerHTML = html;
   feedRoot.querySelectorAll('.post:not(:has(.s-bar))').forEach(decoratePost);
-  if (feedMore) {
-    const more = createElement('button', 'button-secondary feed-more', 'Muat lebih banyak');
-    more.type = 'button';
-    more.addEventListener('click', () => { feedPage += 1; renderPosts({ append: true }); });
-    feedRoot.append(more);
-  }
+  if (data.ada_lagi) feedRoot.append(tombolLagi(() => renderPosts({ append: true })));
   if (empty) {
     empty.hidden = !!feedRoot.querySelector('.post');
     empty.textContent = feedQuery ? 'Tidak ada postingan yang cocok dengan pencarian ini.'
@@ -352,10 +366,12 @@ export function openPost(id, push = true) {
     sorotId = null;
   }
   detailId = id;
+  tutupModalHalaman();
+  stopScan();
   if (push) simpanGulir();   // sebelum halaman berganti, selagi posisi gulir masih utuh
   showPanel('post');
   document.querySelectorAll('[data-nav]').forEach(item => item.classList.remove('active'));
-  if (push && location.hash !== '#/post/' + id) history.pushState({}, '', '#/post/' + id);
+  if (push && location.hash !== '#/post/' + id) tambahRiwayat({}, '#/post/' + id);
   document.title = 'EventArt — Postingan';
   // Langsung ke atas tanpa animasi (html memakai scroll-behavior: smooth).
   window.scrollTo({ top: 0, behavior: 'instant' });
@@ -483,7 +499,7 @@ function buildDetail(box, id) {
   form.addEventListener('submit', event => {
     event.preventDefault();
     const text = input.value.trim();
-    if (text) addComment(text, null).then(ok => { if (ok) input.value = ''; });
+    if (text) addComment(text, null, form).then(ok => { if (ok) input.value = ''; });
   });
   detailBuiltFor = id;
   const cached = postIndex.get(id);
@@ -503,12 +519,28 @@ function showDetailPost(box, post) {
   if (media) media.parentElement.onclick = event => { event.stopPropagation(); openLightbox(media.currentSrc || media.src, media.alt); };
 }
 
-async function addComment(text, parentId) {
-  if (!requireLogin('Masuk dulu untuk berkomentar.')) return false;
+let mengirimKomentar = false;
+
+/** Kirim komentar. `wadah` (formulir atau kolom balasan) dikunci sampai selesai, supaya tidak terkirim dua kali. */
+async function addComment(text, parentId, wadah) {
+  if (mengirimKomentar || !requireLogin('Masuk dulu untuk berkomentar.')) return false;
+  const id = detailId;
+  const kunci = nyala => {
+    mengirimKomentar = nyala;
+    wadah.querySelectorAll('button').forEach(tombol => { tombol.disabled = nyala; });
+    wadah.querySelectorAll('input').forEach(input => { input.readOnly = nyala; });
+  };
   let hasil;
+  kunci(true);
   try {
-    hasil = await kirim(`/postingan/${detailId}/komentar`, { isi: text, induk_id: parentId });
-  } catch (error) { toast(error.message); return false; }
+    hasil = await kirim(`/postingan/${id}/komentar`, { isi: text, induk_id: parentId });
+  } catch (error) {
+    toast(error.message);
+    return false;
+  } finally {
+    kunci(false);
+  }
+  if (id !== detailId) return true;   // sudah pindah ke postingan lain: jangan sentuh draf di sana
   if (parentId) { replyOpen = null; replyDraft = ''; } else mainDraft = '';
   sorotId = hasil?.id ?? null;
   await renderDetail();
@@ -524,8 +556,19 @@ export async function renderDetail() {
   try {
     data = await api('/postingan/' + id);
   } catch (error) {
+    if (id !== detailId) return;
     toast(error.message);
-    return window.EventArt.navigate('home');
+    // Hanya pergi kalau postingannya memang tidak ada. Kalau koneksi putus, tetap di sini supaya draf komentar tidak hilang.
+    if (error.status === 404) return window.EventArt.navigate('home');
+    const info = box.querySelector('#cList .c-empty');
+    if (info) {
+      info.textContent = 'Komentar belum bisa dimuat. ';
+      const ulang = createElement('button', 'profile-link', 'Coba lagi');
+      ulang.type = 'button';
+      ulang.addEventListener('click', () => { info.textContent = 'Memuat komentar…'; renderDetail(); });
+      info.append(ulang);
+    }
+    return;
   }
   if (id !== detailId) return;
   rememberPosts([data.postingan]);
@@ -606,7 +649,9 @@ function renderComments(list, comments, post) {
     if (sorotId === comment.id) row.classList.add('is-flash');
     row.querySelector('[data-jump]')?.addEventListener('click', () => lompatKe(Number(parent.id)));
     row.querySelector('.c-like').addEventListener('click', async () => {
-      if (!requireLogin()) return;
+      const kunci = `komentar:${comment.id}`;
+      if (!requireLogin() || sedangDiproses.has(kunci)) return;
+      sedangDiproses.add(kunci);
       const on = comment.disukai;
       // Langsung perbarui tampilan, baru kirim ke server.
       comment.disukai = !on;
@@ -622,6 +667,8 @@ function renderComments(list, comments, post) {
         rerender();
         gulirAngka(list.querySelector(`[data-cid="${comment.id}"] .c-like span`), comment.jumlah_suka + (on ? -1 : 1), comment.jumlah_suka, labelSuka(comment.jumlah_suka));
         toast(error.message);
+      } finally {
+        sedangDiproses.delete(kunci);
       }
     });
     row.querySelector('.c-delete')?.addEventListener('click', () => hapusKomentar(comment, threadSize));
@@ -643,7 +690,7 @@ function renderComments(list, comments, post) {
     const replyInput = node.querySelector('input');
     const send = () => {
       const text = replyInput.value.trim();
-      if (text) addComment(text, comment.id);
+      if (text) addComment(text, comment.id, node);
     };
     const close = () => { replyOpen = null; replyDraft = ''; rerender(); };
     replyInput.value = replyDraft;

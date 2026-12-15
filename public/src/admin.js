@@ -101,7 +101,7 @@ async function laporanHtml() {
     const siapa = l.postingan_dihapus ? 'Postingan sudah dihapus' : `${escapeHtml(l.penulis_nama)} <span class="adm-meta">@${escapeHtml(l.penulis_username)}</span>`;
     const kutipan = l.postingan_dihapus
       ? '<div class="adm-quote"><p class="adm-meta">Isi postingan sudah tidak ada. Laporan ini disimpan sebagai riwayat.</p></div>'
-      : `<div class="adm-quote"><p class="adm-case-text">${escapeHtml(l.cuplikan)}</p><a href="../#/post/${l.postingan_id}" target="_blank" rel="noopener">Buka postingan ${ikon('buka')}</a></div>`;
+      : `<div class="adm-quote"><p class="adm-case-text">${escapeHtml(l.cuplikan)}</p>${l.gambar ? `<img class="adm-quote-foto" src="${escapeHtml(l.gambar)}" alt="Foto di postingan yang dilaporkan" loading="lazy">` : ''}<a href="../#/post/${l.postingan_id}" target="_blank" rel="noopener">Buka postingan ${ikon('buka')}</a></div>`;
     return `<article class="adm-case no-side">
     <div class="adm-case-main">
       <div class="adm-case-head"><div><strong>${siapa}</strong><span class="adm-meta">Dilaporkan @${escapeHtml(l.pelapor)} · ${tanggalJam(l.dibuat_pada)}</span></div>${st}</div>
@@ -191,7 +191,10 @@ const TABS = {
 const gerbang = (judul, teks, aksi) =>
   `<div class="adm"><main class="adm-gate" style="grid-column:1/-1"><div class="adm-gate-card"><h1>${judul}</h1><p>${teks}</p>${aksi}</div></main></div>`;
 
+let permintaan = 0;   // hanya jawaban permintaan terakhir yang digambar
+
 async function render() {
+  const nomor = ++permintaan;
   if (!sesi.pengguna) {
     root.innerHTML = gerbang('Area admin', 'Khusus admin EventArt. Masuk dengan akun admin untuk meninjau pengajuan dan laporan.', '<button type="button" class="button-primary" data-action="masuk">Masuk</button>');
     return;
@@ -203,6 +206,7 @@ async function render() {
   if (sesi.pengguna.wajib_ganti_sandi) return openGantiSandi(true);
   if (tab === 'admin' && sesi.pengguna.peran !== 'super_admin') tab = 'verifikasi';
   if (!antreanDimuat) await muatAntrean();
+  if (nomor !== permintaan) return;
   const nav = Object.entries(TABS)
     .filter(([key]) => key !== 'admin' || sesi.pengguna.peran === 'super_admin')
     .map(([key, [label, , , pendek]]) => `<button type="button" class="nav-item${tab === key ? ' active' : ''}" data-action="tab" data-id="${key}"${tab === key ? ' aria-current="page"' : ''}>${ikon(key)}<span>${label}</span>${pendek ? `<span class="adm-nav-pendek" aria-hidden="true">${pendek}</span>` : ''}${antrean[key] ? `<small class="adm-count" aria-label="${antrean[key]} belum ditangani">${antrean[key]}</small>` : ''}</button>`).join('');
@@ -212,6 +216,7 @@ async function render() {
   } catch (error) {
     isi = { sub: '', html: kosong(escapeHtml(error.message)) };
   }
+  if (nomor !== permintaan) return;   // sudah pindah tab selagi menunggu
   const keluar = `<a class="nav-item" href="../">${ikon('kembali')}<span>Kembali ke EventArt</span></a><button type="button" class="nav-item" data-action="keluar">${ikon('keluar')}<span>Keluar</span></button>`;
   root.innerHTML = `<div class="adm">
     <aside class="adm-side">

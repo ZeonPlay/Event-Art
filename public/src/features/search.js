@@ -27,7 +27,9 @@ export function applySearch() {
   }
   const count = document.getElementById('exploreCount');
   if (count) count.textContent = visibleEvents ? `${visibleEvents} acara` : '';
-  setFeedQuery(query);
+  // Beranda ikut difilter hanya kalau kolom cari di sampingnya terlihat (PC). Di HP, teks di Jelajahi
+  // tidak boleh diam-diam menyaring Beranda yang tidak punya kolom cari.
+  setFeedQuery(searchInput?.getClientRects().length ? query : '');
 }
 
 export function setActiveFilter(filter) {

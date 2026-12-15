@@ -2,7 +2,7 @@
 import { api, ubah, kirim, hapus } from '../core/api.js';
 import { sesi, ROLE_LABEL, avatarClass, adalahSaya } from '../core/store.js';
 import { escapeHtml, icon, lencana, createElement, openModal, closeModal, toast, confirmDialog, isiAvatar, warnaiSampul } from '../core/dom.js';
-import { postCard, decoratePost, rememberPosts, openPost, openLightbox, setelTombolIkuti } from './feed.js';
+import { postCard, decoratePost, rememberPosts, openPost, openLightbox, setelTombolIkuti, paramLanjut, tombolLagi } from './feed.js';
 import { aturFoto } from './atur-foto.js';
 import { bukaDaftarMengikuti } from './mengikuti.js';
 import { requireLogin, logout, openGantiSandi } from './auth.js';
@@ -34,11 +34,36 @@ function profileEmpty(iconName, title, description) {
 }
 
 function appendPosts(container, posts, className) {
-  rememberPosts(posts);
   const list = createElement('div', className);
-  list.innerHTML = posts.map(postCard).join('');
-  list.querySelectorAll('.post').forEach(decoratePost);
+  tambahPosts(list, posts);
   container.append(list);
+}
+
+/** Tambahkan kartu postingan ke ujung `list`. */
+function tambahPosts(list, posts) {
+  rememberPosts(posts);
+  list.insertAdjacentHTML('beforeend', posts.map(postCard).join(''));
+  list.querySelectorAll('.post:not(:has(.s-bar))').forEach(decoratePost);
+}
+
+/** Tambahkan foto ke ujung kisi media. */
+function tambahMedia(grid, posts) {
+  posts.forEach(post => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'profile-media-item';
+    button.dataset.postId = post.id;
+    button.setAttribute('aria-label', 'Buka postingan: ' + String(post.isi || '').slice(0, 70));
+    const image = document.createElement('img');
+    image.src = post.gambar;
+    image.alt = 'Media postingan';
+    image.decoding = 'async';
+    const label = document.createElement('span');
+    label.textContent = 'Buka postingan';
+    button.append(image, label);
+    button.addEventListener('click', () => openPost(post.id));
+    grid.append(button);
+  });
 }
 
 /**
@@ -60,21 +85,36 @@ async function renderProfileContent() {
   const tersimpan = isiTab.get(kunci);
   if (tersimpan && content.firstChild !== tersimpan.node) content.replaceChildren(tersimpan.node);
 
-  let posts;
+  const ambil = lanjut => {
+    const params = new URLSearchParams({ tab, ...lanjut });
+    return api((tab === 'saved' ? '/saya/simpanan?' : `/pengguna/${encodeURIComponent(username)}/postingan?`) + params);
+  };
+  let data;
   try {
-    posts = tab === 'saved'
-      ? (await api('/saya/simpanan')).postingan
-      : (await api(`/pengguna/${encodeURIComponent(username)}/postingan?tab=${tab}`)).postingan;
+    data = await ambil();
   } catch (error) {
     return toast(error.message);
   }
+  const posts = data.postingan;
   if (tab !== activeProfileTab || username !== profileData?.username) return;
-  const tanda = JSON.stringify(posts);
+  const tanda = JSON.stringify(data);
   if (tersimpan?.tanda === tanda) {
     if (tab !== 'media') rememberPosts(posts);
     return;
   }
   const node = isiTabBaru(tab, posts, own);
+  const pasangLagi = adaLagi => {
+    if (adaLagi) node.append(tombolLagi(async tombol => {
+      try {
+        const berikut = await ambil(paramLanjut(node));
+        if (tab === 'media') tambahMedia(node.querySelector('.profile-media-grid'), berikut.postingan);
+        else tambahPosts(node.firstElementChild, berikut.postingan);
+        tombol.remove();
+        pasangLagi(berikut.ada_lagi);
+      } catch (error) { toast(error.message); }
+    }));
+  };
+  pasangLagi(data.ada_lagi);
   isiTab.set(kunci, { tanda, node });
   content.replaceChildren(node);
 }
@@ -94,21 +134,7 @@ function isiTabBaru(tab, posts, own) {
       return wadah;
     }
     const grid = createElement('div', 'profile-media-grid');
-    posts.forEach(post => {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'profile-media-item';
-      button.setAttribute('aria-label', 'Buka postingan: ' + String(post.isi || '').slice(0, 70));
-      const image = document.createElement('img');
-      image.src = post.gambar;
-      image.alt = 'Media postingan';
-      image.decoding = 'async';
-      const label = document.createElement('span');
-      label.textContent = 'Buka postingan';
-      button.append(image, label);
-      button.addEventListener('click', () => openPost(post.id));
-      grid.append(button);
-    });
+    tambahMedia(grid, posts);
     wadah.append(grid);
     return wadah;
   }
@@ -157,7 +183,7 @@ async function onProfileAction(event) {
   } catch (error) {
     return toast(error.message);
   }
-  renderProfile();
+  window.EventArt.refresh();   // profil ini, Beranda, dan daftar acara ikut berubah
 }
 
 /** Sama seperti tombol Ikuti di postingan: langsung berubah, angka pengikut ikut naik/turun, dibatalkan kalau gagal. */
@@ -183,7 +209,10 @@ async function ikutiProfil(p, tombol) {
   }
 }
 
+let permintaanProfil = 0;   // hanya jawaban permintaan terakhir yang dipakai
+
 export async function renderProfile() {
+  const permintaan = ++permintaanProfil;
   const own = !viewedUsername;
   const root = document.querySelector('[data-view-panel="profile"]');
   if (!root) return;
@@ -213,9 +242,11 @@ export async function renderProfile() {
   try {
     p = (await api('/pengguna/' + encodeURIComponent(username))).pengguna;
   } catch (error) {
+    if (permintaan !== permintaanProfil) return;
     toast(error.message);
     return window.EventArt.navigate('home');
   }
+  if (permintaan !== permintaanProfil) return;   // sudah membuka profil lain
   profileData = p;
 
   document.getElementById('profileName').textContent = p.nama;
@@ -261,12 +292,12 @@ export async function renderProfile() {
 
   const footer = root.querySelector('.profile-footer-action');
   footer.hidden = !own;
-  if (own) await renderOwnExtras(footer);
+  if (own) await renderOwnExtras(footer, () => permintaan === permintaanProfil);
   else document.getElementById('profileExtras').innerHTML = '';
-  renderProfileContent();
+  if (permintaan === permintaanProfil) renderProfileContent();
 }
 
-async function renderOwnExtras(footer) {
+async function renderOwnExtras(footer, masihBerlaku) {
   const box = document.getElementById('profileExtras');
   box.innerHTML = '';
   const links = [];
@@ -287,7 +318,7 @@ async function renderOwnExtras(footer) {
 
   let akun = [];
   try { akun = (await api('/saya/blokir')).akun; } catch { /* abaikan */ }
-  if (!akun.length) return;
+  if (!akun.length || !masihBerlaku()) return;
   const section = createElement('section', 'profile-account-section', '<h3>Akun yang diblokir</h3><p class="muted">Postingan dan komentar akun ini tidak ditampilkan untukmu.</p>');
   akun.forEach(item => {
     const button = createElement('button', 'row-btn', `Buka blokir ${escapeHtml(item.nama)} (@${escapeHtml(item.username)})`);
@@ -296,7 +327,7 @@ async function renderOwnExtras(footer) {
       try {
         await hapus(`/pengguna/${item.id}/blokir`);
         toast('Blokir akun dibatalkan');
-        renderProfile();
+        window.EventArt.refresh();
       } catch (error) { toast(error.message); }
     });
     section.append(button);

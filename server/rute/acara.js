@@ -2,15 +2,18 @@
 import { Router } from 'express';
 import { query, satu, transaksi } from '../db.js';
 import { galat, teks, idDari } from '../galat.js';
-import { wajibLogin, wajibPeran } from '../auth.js';
-import { simpanDataUrl, urlBerkas } from '../berkas.js';
-import { KOLOM_ACARA, GABUNG_ACARA, petaAcara } from '../kueri.js';
+import { wajibLogin, wajibPeran, adalahAdmin } from '../auth.js';
+import { denganBerkas, hapusBerkas, urlBerkas } from '../berkas.js';
+import { KOLOM_ACARA, GABUNG_ACARA, petaAcara, syaratAcara } from '../kueri.js';
 import {
   lokalKeUtc, SQL_TERISI, SQL_STATUS_TIKET, alasanTutup, waktuTutup,
   terbitkanTiket, JAM_KUNCI_EDIT, bacaJadwal, jamPendek
 } from '../aturan.js';
 
 const r = Router();
+const MAKS_HARGA = 1_000_000_000;
+const MAKS_KUOTA = 1_000_000;
+const MAKS_OPSI = 255;   // urutan opsi disimpan sebagai TINYINT
 const TIPE_PERTANYAAN = ['teks', 'angka', 'pilihan', 'checkbox', 'file'];
 
 /* ---------- Data pendukung form ---------- */
@@ -29,24 +32,39 @@ r.get('/provinsi/:id/kota', async (req, res) => {
 
 /* ---------- Daftar dan detail acara ---------- */
 
-/** Semua acara yang belum lewat (atau baru lewat 1 hari), terdekat dulu. */
+/**
+ * Semua acara yang belum lewat (atau baru lewat 1 hari), terdekat dulu. Acara yang postingannya
+ * disembunyikan admin, atau yang penyelenggaranya saling blokir dengan penonton, tidak ikut.
+ */
 r.get('/acara', async (req, res) => {
+  const tampil = syaratAcara(req.pengguna?.id || 0);
   const rows = await query(
     `SELECT ${KOLOM_ACARA}, p.id AS postingan_id
        FROM acara a ${GABUNG_ACARA}
        LEFT JOIN postingan p ON p.acara_id = a.id
-      WHERE a.dihapus_pada IS NULL AND pa.aktif AND a.mulai_pada >= UTC_TIMESTAMP() - INTERVAL 1 DAY
-      ORDER BY a.mulai_pada ASC LIMIT 200`
+      WHERE ${tampil.sql} AND a.mulai_pada >= UTC_TIMESTAMP() - INTERVAL 1 DAY
+      ORDER BY a.mulai_pada ASC LIMIT 200`, tampil.params
   );
   res.json({ acara: rows.map(petaAcara) });
 });
 
-async function ambilAcara(id) {
+/**
+ * Detail acara. Selain yang boleh melihat seperti biasa, tetap bisa dibuka oleh admin, penyelenggaranya,
+ * dan orang yang sudah mendaftar (mis. untuk membaca aturan refund) selama acaranya belum dihapus.
+ */
+async function ambilAcara(id, pengguna) {
+  const saya = pengguna?.id || 0;
+  const tampil = syaratAcara(saya);
   const row = await satu(
-    `SELECT ${KOLOM_ACARA}, pa.aktif AS penyelenggara_aktif, p.id AS postingan_id
-       FROM acara a ${GABUNG_ACARA} LEFT JOIN postingan p ON p.acara_id = a.id WHERE a.id = ?`, [id]);
-  if (!row || row.dihapus_pada || !row.penyelenggara_aktif) throw galat(404, 'Acara tidak ditemukan');
-  return row;
+    `SELECT ${KOLOM_ACARA}, p.id AS postingan_id,
+       (${tampil.sql}) AS boleh_lihat,
+       (a.dihapus_pada IS NULL AND pa.aktif AND (a.penyelenggara_id = ? OR EXISTS (
+          SELECT 1 FROM pendaftaran pd JOIN jenis_pendaftaran jd ON jd.id = pd.jenis_pendaftaran_id
+           WHERE jd.acara_id = a.id AND pd.pengguna_id = ?))) AS terlibat
+       FROM acara a ${GABUNG_ACARA} LEFT JOIN postingan p ON p.acara_id = a.id WHERE a.id = ?`, [...tampil.params, saya, saya, id]);
+  const admin = !!pengguna?.aktif && adalahAdmin(pengguna);
+  if (!row || !(row.boleh_lihat || row.terlibat || admin)) throw galat(404, 'Acara tidak ditemukan');
+  return { ...row, boleh_lihat: !!row.boleh_lihat };
 }
 
 async function jenisAcara(conn, acaraId) {
@@ -76,7 +94,7 @@ async function jenisAcara(conn, acaraId) {
 }
 
 r.get('/acara/:id', async (req, res) => {
-  const row = await ambilAcara(idDari(req.params.id));
+  const row = await ambilAcara(idDari(req.params.id), req.pengguna);
   const jenis = await transaksi(conn => jenisAcara(conn, row.acara_id));
   let milikSaya = [];
   if (req.pengguna) {
@@ -94,7 +112,7 @@ r.get('/acara/:id', async (req, res) => {
       jenis: jenis.map(j => ({
         ...j,
         tutup_pada: waktuTutup(j, row.mulai_pada),
-        alasan_tutup: alasanTutup(j, row, sekarang),
+        alasan_tutup: alasanTutup(j, row, sekarang) || (row.boleh_lihat ? '' : 'Ditutup'),
         status_saya: milikSaya.find(m => m.jenis_pendaftaran_id === j.id)?.status || null
       }))
     }
@@ -106,8 +124,10 @@ r.get('/acara/:id', async (req, res) => {
 async function idKota(conn, provinsiId, namaKota) {
   const provinsi = (await conn.query('SELECT id FROM provinsi WHERE id = ?', [provinsiId]))[0];
   if (!provinsi) throw galat(400, 'Provinsi tidak valid');
-  await conn.query('INSERT IGNORE INTO kota (provinsi_id, nama) VALUES (?, ?)', [provinsi.id, namaKota]);
-  return (await conn.query('SELECT id FROM kota WHERE provinsi_id = ? AND nama = ?', [provinsi.id, namaKota]))[0].id;
+  // Satu perintah: kalau kotanya sudah ada (atau baru dibuat orang lain), id yang lama yang dikembalikan.
+  const kota = await conn.query(
+    'INSERT INTO kota (provinsi_id, nama) VALUES (?, ?) ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id)', [provinsi.id, namaKota]);
+  return kota.insertId;
 }
 
 /** Validasi kolom dasar acara (dipakai buat dan edit). */
@@ -142,8 +162,10 @@ function bacaJenis(daftar) {
 
     hasil.harga = j.harga == null || j.harga === '' ? null : Number(j.harga);
     if (hasil.harga !== null && (!Number.isInteger(hasil.harga) || hasil.harga < 1)) throw galat(400, 'Biaya harus bilangan bulat minimal 1');
+    if (hasil.harga > MAKS_HARGA) throw galat(400, 'Biaya maksimal Rp1.000.000.000');
     hasil.kuota = j.kuota == null || j.kuota === '' ? null : Number(j.kuota);
     if (hasil.kuota !== null && (!Number.isInteger(hasil.kuota) || hasil.kuota < 1)) throw galat(400, 'Kuota harus bilangan bulat minimal 1, atau dikosongkan');
+    if (hasil.kuota > MAKS_KUOTA) throw galat(400, 'Kuota maksimal 1.000.000, atau dikosongkan');
     hasil.tutup_jam_sebelum = null;
     if (hasil.harga !== null) {
       hasil.tutup_jam_sebelum = Number(j.tutup_jam_sebelum ?? 12);
@@ -164,6 +186,7 @@ function bacaJenis(daftar) {
       if (q.tipe === 'pilihan') {
         opsi = (Array.isArray(q.opsi) ? q.opsi : []).map(o => String(o).trim()).filter(Boolean);
         if (opsi.length < 2) throw galat(400, `Pertanyaan "${label}" butuh minimal 2 pilihan`);
+        if (opsi.length > MAKS_OPSI) throw galat(400, `Pertanyaan "${label}" maksimal ${MAKS_OPSI} pilihan`);
         if (opsi.some(o => o.length > 80)) throw galat(400, 'Teks pilihan maksimal 80 karakter');
       }
       return { label, tipe: q.tipe, wajib: !!q.wajib, opsi };
@@ -178,22 +201,33 @@ r.post('/acara', wajibLogin, wajibPeran('penyelenggara'), async (req, res) => {
   const adaBiaya = jenis.some(j => j.harga !== null);
   const refund = adaBiaya ? teks(req.body.aturan_refund, { label: 'Aturan refund', maks: 500 }) : null;
 
-  // Simpan berkas dulu; path-nya masuk ke database di dalam transaksi.
-  const poster = req.body.poster ? await simpanDataUrl(req.body.poster, { folder: 'poster', label: 'Poster' }) : null;
-  for (const j of jenis) {
-    if (j.qris) j.qris = await simpanDataUrl(j.qris, { folder: 'qris', label: 'Gambar QRIS' });
-  }
+  // Simpan berkas dulu; path-nya masuk ke database di dalam transaksi. Kalau gagal, berkasnya dihapus lagi.
+  const id = await denganBerkas(async simpan => {
+    const poster = req.body.poster ? await simpan(req.body.poster, { folder: 'poster', label: 'Poster' }) : null;
+    for (const j of jenis) {
+      if (j.qris) j.qris = await simpan(j.qris, { folder: 'qris', label: 'Gambar QRIS' });
+    }
+    return simpanAcara(req.pengguna.id, dasar, jenis, { poster, refund });
+  });
+  res.status(201).json({ id });
+});
 
-  const id = await transaksi(async conn => {
+const simpanAcara = (penyelenggaraId, dasar, jenis, { poster, refund }) =>
+  transaksi(async conn => {
     const kotaId = await idKota(conn, dasar.provinsi_id, dasar.kota);
     const acara = await conn.query(
       `INSERT INTO acara (penyelenggara_id, kategori_id, kota_id, judul, deskripsi, poster_path, tempat, mulai_pada, zona_waktu, aturan_refund)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [req.pengguna.id, dasar.kategori_id, kotaId, dasar.judul, dasar.deskripsi, poster, dasar.tempat, dasar.mulai, dasar.zona, refund]);
+      [penyelenggaraId, dasar.kategori_id, kotaId, dasar.judul, dasar.deskripsi, poster, dasar.tempat, dasar.mulai, dasar.zona, refund]);
     for (const j of jenis) {
       const baris = await conn.query(
         'INSERT INTO jenis_pendaftaran (acara_id, nama, harga, kuota, tutup_jam_sebelum, jam_mulai, jam_selesai, qris_path) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-        [acara.insertId, j.nama, j.harga, j.kuota, j.tutup_jam_sebelum, j.jam_mulai, j.jam_selesai, j.qris]);
+        [acara.insertId, j.nama, j.harga, j.kuota, j.tutup_jam_sebelum, j.jam_mulai, j.jam_selesai, j.qris]
+      ).catch(error => {
+        // Database menganggap "Café" dan "Cafe" sama, jadi pemeriksaan di bacaJenis() belum tentu menangkapnya.
+        if (error.errno === 1062 && /uq_jenis_nama/.test(error.sqlMessage)) throw galat(400, 'Nama jenis pendaftaran tidak boleh sama dalam satu acara');
+        throw error;
+      });
       for (const [i, q] of j.pertanyaan.entries()) {
         const tanya = await conn.query(
           'INSERT INTO pertanyaan (jenis_pendaftaran_id, label, tipe, wajib, urutan) VALUES (?, ?, ?, ?, ?)',
@@ -204,11 +238,9 @@ r.post('/acara', wajibLogin, wajibPeran('penyelenggara'), async (req, res) => {
       }
     }
     // Acara otomatis muncul di beranda sebagai postingan (spesifikasi 5.3).
-    await conn.query('INSERT INTO postingan (pengguna_id, acara_id) VALUES (?, ?)', [req.pengguna.id, acara.insertId]);
+    await conn.query('INSERT INTO postingan (pengguna_id, acara_id) VALUES (?, ?)', [penyelenggaraId, acara.insertId]);
     return acara.insertId;
   });
-  res.status(201).json({ id });
-});
 
 /** Acara milik penyelenggara yang sedang login (dipakai edit, batal, hapus, pendaftar). */
 async function acaraMilikSaya(req, conn = null) {
@@ -220,20 +252,37 @@ async function acaraMilikSaya(req, conn = null) {
   return acara;
 }
 
+function cekBolehEdit(acara, dasar) {
+  if (acara.dibatalkan_pada) throw galat(400, 'Acara yang dibatalkan tidak bisa diedit');
+  if (Date.now() >= new Date(acara.mulai_pada).getTime() - JAM_KUNCI_EDIT * 3600000) {
+    throw galat(400, `Edit acara dikunci ${JAM_KUNCI_EDIT} jam sebelum acara mulai`);
+  }
+  // Jadwal baru juga tidak boleh masuk jendela kunci, supaya acara tidak bisa dimajukan mendadak.
+  const jadwalBerubah = dasar.mulai.getTime() !== new Date(acara.mulai_pada).getTime();
+  if (jadwalBerubah && dasar.mulai.getTime() - Date.now() < JAM_KUNCI_EDIT * 3600000) {
+    throw galat(400, `Jadwal baru minimal ${JAM_KUNCI_EDIT} jam dari sekarang`);
+  }
+}
+
 r.put('/acara/:id', wajibLogin, wajibPeran('penyelenggara'), async (req, res) => {
   const dasar = await bacaDasarAcara(req.body);
-  const poster = req.body.poster ? await simpanDataUrl(req.body.poster, { folder: 'poster', label: 'Poster' }) : null;
-  await transaksi(async conn => {
+  // Periksa hak dan batas waktunya sebelum menyimpan poster, lalu sekali lagi di dalam transaksi.
+  const sekarang = await acaraMilikSaya(req);
+  cekBolehEdit(sekarang, dasar);
+  const tersembunyi = !!(await satu('SELECT 1 FROM postingan WHERE acara_id = ? AND disembunyikan_pada IS NOT NULL', [sekarang.id]));
+  const posterLama = await denganBerkas(async simpan => {
+    const poster = req.body.poster ? await simpan(req.body.poster, { folder: 'poster', privat: tersembunyi, label: 'Poster' }) : null;
+    return simpanEdit(req, dasar, poster);
+  });
+  await hapusBerkas(posterLama);
+  res.json({ ok: true });
+});
+
+/** Simpan hasil edit. Mengembalikan path poster lama kalau diganti (untuk dihapus), selain itu null. */
+const simpanEdit = (req, dasar, poster) =>
+  transaksi(async conn => {
     const acara = await acaraMilikSaya(req, conn);
-    if (acara.dibatalkan_pada) throw galat(400, 'Acara yang dibatalkan tidak bisa diedit');
-    if (Date.now() >= new Date(acara.mulai_pada).getTime() - JAM_KUNCI_EDIT * 3600000) {
-      throw galat(400, `Edit acara dikunci ${JAM_KUNCI_EDIT} jam sebelum acara mulai`);
-    }
-    // Jadwal baru juga tidak boleh masuk jendela kunci, supaya acara tidak bisa dimajukan mendadak.
-    const jadwalBerubah = dasar.mulai.getTime() !== new Date(acara.mulai_pada).getTime();
-    if (jadwalBerubah && dasar.mulai.getTime() - Date.now() < JAM_KUNCI_EDIT * 3600000) {
-      throw galat(400, `Jadwal baru minimal ${JAM_KUNCI_EDIT} jam dari sekarang`);
-    }
+    cekBolehEdit(acara, dasar);
     const adaBiaya = (await conn.query('SELECT 1 FROM jenis_pendaftaran WHERE acara_id = ? AND harga IS NOT NULL LIMIT 1', [acara.id])).length > 0;
     const refund = adaBiaya ? teks(req.body.aturan_refund, { label: 'Aturan refund', maks: 500 }) : null;
     const kotaId = await idKota(conn, dasar.provinsi_id, dasar.kota);
@@ -241,9 +290,8 @@ r.put('/acara/:id', wajibLogin, wajibPeran('penyelenggara'), async (req, res) =>
       `UPDATE acara SET kategori_id = ?, kota_id = ?, judul = ?, deskripsi = ?, tempat = ?, mulai_pada = ?, zona_waktu = ?,
               aturan_refund = ?, poster_path = COALESCE(?, poster_path) WHERE id = ?`,
       [dasar.kategori_id, kotaId, dasar.judul, dasar.deskripsi, dasar.tempat, dasar.mulai, dasar.zona, refund, poster, acara.id]);
+    return poster ? acara.poster_path : null;
   });
-  res.json({ ok: true });
-});
 
 r.post('/acara/:id/batal', wajibLogin, wajibPeran('penyelenggara'), async (req, res) => {
   await transaksi(async conn => {
@@ -256,7 +304,7 @@ r.post('/acara/:id/batal', wajibLogin, wajibPeran('penyelenggara'), async (req, 
 });
 
 r.delete('/acara/:id', wajibLogin, wajibPeran('penyelenggara'), async (req, res) => {
-  const hasil = await transaksi(async conn => {
+  const { hasil, berkas = [] } = await transaksi(async conn => {
     const acara = await acaraMilikSaya(req, conn);
     if (!acara.dibatalkan_pada) throw galat(400, 'Batalkan acara terlebih dahulu sebelum menghapus');
     const [{ pendaftar }] = await conn.query(
@@ -266,11 +314,15 @@ r.delete('/acara/:id', wajibLogin, wajibPeran('penyelenggara'), async (req, res)
     if (pendaftar || laporan) {
       // Sudah ada data penting: acara hanya disembunyikan, datanya tetap tersimpan.
       await conn.query('UPDATE acara SET dihapus_pada = UTC_TIMESTAMP() WHERE id = ?', [acara.id]);
-      return 'disembunyikan';
+      return { hasil: 'disembunyikan' };
     }
+    const qris = await conn.query('SELECT qris_path FROM jenis_pendaftaran WHERE acara_id = ? AND qris_path IS NOT NULL', [acara.id]);
+    // Lepas dulu rantai balasannya: InnoDB membatasi ON DELETE CASCADE berantai sampai 15 tingkat.
+    await conn.query('UPDATE komentar SET induk_id = NULL WHERE postingan_id IN (SELECT id FROM postingan WHERE acara_id = ?)', [acara.id]);
     await conn.query('DELETE FROM acara WHERE id = ?', [acara.id]);
-    return 'dihapus';
+    return { hasil: 'dihapus', berkas: [acara.poster_path, ...qris.map(q => q.qris_path)] };
   });
+  await Promise.all(berkas.map(hapusBerkas));
   res.json({ ok: true, hasil });
 });
 
@@ -280,7 +332,7 @@ r.get('/penyelenggara/acara', wajibLogin, wajibPeran('penyelenggara'), async (re
   const rows = await query(
     `SELECT ${KOLOM_ACARA}, p.id AS postingan_id,
        (SELECT COUNT(*) FROM pendaftaran pd JOIN jenis_pendaftaran j ON j.id = pd.jenis_pendaftaran_id
-         WHERE j.acara_id = a.id AND pd.status = 'menunggu_approval') AS jumlah_menunggu
+         WHERE j.acara_id = a.id AND a.dibatalkan_pada IS NULL AND pd.status = 'menunggu_approval') AS jumlah_menunggu
        FROM acara a ${GABUNG_ACARA} LEFT JOIN postingan p ON p.acara_id = a.id
       WHERE a.penyelenggara_id = ? AND a.dihapus_pada IS NULL
       ORDER BY a.dibuat_pada DESC`, [req.pengguna.id]);

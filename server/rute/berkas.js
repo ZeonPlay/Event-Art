@@ -19,17 +19,23 @@ const PEMILIK = {
     `SELECT pd.pengguna_id AS pemilik, a.penyelenggara_id AS penyelenggara FROM jawaban_pendaftaran jw
        JOIN pendaftaran pd ON pd.id = jw.pendaftaran_id
        JOIN jenis_pendaftaran j ON j.id = pd.jenis_pendaftaran_id JOIN acara a ON a.id = j.acara_id
-      WHERE jw.berkas_path = ?`, [relatif])
+      WHERE jw.berkas_path = ?`, [relatif]),
+  // Foto dan poster dari postingan yang disembunyikan admin (dipindah ke sini saat disembunyikan).
+  postingan: relatif => query('SELECT NULL AS pemilik, NULL AS penyelenggara FROM postingan WHERE gambar_path = ?', [relatif]),
+  poster: relatif => query('SELECT NULL AS pemilik, penyelenggara_id AS penyelenggara FROM acara WHERE poster_path = ?', [relatif])
 };
+
+const BOLEH_ADMIN = new Set(['verifikasi', 'postingan', 'poster']);
 
 r.get('/berkas/privat/:folder/:nama', wajibLogin, async (req, res) => {
   const { folder, nama } = req.params;
-  if (!PEMILIK[folder] || !/^[\w-]+\.(jpg|png|webp|gif|pdf)$/.test(nama)) throw galat(404, 'Berkas tidak ditemukan');
+  if (!Object.hasOwn(PEMILIK, folder) || !/^[\w-]+\.(jpg|png|webp|gif|pdf)$/.test(nama)) throw galat(404, 'Berkas tidak ditemukan');
   const relatif = `privat/${folder}/${nama}`;
   const [baris] = await PEMILIK[folder](relatif);
   const saya = req.pengguna;
-  // Admin hanya perlu bukti verifikasi; bukti bayar dan jawaban cukup untuk peserta dan penyelenggaranya.
-  const boleh = baris && (baris.pemilik === saya.id || baris.penyelenggara === saya.id || (folder === 'verifikasi' && adalahAdmin(saya)));
+  // Admin hanya perlu bukti verifikasi dan isi postingan yang ia moderasi; bukti bayar dan jawaban
+  // cukup untuk peserta dan penyelenggaranya.
+  const boleh = baris && (baris.pemilik === saya.id || baris.penyelenggara === saya.id || (BOLEH_ADMIN.has(folder) && adalahAdmin(saya)));
   if (!boleh) throw galat(404, 'Berkas tidak ditemukan');
   res.set({ 'Content-Type': mimeDari(nama), 'Cache-Control': 'private, max-age=600', 'Content-Disposition': 'inline' });
   res.sendFile(path.join(FOLDER_UNGGAHAN, relatif));

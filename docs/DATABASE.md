@@ -161,7 +161,7 @@ Siapa admin yang meninjau, kapan, dan alasannya **tidak** disimpan di sini, kare
 
 ### Kelompok media sosial
 
-**`postingan`**: FK `pengguna_id`, `acara_id` (UQ, NULL untuk postingan biasa), dan `kategori_id` (label topik di bawah postingan). Saat acara diterbitkan, satu postingan acara dibuat otomatis supaya acara muncul di beranda dan bisa disukai, dikomentari, dan disimpan. `disembunyikan_pada` diisi kalau admin menyembunyikan postingan. Tombol **Hapus postingan** (penulis, admin, atau super admin) menghapus baris secara permanen; komentar, suka, dan simpanannya ikut terhapus lewat CASCADE.
+**`postingan`**: FK `pengguna_id`, `acara_id` (UQ, NULL untuk postingan biasa), dan `kategori_id` (label topik di bawah postingan). Saat acara diterbitkan, satu postingan acara dibuat otomatis supaya acara muncul di beranda dan bisa disukai, dikomentari, dan disimpan. `disembunyikan_pada` diisi kalau admin menyembunyikan postingan; fotonya (dan poster, untuk postingan acara) dipindah ke `uploads/privat/`, dan acaranya tidak tampil serta tidak bisa didaftari lagi. Tombol **Hapus postingan** (penulis, admin, atau super admin) menghapus baris secara permanen; komentar, suka, dan simpanannya ikut terhapus lewat CASCADE.
 
 **`komentar`**: FK `postingan_id`, `pengguna_id`, dan `induk_id → komentar` (relasi ke tabel sendiri, untuk tombol Balas).
 
@@ -245,7 +245,7 @@ Beberapa aturan tidak bisa dijamin oleh constraint, jadi dijaga oleh kode di `se
 - Kuota: baris `jenis_pendaftaran` dikunci (`SELECT ... FOR UPDATE`) di dalam transaksi sebelum menghitung tempat terisi, supaya dua orang tidak bisa mengambil tempat terakhir bersamaan.
 - Batas daftar: gratis ditutup 24 jam sebelum acara, berbayar sesuai `tutup_jam_sebelum`. Dihitung dari `acara.mulai_pada`, jadi tidak disimpan.
 - Cek-in: satu `UPDATE tiket SET cekin_pada = ... WHERE kode = ? AND cekin_pada IS NULL AND ...`. Kalau tepat satu baris berubah, tiket sah. Kalau tidak, server membaca tiketnya untuk menentukan "sudah dipakai", "hangus", atau "tidak dikenal".
-- Hak akses: hanya Penyelenggara yang membuat acara; hanya pemilik acara yang menyetujui dan cek-in; admin tidak mendaftar acara; admin tidak meninjau pengajuannya sendiri dan tidak mengubah akunnya sendiri.
+- Hak akses: hanya Penyelenggara yang membuat acara; hanya pemilik acara yang menyetujui dan cek-in; akun `admin` tidak mendaftar acara (Super Admin boleh); admin tidak meninjau pengajuannya sendiri dan tidak mengubah akunnya sendiri.
 - Setiap tindakan admin dan baris `log_moderasi`-nya disimpan dalam satu transaksi.
 
 ## 7. Contoh query untuk demo

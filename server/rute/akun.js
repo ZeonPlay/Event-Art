@@ -2,8 +2,8 @@
 import { Router } from 'express';
 import { query, satu, transaksi } from '../db.js';
 import { galat, teks, idDari } from '../galat.js';
-import { hashSandi, cocokSandi, cekSandiBaru, buatSesi, hapusSesi, wajibLogin, cekBatas, catatGagal } from '../auth.js';
-import { simpanDataUrl, hapusBerkas, urlBerkas } from '../berkas.js';
+import { hashSandi, cocokSandi, cocokSandiAkun, cekSandiBaru, buatSesi, hapusSesi, wajibLogin, ambilJatah, kembalikanJatah } from '../auth.js';
+import { denganBerkas, hapusBerkas, urlBerkas } from '../berkas.js';
 import { polaCari } from '../kueri.js';
 
 const r = Router();
@@ -40,37 +40,56 @@ r.get('/auth/saya', (req, res) => {
 });
 
 r.post('/auth/daftar', async (req, res) => {
-  // Batasi pembuatan akun: maksimal 20 akun per IP per jam.
-  cekBatas('daftar:' + req.ip, 20);
-  catatGagal('daftar:' + req.ip, 60);
   const nama = teks(req.body.nama, { label: 'Nama', maks: 60 });
   const username = cekUsername(req.body.username);
   const email = teks(req.body.email, { label: 'Email', maks: 120 }).toLowerCase();
   if (!POLA_EMAIL.test(email)) throw galat(400, 'Format email tidak valid');
   cekSandiBaru(req.body.kata_sandi);
-  const hash = await hashSandi(req.body.kata_sandi);
+  // Maksimal 20 akun baru per IP per jam. Pendaftaran yang gagal (mis. username sudah dipakai)
+  // tidak menghabiskan jatah itu, tapi tetap dibatasi 100 percobaan per jam.
+  const kunci = 'daftar:' + req.ip;
+  ambilJatah('coba-daftar:' + req.ip, 100, 60);
+  ambilJatah(kunci, 20, 60);
   let hasil;
   try {
+    const hash = await hashSandi(req.body.kata_sandi);
     hasil = await query(
       'INSERT INTO pengguna (nama, username, email, kata_sandi_hash) VALUES (?, ?, ?, ?)',
       [nama, username, email, hash]
     );
   } catch (error) {
+    kembalikanJatah(kunci);
     throw galatDuplikat(error);
   }
   await buatSesi(res, hasil.insertId);
   res.status(201).json({ ok: true });
 });
 
+/**
+ * Batas percobaan masuk yang gagal, per 15 menit:
+ * - 10 kali untuk satu akun dari satu IP, supaya kata sandinya tidak bisa ditebak-tebak;
+ * - 100 kali dari satu IP untuk semua akun. Sengaja longgar, karena satu Wi-Fi (kampus, acara)
+ *   memakai satu IP: salah ketik beberapa orang tidak boleh mengunci semua orang di Wi-Fi itu.
+ */
+const JENDELA_MASUK = 15;
+
 r.post('/auth/masuk', async (req, res) => {
-  cekBatas('masuk:' + req.ip);
   const login = teks(req.body.login, { label: 'Email atau username', maks: 120 }).toLowerCase().replace(/^@/, '');
   const sandi = String(req.body.kata_sandi || '');
+  const kunciIp = 'masuk-ip:' + req.ip;
+  ambilJatah(kunciIp, 100, JENDELA_MASUK);
   const p = await satu('SELECT id, kata_sandi_hash, aktif FROM pengguna WHERE email = ? OR username = ?', [login, login]);
-  if (!p || !(await cocokSandi(sandi, p.kata_sandi_hash))) {
-    catatGagal('masuk:' + req.ip);
-    throw galat(401, 'Email/username atau kata sandi salah');
+  // Memakai id akun, jadi email dan username akun yang sama berbagi satu jatah.
+  const kunciAkun = `masuk:${p ? p.id : login}|${req.ip}`;
+  try {
+    ambilJatah(kunciAkun, 10, JENDELA_MASUK);
+  } catch (error) {
+    kembalikanJatah(kunciIp);   // akun yang sudah terkunci tidak ikut menghabiskan jatah satu Wi-Fi
+    throw error;
   }
+  if (!(await cocokSandiAkun(sandi, p?.kata_sandi_hash))) throw galat(401, 'Email/username atau kata sandi salah');
+  kembalikanJatah(kunciIp);
+  kembalikanJatah(kunciAkun);
   if (!p.aktif) throw galat(403, 'Akunmu dinonaktifkan');
   await buatSesi(res, p.id);
   res.json({ ok: true });
@@ -83,12 +102,12 @@ r.post('/auth/keluar', async (req, res) => {
 
 r.post('/auth/ganti-sandi', wajibLogin, async (req, res) => {
   const kunci = 'sandi:' + req.pengguna.id;
-  cekBatas(kunci);
+  ambilJatah(kunci, 10, 15);
   const p = await satu('SELECT kata_sandi_hash FROM pengguna WHERE id = ?', [req.pengguna.id]);
   if (!(await cocokSandi(String(req.body.sandi_lama || ''), p.kata_sandi_hash))) {
-    catatGagal(kunci);
     throw galat(400, 'Kata sandi lama salah');
   }
+  kembalikanJatah(kunci);
   cekSandiBaru(req.body.sandi_baru);
   if (req.body.sandi_baru === req.body.sandi_lama) throw galat(400, 'Kata sandi baru harus berbeda');
   await query('UPDATE pengguna SET kata_sandi_hash = ?, wajib_ganti_sandi = FALSE WHERE id = ?',
@@ -107,15 +126,13 @@ r.patch('/profil', wajibLogin, async (req, res) => {
   const bio = teks(req.body.bio, { label: 'Bio', maks: 160, wajib: false });
   // Foto profil: kirim `foto` (data URL) untuk mengganti, `hapus_foto: true` untuk kembali ke inisial.
   const lama = req.pengguna.foto_path;
-  let foto = lama;
-  if (req.body.foto) foto = await simpanDataUrl(req.body.foto, { folder: 'avatar', label: 'Foto profil', maksMb: 2 });
-  else if (req.body.hapus_foto) foto = null;
-  try {
-    await query('UPDATE pengguna SET nama = ?, username = ?, bio = ?, foto_path = ? WHERE id = ?', [nama, username, bio, foto, req.pengguna.id]);
-  } catch (error) {
-    if (foto !== lama) await hapusBerkas(foto);   // foto baru tidak jadi dipakai
-    throw galatDuplikat(error);
-  }
+  const foto = await denganBerkas(async simpan => {
+    const baru = req.body.foto ? await simpan(req.body.foto, { folder: 'avatar', label: 'Foto profil', maksMb: 2 })
+      : req.body.hapus_foto ? null : lama;
+    await query('UPDATE pengguna SET nama = ?, username = ?, bio = ?, foto_path = ? WHERE id = ?', [nama, username, bio, baru, req.pengguna.id])
+      .catch(error => { throw galatDuplikat(error); });
+    return baru;
+  });
   if (foto !== lama) await hapusBerkas(lama);      // foto lama tidak dirujuk lagi
   res.json({ ok: true, foto: urlBerkas(foto) });
 });
@@ -276,12 +293,18 @@ r.get('/saya/verifikasi', wajibLogin, async (req, res) => {
 r.post('/verifikasi', wajibLogin, async (req, res) => {
   if (req.pengguna.peran !== 'pengguna') throw galat(400, 'Hanya akun Pengguna yang bisa mengajukan verifikasi');
   const deskripsi = teks(req.body.deskripsi, { label: 'Deskripsi', maks: 2000 });
-  const riwayat = await query('SELECT status FROM pengajuan_verifikasi WHERE pengguna_id = ?', [req.pengguna.id]);
-  if (riwayat.some(x => x.status === 'ditolak_permanen')) throw galat(403, 'Pengajuanmu ditolak permanen');
-  if (riwayat.some(x => x.status === 'menunggu')) throw galat(409, 'Pengajuanmu masih menunggu ditinjau admin');
-  const bukti = await simpanDataUrl(req.body.bukti, { folder: 'verifikasi', privat: true, awalan: `${req.pengguna.id}-`, label: 'Gambar bukti' });
-  await query('INSERT INTO pengajuan_verifikasi (pengguna_id, deskripsi, bukti_path) VALUES (?, ?, ?)',
-    [req.pengguna.id, deskripsi, bukti]);
+  await denganBerkas(async simpan => {
+    const bukti = await simpan(req.body.bukti, { folder: 'verifikasi', privat: true, awalan: `${req.pengguna.id}-`, label: 'Gambar bukti' });
+    await transaksi(async conn => {
+      // Kunci baris akun dulu, supaya dua pengajuan yang dikirim bersamaan tidak sama-sama lolos.
+      await conn.query('SELECT id FROM pengguna WHERE id = ? FOR UPDATE', [req.pengguna.id]);
+      const riwayat = await conn.query('SELECT status FROM pengajuan_verifikasi WHERE pengguna_id = ?', [req.pengguna.id]);
+      if (riwayat.some(x => x.status === 'ditolak_permanen')) throw galat(403, 'Pengajuanmu ditolak permanen');
+      if (riwayat.some(x => x.status === 'menunggu')) throw galat(409, 'Pengajuanmu masih menunggu ditinjau admin');
+      await conn.query('INSERT INTO pengajuan_verifikasi (pengguna_id, deskripsi, bukti_path) VALUES (?, ?, ?)',
+        [req.pengguna.id, deskripsi, bukti]);
+    });
+  });
   res.status(201).json({ ok: true });
 });
 

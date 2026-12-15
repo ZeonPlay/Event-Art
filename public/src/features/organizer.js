@@ -1,7 +1,7 @@
 /** Halaman Penyelenggara: daftar acara, pendaftar, cek-in (scan QR), pengaturan, buat dan edit acara. */
 import { api, kirim, ubah, ganti, hapus } from '../core/api.js';
 import { sesi, muatKategori, NAMA_TIKET } from '../core/store.js';
-import { escapeHtml, icon, openModal, closeModal, toast, askReason, compactImageData, confirmDialog, avatarHtml, simpanGulir, tandaHasil } from '../core/dom.js';
+import { escapeHtml, icon, openModal, closeModal, toast, askReason, compactImageData, confirmDialog, avatarHtml, simpanGulir, tambahRiwayat, tandaHasil } from '../core/dom.js';
 import { formatAcaraPendek, nilaiInput, rupiah, jam, relatif, rentangJam } from '../core/waktu.js';
 
 const ZONES = ['WIB', 'WITA', 'WIT'];
@@ -39,8 +39,8 @@ const TAB_KELOLA = ['pendaftar', 'cekin', 'pengaturan'];
 function syncHash(push = true) {
   const hash = manageId ? `#/organizer/${manageId}${manageTab !== 'pendaftar' ? '/' + manageTab : ''}` : '#/organizer';
   if (location.hash === hash) return;
-  if (push) simpanGulir();
-  history[push ? 'pushState' : 'replaceState']({}, '', hash);
+  if (push) { simpanGulir(); tambahRiwayat({}, hash); }
+  else history.replaceState({}, '', hash);
 }
 
 /** Dipanggil router saat halaman Acaraku dibuka dari alamat. */
@@ -108,7 +108,7 @@ const STATUS_DAFTAR = {
   ditolak: ['Ditolak', 'bad']
 };
 
-function regRowHtml(reg) {
+function regRowHtml(reg, acara) {
   const paid = reg.harga != null;
   const answers = reg.jawaban.map(answer => {
     const value = answer.berkas
@@ -127,7 +127,7 @@ function regRowHtml(reg) {
     ticket = `<div class="og-ticket"><code>${escapeHtml(reg.kode)}</code>${reg.cekin_pada ? pill(`Cek-in ${jam(reg.cekin_pada)}`, 'ok') : '<span class="muted">Belum cek-in</span>'}</div>`;
   }
   const reason = reg.alasan_penolakan ? `<p class="og-reason">Alasan: ${escapeHtml(reg.alasan_penolakan)}</p>` : '';
-  const actions = reg.status === 'menunggu_approval'
+  const actions = reg.status === 'menunggu_approval' && !acara.dibatalkan   // acara batal: tidak bisa disetujui atau ditolak lagi
     ? `<div class="og-reg-actions">${paid ? '<small class="muted">Cek dulu uangnya sudah masuk sebelum menyetujui.</small>' : ''}<button class="button-secondary button-small" type="button" data-org="reject" data-reg="${reg.id}">Tolak</button><button class="button-primary button-small" type="button" data-org="approve" data-reg="${reg.id}" data-paid="${paid ? 1 : 0}">Setujui</button></div>`
     : '';
   return `<article class="og-reg${reg.status === 'menunggu_approval' ? ' is-wait' : ''}">
@@ -146,7 +146,7 @@ function pendaftarHtml(acara) {
   const chips = `<div class="og-chips" role="group" aria-label="Saring pendaftar">${filters.map(([key, label, n]) => `<button type="button" class="og-chip${regFilter === key ? ' active' : ''}" aria-pressed="${regFilter === key}" data-org="filter" data-filter="${key}">${label}<span>${n}</span></button>`).join('')}</div>`;
   const urut = [...semua].sort((a, b) => (a.status === 'menunggu_approval' ? 0 : 1) - (b.status === 'menunggu_approval' ? 0 : 1));
   const shown = regFilter === 'semua' ? urut : urut.filter(reg => reg.status === regFilter);
-  return chips + (shown.length ? `<div class="og-regs">${shown.map(regRowHtml).join('')}</div>` : '<p class="og-none">Tidak ada pendaftar dengan status ini.</p>');
+  return chips + (shown.length ? `<div class="og-regs">${shown.map(reg => regRowHtml(reg, acara)).join('')}</div>` : '<p class="og-none">Tidak ada pendaftar dengan status ini.</p>');
 }
 
 const emptyHtml = (ikon, judul, teks) => `<div class="og-empty is-small"><span class="og-empty-icon">${icon(ikon, 'material-icon')}</span><h3>${judul}</h3><p>${teks}</p></div>`;
@@ -248,10 +248,10 @@ function manageHtml(acara) {
   const menunggu = semua.filter(reg => reg.status === 'menunggu_approval').length;
   const disetujui = semua.filter(reg => reg.status === 'disetujui');
   const cekin = disetujui.filter(reg => reg.cekin_pada).length;
-  const tabs = [['pendaftar', 'Pendaftar', menunggu], ['cekin', 'Cek-in', 0], ['pengaturan', 'Pengaturan', 0]];
+  const tabs = [['pendaftar', 'Pendaftar', acara.dibatalkan ? 0 : menunggu], ['cekin', 'Cek-in', 0], ['pengaturan', 'Pengaturan', 0]];
   const body = manageTab === 'cekin' ? cekinHtml(acara) : manageTab === 'pengaturan' ? pengaturanHtml(acara) : pendaftarHtml(acara);
   const stats = acara.jumlah_jenis
-    ? `<div class="og-mini"><span><b>${semua.length}</b> pendaftar</span><span class="${menunggu ? 'is-wait' : ''}"><b>${menunggu}</b> menunggu</span><span><b>${disetujui.length}</b> disetujui</span><span><b>${cekin}</b> cek-in</span></div>`
+    ? `<div class="og-mini"><span><b>${semua.length}</b> pendaftar</span><span class="${menunggu && !acara.dibatalkan ? 'is-wait' : ''}"><b>${menunggu}</b> menunggu</span><span><b>${disetujui.length}</b> disetujui</span><span><b>${cekin}</b> cek-in</span></div>`
     : '';
   return `<div class="og-manage">
     <div class="og-bar-top"><button class="og-back" type="button" data-org="back" aria-label="Kembali ke semua acara">${icon('arrow-back', 'material-icon')}</button><span>Kelola acara</span></div>
@@ -263,12 +263,17 @@ function manageHtml(acara) {
   </div>`;
 }
 
+let permintaanAcaraku = 0;   // hanya jawaban permintaan terakhir yang dipakai
+
 export async function renderOrganizer() {
   const root = document.getElementById('organizerRoot');
   if (!root || sesi.pengguna?.peran !== 'penyelenggara') return;
   stopScan();
+  const permintaan = ++permintaanAcaraku;
   try {
-    myEvents = (await api('/penyelenggara/acara')).acara;
+    const { acara } = await api('/penyelenggara/acara');
+    if (permintaan !== permintaanAcaraku) return;
+    myEvents = acara;
     const selected = myEvents.find(item => item.id === manageId);
     const heading = root.parentElement.querySelector('.page-heading');
     if (!selected) {
@@ -277,7 +282,9 @@ export async function renderOrganizer() {
       root.innerHTML = listHtml();
       return;
     }
-    manageData = await api(`/acara/${selected.id}/pendaftar`);
+    const data = await api(`/acara/${selected.id}/pendaftar`);
+    if (permintaan !== permintaanAcaraku || manageId !== selected.id) return;   // sudah kembali atau membuka acara lain
+    manageData = data;
     if (heading) heading.hidden = true;
     root.innerHTML = manageHtml(selected);
   } catch (error) {
@@ -312,12 +319,16 @@ async function doCheckin(code) {
     if (scanState && hasil === 'sah') scanState.sah = code;
     navigator.vibrate?.(hasil === 'sah' ? 80 : [60, 60, 60]);
   } catch (error) {
-    toast(error.message);
+    // Jangan biarkan hasil tiket sebelumnya ("Sah") tetap tampil untuk tiket yang gagal diperiksa.
+    checkinResult = { tone: 'bad', title: 'Belum diperiksa', detail: `${error.message}. Coba lagi.` };
+    navigator.vibrate?.([60, 60, 60]);
   } finally {
     checking = false;
   }
+  const data = await api(`/acara/${acara.id}/pendaftar`).catch(() => null);
+  if (manageId !== acara.id || manageTab !== 'cekin') return;   // sudah pindah acara atau tab selagi menunggu
+  if (data) manageData = data;
   const scanning = !!scanState;
-  manageData = await api(`/acara/${acara.id}/pendaftar`).catch(() => manageData);
   if (!scanning) {
     document.getElementById('organizerRoot').innerHTML = manageHtml(acara);
     document.getElementById('checkinCode')?.focus();
@@ -336,6 +347,7 @@ async function doCheckin(code) {
 
 let scanState = null;
 let scanStarting = false;
+let nomorScan = 0;   // naik setiap kamera dihentikan atau halaman berganti, termasuk saat izin kamera masih ditanyakan
 
 /** Sama dengan HURUF_KODE di server/aturan.js: 6 karakter tanpa O/0, I/1/L. */
 const POLA_KODE = /^[A-HJKMNP-Z2-9]{6}$/;
@@ -421,6 +433,7 @@ async function startScan() {
   }
   let stream;
   scanStarting = true;
+  const nomor = nomorScan;
   try {
     const baca = await buatPembaca();
     stream = await navigator.mediaDevices.getUserMedia({
@@ -432,10 +445,11 @@ async function startScan() {
     track?.applyConstraints?.({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
     const box = document.querySelector('.org-video');
     // Penyelenggara sudah pindah tab/halaman selagi izin kamera diproses: matikan lagi kameranya.
-    if (!box) { stream.getTracks().forEach(track => track.stop()); return; }
+    if (!box || nomor !== nomorScan) { stream.getTracks().forEach(track => track.stop()); return; }
     const video = box.querySelector('video');
     video.srcObject = stream;
     await video.play();
+    if (nomor !== nomorScan) { stream.getTracks().forEach(track => track.stop()); video.srcObject = null; return; }
     box.hidden = false;
     document.querySelector('[data-org="scan"]')?.setAttribute('hidden', '');
     // Kamera ditaruh di atas layar (bukan sekadar "terlihat"), karena di HP menu bawah menutupi bagian bawahnya.
@@ -463,6 +477,7 @@ async function startScan() {
 }
 
 function stopScan() {
+  nomorScan += 1;
   if (!scanState) return;
   clearTimeout(scanState.timer);
   scanState.stream.getTracks().forEach(track => track.stop());
@@ -620,7 +635,7 @@ function scheduleHtml(type, index) {
 function feeIsi(fee, labelTutup = 'Tutup pendaftaran') {
   return `
     <div class="field-grid two">
-      <div class="field"><label>Biaya (Rp)</label><input data-t="price" type="number" inputmode="numeric" min="1" step="1" required placeholder="Contoh: 35000" value="${escapeHtml(fee.price)}"></div>
+      <div class="field"><label>Biaya (Rp)</label><input data-t="price" type="number" inputmode="numeric" min="1" max="1000000000" step="1" required placeholder="Contoh: 35000" value="${escapeHtml(fee.price)}"></div>
       <div class="field"><label>${labelTutup}</label><div class="ce-suffix"><input data-t="closeHours" type="number" inputmode="numeric" min="1" max="720" step="1" required value="${escapeHtml(fee.closeHours)}"><span>jam sebelum acara</span></div></div>
     </div>
     <div class="field"><label>Gambar QRIS untuk pembayaran</label><input data-t="qris" type="file" accept="image/*"${fee.qrisFile ? '' : ' required'}><small class="ce-help">${fee.qrisFile ? 'Dipilih: ' + escapeHtml(fee.qrisFile.name) : 'Peserta membayar lewat QRIS ini di luar EventArt, lalu mengunggah buktinya.'}</small></div>`;
@@ -649,7 +664,7 @@ function tiketHtml() {
 
 function quotaHtml(type, index) {
   return panel('Batas kuota', 'remove-quota', 'Hapus batas kuota', index, `
-    <div class="field"><label>Jumlah tempat</label><input data-t="quota" type="number" inputmode="numeric" min="1" step="1" required placeholder="Contoh: 40" value="${escapeHtml(type.quota)}"></div>`);
+    <div class="field"><label>Jumlah tempat</label><input data-t="quota" type="number" inputmode="numeric" min="1" max="1000000" step="1" required placeholder="Contoh: 40" value="${escapeHtml(type.quota)}"></div>`);
 }
 
 function fieldRowHtml(field, fieldIndex) {
@@ -890,8 +905,10 @@ async function onCreateSubmit(event) {
     } else {
       body.jenis = await buildTypes();
       const { id } = await kirim('/acara', body);
-      manageId = id;
-      manageTab = 'pengaturan';
+      const diAcaraku = !document.querySelector('[data-view-panel="organizer"]').hidden;
+      closeModal('createEventModal');
+      setOrganizerRoute(id, 'pengaturan');
+      if (diAcaraku) syncHash();   // alamatnya ikut, supaya muat ulang dan Kembali membuka halaman yang benar
       toast('Acara diterbitkan. Sekarang muncul di Jelajahi dan beranda.');
     }
     draft = null;

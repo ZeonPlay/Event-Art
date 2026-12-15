@@ -13,11 +13,30 @@ export function escapeHtml(value) {
  */
 const lapisan = [];
 const menungguPop = [];   // lapisan yang ditutup lewat kode: popstate dari history.back() miliknya diabaikan
+let entriSisa = 0;        // entri riwayat milik modal yang baru ditutup, belum dibuang (lihat closeModal)
+// Halaman dimuat ulang selagi ada lapisan terbuka: lapisannya sudah tidak ada, jadikan entri biasa.
+if (history.state?.lapisan) history.replaceState({ ...history.state, lapisan: undefined }, '');
 window.addEventListener('popstate', event => {
   if (menungguPop.length) { menungguPop.shift()(); event.stopImmediatePropagation(); return; }
   const tutup = lapisan.pop();
-  if (tutup) { event.stopImmediatePropagation(); tutup(); }
+  if (tutup) { event.stopImmediatePropagation(); tutup(); return; }
+  // Mendarat di entri sisa lapisan yang sudah ditutup (alamatnya sama): lewati, terus ke halaman sebelumnya.
+  if (event.state?.lapisan) { event.stopImmediatePropagation(); history.back(); }
 });
+
+/** Pindah alamat (pengganti history.pushState). Entri sisa modal yang baru ditutup dipakai ulang. */
+export function tambahRiwayat(state, hash) {
+  if (entriSisa) { entriSisa = 0; history.replaceState(state, '', hash); }
+  else history.pushState(state, '', hash);
+}
+
+/** Catat lapisan baru beserta entri riwayatnya. */
+function pasangLapisan(tutup) {
+  simpanGulir();
+  if (entriSisa) entriSisa -= 1;   // modal lain baru saja ditutup: pakai lagi entrinya
+  else history.pushState({ lapisan: true }, '', location.href);
+  lapisan.push(tutup);
+}
 
 /**
  * Daftarkan lapisan yang baru dibuka. `tutup` dipanggil kalau pengguna menekan Kembali.
@@ -27,9 +46,7 @@ window.addEventListener('popstate', event => {
  * tunggu dulu sebelum pindah halaman, kalau tidak history.back() ikut membatalkan pindahnya.
  */
 export function tutupDenganKembali(tutup) {
-  simpanGulir();
-  history.pushState({ lapisan: true }, '', location.href);
-  lapisan.push(tutup);
+  pasangLapisan(tutup);
   return () => {
     const i = lapisan.indexOf(tutup);
     if (i === -1) return Promise.resolve();   // sudah ditutup lewat tombol Kembali
@@ -46,7 +63,7 @@ export function tutupDenganKembali(tutup) {
 history.scrollRestoration = 'manual';
 let jedaGulir;
 
-/** Catat posisi gulir ke entri riwayat saat ini. Panggil tepat sebelum history.pushState. */
+/** Catat posisi gulir ke entri riwayat saat ini. Panggil tepat sebelum tambahRiwayat. */
 export function simpanGulir() {
   clearTimeout(jedaGulir);
   history.replaceState({ ...history.state, gulir: window.scrollY }, '');
@@ -110,13 +127,44 @@ export function toast(message) {
   toastTimer = setTimeout(() => element.classList.remove('show'), 2500);
 }
 
+const modalTerbuka = new Map();   // id modal -> fungsi penutupnya (dipanggil tombol Kembali)
+
 export function openModal(id) {
-  document.getElementById(id)?.classList.add('open');
+  const modal = document.getElementById(id);
+  if (!modal || modalTerbuka.has(id)) return;
+  modal.classList.add('open');
+  const tutup = () => { modalTerbuka.delete(id); modal.classList.remove('open'); };
+  modalTerbuka.set(id, tutup);
+  pasangLapisan(tutup);
 }
+
+/**
+ * Tutup modal. Entri riwayatnya dibuang setelah kode yang sedang berjalan selesai: kalau modal
+ * ditutup untuk pindah halaman (tambahRiwayat) atau membuka modal lain, entrinya dipakai ulang.
+ */
 export function closeModal(id) {
-  document.getElementById(id)?.classList.remove('open');
+  const tutup = modalTerbuka.get(id);
+  if (!tutup) return;
+  tutup();
+  const i = lapisan.indexOf(tutup);
+  if (i === -1) return;   // ditutup lewat tombol Kembali: entrinya sudah hilang
+  lapisan.splice(i, 1);
+  entriSisa += 1;
+  setTimeout(() => {
+    const sisa = entriSisa;
+    entriSisa = 0;
+    // Tautan biasa di dalam modal menambah entri sendiri; entri sisanya nanti dilewati di popstate.
+    if (!sisa || !history.state?.lapisan) return;
+    menungguPop.push(() => {});
+    history.go(-sisa);
+  });
 }
+
+/** Tutup semua modal halaman (acara, pendaftaran, postingan, dst.). Dipanggil setiap pindah halaman. */
+export const tutupModalHalaman = () => [...modalTerbuka.keys()].forEach(closeModal);
+
 export function closeAllModals() {
+  tutupModalHalaman();
   document.querySelectorAll('.modal-backdrop.open:not([data-persistent])').forEach(modal => modal.classList.remove('open'));
 }
 
@@ -202,23 +250,31 @@ export async function warnaiSampul(node, foto) {
   node.style.background = rgb ? `linear-gradient(135deg, rgb(${rgb}) 0%, color-mix(in srgb, rgb(${rgb}) 55%, #000) 100%)` : '';
 }
 
+/** Perkecil gambar jadi data URL. Melempar error (pesannya siap tampil) kalau gambarnya tidak bisa dibuka browser. */
 export function compactImageData(file, maxSide = 1280, quality = 0.78) {
-  return new Promise(resolve => {
+  return new Promise((resolve, reject) => {
+    const gagal = () => reject(new Error(`Gambar "${file.name}" tidak bisa dibaca. Pakai JPG, PNG, atau WebP.`));
     const reader = new FileReader();
-    reader.onerror = () => resolve('');
+    reader.onerror = gagal;
     reader.onload = () => {
       const image = new Image();
-      image.onerror = () => resolve('');
+      image.onerror = gagal;
       image.onload = () => {
         const scale = Math.min(1, maxSide / Math.max(image.naturalWidth, image.naturalHeight));
         const canvas = document.createElement('canvas');
         canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
         canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
         const context = canvas.getContext('2d');
-        if (!context) return resolve('');
+        if (!context) return gagal();
         context.drawImage(image, 0, 0, canvas.width, canvas.height);
         const webp = canvas.toDataURL('image/webp', quality);
-        resolve(webp.startsWith('data:image/webp') ? webp : canvas.toDataURL('image/jpeg', quality));
+        if (webp.startsWith('data:image/webp')) return resolve(webp);
+        // Browser tanpa WebP (Safari): JPEG tidak punya transparansi dan bagian transparan jadi hitam
+        // (QRIS tidak terbaca), jadi beri latar putih dulu di belakang gambarnya.
+        context.globalCompositeOperation = 'destination-over';
+        context.fillStyle = '#fff';
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL('image/jpeg', quality));
       };
       image.src = String(reader.result);
     };
@@ -273,9 +329,9 @@ export const mediaStyle = src => rasioMedia.has(src) ? ` style="--r:${rasioMedia
 
 /** Baca berkas apa adanya sebagai data URL (untuk PDF atau berkas non-gambar). */
 export function readFileData(file) {
-  return new Promise(resolve => {
+  return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.onerror = () => resolve('');
+    reader.onerror = () => reject(new Error(`Berkas "${file.name}" tidak bisa dibaca`));
     reader.onload = () => resolve(String(reader.result));
     reader.readAsDataURL(file);
   });

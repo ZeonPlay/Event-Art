@@ -88,8 +88,9 @@ uploads/            berkas unggahan (dibuat otomatis, tidak masuk git)
 
 - Kata sandi di-hash dengan scrypt; token sesi hanya disimpan sebagai hash.
 - Cookie `HttpOnly` dan `SameSite=Lax`; permintaan yang mengubah data wajib JSON dari situs yang sama (perlindungan CSRF).
-- Batas percobaan login dan daftar per IP.
-- Jenis unggahan dicek dari isi berkas, bukan dari nama berkas. Bukti bayar, bukti verifikasi, dan berkas jawaban hanya bisa dibuka pemiliknya, penyelenggara acaranya, atau admin (khusus bukti verifikasi).
+- Batas login gagal per 15 menit: 10 kali untuk satu akun dari satu IP, dan 100 kali dari satu IP untuk semua akun. Jadi satu orang yang salah ketik tidak mengunci semua orang di Wi-Fi yang sama.
+- Batas daftar per IP per jam: 20 akun baru, dan 100 percobaan.
+- Jenis unggahan dicek dari isi berkas, bukan dari nama berkas. Bukti bayar, bukti verifikasi, dan berkas jawaban hanya bisa dibuka pemiliknya, penyelenggara acaranya, atau admin (khusus bukti verifikasi). Foto postingan yang disembunyikan admin dipindah ke folder privat, jadi tautan lamanya tidak bisa dibuka lagi.
 - Semua query memakai parameter (`?`), bukan penggabungan string.
 
 ## Sebelum dibuka untuk umum

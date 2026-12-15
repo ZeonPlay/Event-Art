@@ -3,26 +3,42 @@ import { Router } from 'express';
 import { query, satu, transaksi } from '../db.js';
 import { galat, teks, idDari } from '../galat.js';
 import { wajibLogin, adalahAdmin } from '../auth.js';
-import { simpanDataUrl, hapusBerkas } from '../berkas.js';
+import { denganBerkas, hapusBerkas } from '../berkas.js';
 import { KOLOM_POSTINGAN, GABUNG_POSTINGAN, petaPostingan, syaratTampil, polaCari, penulis, catat } from '../kueri.js';
 
 const r = Router();
 const PER_HALAMAN = 20;
 
-/** Ambil daftar postingan dengan syarat tambahan. */
-async function daftarPostingan(penontonId, { where = '', params = [], urut = 'p.dibuat_pada DESC', batas = PER_HALAMAN, lewati = 0 }) {
-  const tampil = syaratTampil(penontonId);
+/** Ambil daftar postingan dengan syarat tambahan. `semua`: abaikan syarat tampil (untuk admin). */
+async function daftarPostingan(penontonId, { where = '', params = [], urut = 'p.dibuat_pada DESC, p.id DESC', batas = PER_HALAMAN, lewati = 0, semua = false }) {
+  const tampil = semua ? { sql: 'TRUE', params: [] } : syaratTampil(penontonId);
   const rows = await query(
     `SELECT ${KOLOM_POSTINGAN} ${GABUNG_POSTINGAN}
       WHERE ${tampil.sql} ${where ? 'AND ' + where : ''}
       ORDER BY ${urut} LIMIT ? OFFSET ?`,
-    [penontonId, penontonId, penontonId, ...tampil.params, ...params, batas, lewati]
+    [...Array(5).fill(penontonId), ...tampil.params, ...params, batas, lewati]
   );
   return rows.map(petaPostingan);
 }
 
-async function postinganTerlihat(id, penontonId) {
-  const [hasil] = await daftarPostingan(penontonId, { where: 'p.id = ?', params: [id], batas: 1 });
+/**
+ * Satu halaman postingan, dari `?halaman=` dan `?sudah=1,2,3` (id yang sudah tampil di layar).
+ * Id itu dilewati, jadi postingan tidak berulang atau terlewat walau urutannya bergeser
+ * (ada postingan baru, dihapus, atau skor "Untukmu" berubah) di antara dua halaman.
+ */
+async function halamanPostingan(req, { where = '', params = [], urut }) {
+  const halaman = Math.min(5000, Math.max(0, Number.parseInt(req.query.halaman, 10) || 0));
+  const sudah = String(req.query.sudah || '').split(',').map(Number).filter(id => Number.isSafeInteger(id) && id > 0).slice(0, 500);
+  const syarat = [where, sudah.length ? 'p.id NOT IN (?)' : ''].filter(Boolean).join(' AND ');
+  const postingan = await daftarPostingan(req.pengguna?.id || 0, {
+    where: syarat, params: sudah.length ? [...params, sudah] : params, ...(urut && { urut }),
+    batas: PER_HALAMAN + 1, lewati: halaman * PER_HALAMAN
+  });
+  return { postingan: postingan.slice(0, PER_HALAMAN), ada_lagi: postingan.length > PER_HALAMAN };
+}
+
+async function postinganTerlihat(id, penontonId, semua = false) {
+  const [hasil] = await daftarPostingan(penontonId, { where: 'p.id = ?', params: [id], batas: 1, semua });
   if (!hasil) throw galat(404, 'Postingan tidak ditemukan');
   return hasil;
 }
@@ -31,7 +47,6 @@ async function postinganTerlihat(id, penontonId) {
 r.get('/postingan', async (req, res) => {
   const saya = req.pengguna?.id || 0;
   const tab = ['untukmu', 'terbaru', 'mengikuti'].includes(req.query.tab) ? req.query.tab : 'untukmu';
-  const halaman = Math.max(0, Number.parseInt(req.query.halaman, 10) || 0);
   const syarat = [];
   const params = [];
 
@@ -50,35 +65,29 @@ r.get('/postingan', async (req, res) => {
   const urut = tab === 'untukmu'
     ? '(jumlah_suka + 2 * jumlah_komentar + 3) / POW(GREATEST(TIMESTAMPDIFF(HOUR, p.dibuat_pada, UTC_TIMESTAMP()), 0) + 2, 1.5) DESC, p.id DESC'
     : 'p.dibuat_pada DESC, p.id DESC';
-  const postingan = await daftarPostingan(saya, {
-    where: syarat.join(' AND '), params, urut, batas: PER_HALAMAN + 1, lewati: halaman * PER_HALAMAN
-  });
-  res.json({ postingan: postingan.slice(0, PER_HALAMAN), ada_lagi: postingan.length > PER_HALAMAN });
+  res.json(await halamanPostingan(req, { where: syarat.join(' AND '), params, urut }));
 });
 
 /** Postingan milik satu akun (tab profil). */
 r.get('/pengguna/:username/postingan', async (req, res) => {
-  const saya = req.pengguna?.id || 0;
   const hanyaMedia = req.query.tab === 'media';
-  const postingan = await daftarPostingan(saya, {
+  res.json(await halamanPostingan(req, {
     where: `u.username = ? AND p.acara_id IS NULL ${hanyaMedia ? 'AND p.gambar_path IS NOT NULL' : ''}`,
-    params: [String(req.params.username).toLowerCase()], batas: 100
-  });
-  res.json({ postingan });
+    params: [String(req.params.username).toLowerCase()]
+  }));
 });
 
 r.get('/saya/simpanan', wajibLogin, async (req, res) => {
-  const postingan = await daftarPostingan(req.pengguna.id, {
+  res.json(await halamanPostingan(req, {
     where: 'EXISTS (SELECT 1 FROM simpanan s2 WHERE s2.postingan_id = p.id AND s2.pengguna_id = ?)',
-    params: [req.pengguna.id], batas: 100
-  });
-  res.json({ postingan });
+    params: [req.pengguna.id]
+  }));
 });
 
-/** Detail postingan + semua komentarnya. */
+/** Detail postingan + semua komentarnya. Admin tetap bisa membuka postingan yang disembunyikan atau memblokirnya. */
 r.get('/postingan/:id', async (req, res) => {
   const saya = req.pengguna?.id || 0;
-  const postingan = await postinganTerlihat(idDari(req.params.id), saya);
+  const postingan = await postinganTerlihat(idDari(req.params.id), saya, !!req.pengguna?.aktif && adalahAdmin(req.pengguna));
   const komentar = await query(
     `SELECT c.id, c.induk_id, c.isi, c.dibuat_pada,
             u.id AS penulis_id, u.nama AS penulis_nama, u.username AS penulis_username, u.peran AS penulis_peran,
@@ -109,11 +118,11 @@ r.post('/postingan', wajibLogin, async (req, res) => {
     if (!kategori) throw galat(400, 'Topik tidak dikenal');
     kategoriId = kategori.id;
   }
-  const gambar = req.body.gambar
-    ? await simpanDataUrl(req.body.gambar, { folder: 'postingan', label: 'Foto' })
-    : null;
-  const hasil = await query('INSERT INTO postingan (pengguna_id, kategori_id, isi, gambar_path) VALUES (?, ?, ?, ?)',
-    [req.pengguna.id, kategoriId, isi, gambar]);
+  const hasil = await denganBerkas(async simpan => {
+    const gambar = req.body.gambar ? await simpan(req.body.gambar, { folder: 'postingan', label: 'Foto' }) : null;
+    return query('INSERT INTO postingan (pengguna_id, kategori_id, isi, gambar_path) VALUES (?, ?, ?, ?)',
+      [req.pengguna.id, kategoriId, isi, gambar]);
+  });
   res.status(201).json({ id: hasil.insertId });
 });
 
@@ -213,6 +222,8 @@ r.delete('/postingan/:id', wajibLogin, async (req, res) => {
     }
     // Laporan yang belum ditangani selesai dengan sendirinya: postingannya sudah tidak ada.
     await conn.query("UPDATE laporan SET status = 'ditutup' WHERE postingan_id = ? AND status = 'baru'", [p.id]);
+    // Lepas dulu rantai balasannya: InnoDB membatasi ON DELETE CASCADE berantai sampai 15 tingkat.
+    await conn.query('UPDATE komentar SET induk_id = NULL WHERE postingan_id = ?', [p.id]);
     await conn.query('DELETE FROM postingan WHERE id = ?', [p.id]);
     return p.gambar_path;
   });
@@ -226,9 +237,13 @@ r.post('/postingan/:id/laporan', wajibLogin, async (req, res) => {
   const postingan = await postinganTerlihat(idDari(req.params.id), req.pengguna.id);
   if (postingan.penulis.id === req.pengguna.id) throw galat(400, 'Tidak bisa melaporkan postingan sendiri');
   const alasan = teks(req.body.alasan, { label: 'Alasan', maks: 300 });
-  const sudah = await satu("SELECT 1 FROM laporan WHERE pelapor_id = ? AND postingan_id = ? AND status = 'baru'", [req.pengguna.id, postingan.id]);
-  if (sudah) throw galat(409, 'Kamu sudah melaporkan postingan ini');
-  await query('INSERT INTO laporan (pelapor_id, postingan_id, alasan) VALUES (?, ?, ?)', [req.pengguna.id, postingan.id, alasan]);
+  await transaksi(async conn => {
+    // Kunci baris pelapor dulu, supaya dua laporan yang dikirim bersamaan tidak sama-sama masuk.
+    await conn.query('SELECT id FROM pengguna WHERE id = ? FOR UPDATE', [req.pengguna.id]);
+    const [sudah] = await conn.query("SELECT 1 FROM laporan WHERE pelapor_id = ? AND postingan_id = ? AND status = 'baru'", [req.pengguna.id, postingan.id]);
+    if (sudah) throw galat(409, 'Kamu sudah melaporkan postingan ini');
+    await conn.query('INSERT INTO laporan (pelapor_id, postingan_id, alasan) VALUES (?, ?, ?)', [req.pengguna.id, postingan.id, alasan]);
+  });
   res.status(201).json({ ok: true });
 });
 

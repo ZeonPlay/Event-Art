@@ -20,6 +20,15 @@ export async function cocokSandi(sandi, tersimpan) {
   return timingSafeEqual(hasil, harapan);
 }
 
+// Dipakai saat akunnya tidak ada, supaya lama prosesnya sama dan tidak membocorkan akun mana yang terdaftar.
+const hashPalsu = hashSandi(randomBytes(16).toString('hex'));
+
+/** Seperti cocokSandi, tapi `tersimpan` boleh kosong (akun tidak ditemukan): tetap dihitung, hasilnya false. */
+export async function cocokSandiAkun(sandi, tersimpan) {
+  const cocok = await cocokSandi(sandi, tersimpan || await hashPalsu);
+  return !!tersimpan && cocok;
+}
+
 export function cekSandiBaru(sandi) {
   if (typeof sandi !== 'string' || sandi.length < 8) throw galat(400, 'Kata sandi minimal 8 karakter');
   if (sandi.length > 200) throw galat(400, 'Kata sandi terlalu panjang');

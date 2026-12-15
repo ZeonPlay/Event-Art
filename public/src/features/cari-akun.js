@@ -8,7 +8,10 @@
 import { api } from '../core/api.js';
 import { escapeHtml, lencana, avatarHtml } from '../core/dom.js';
 
-const hasilTersimpan = new Map();   // kata kunci -> daftar akun
+const hasilTersimpan = new Map();   // kata kunci -> daftar akun, dipakai ulang paling lama 1 menit
+/** Lupakan hasil lama, mis. setelah memblokir akun atau mengubah profil. */
+export const lupakanHasilAkun = () => hasilTersimpan.clear();
+
 let urutan = 0;                      // hanya jawaban permintaan terakhir yang dipakai
 let jeda;
 
@@ -30,6 +33,7 @@ async function cari(kata) {
   if (hasilTersimpan.has(kata)) return hasilTersimpan.get(kata);
   const { akun } = await api(`/pengguna?q=${encodeURIComponent(kata)}`);
   hasilTersimpan.set(kata, akun);
+  setTimeout(() => { if (hasilTersimpan.get(kata) === akun) hasilTersimpan.delete(kata); }, 60000);
   if (hasilTersimpan.size > 50) hasilTersimpan.delete(hasilTersimpan.keys().next().value);
   return akun;
 }

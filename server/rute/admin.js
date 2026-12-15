@@ -6,7 +6,7 @@ import { Router } from 'express';
 import { query, transaksi } from '../db.js';
 import { galat, teks, idDari } from '../galat.js';
 import { wajibLogin, wajibPeran } from '../auth.js';
-import { urlBerkas } from '../berkas.js';
+import { urlBerkas, hapusBerkas, salinKePrivat } from '../berkas.js';
 import { catat } from '../kueri.js';
 
 const r = Router();
@@ -36,7 +36,7 @@ const KEPUTUSAN = {
 
 r.post('/admin/verifikasi/:id', async (req, res) => {
   const keputusan = String(req.body.keputusan || '');
-  if (!KEPUTUSAN[keputusan]) throw galat(400, 'Keputusan tidak valid');
+  if (!Object.hasOwn(KEPUTUSAN, keputusan)) throw galat(400, 'Keputusan tidak valid');
   const alasan = alasanDari(req.body);
   await transaksi(async conn => {
     const [v] = await conn.query('SELECT * FROM pengajuan_verifikasi WHERE id = ? FOR UPDATE', [idDari(req.params.id)]);
@@ -45,7 +45,8 @@ r.post('/admin/verifikasi/:id', async (req, res) => {
     if (v.status !== 'menunggu') throw galat(409, 'Pengajuan ini sudah ditinjau');
     await conn.query('UPDATE pengajuan_verifikasi SET status = ? WHERE id = ?', [keputusan, v.id]);
     if (keputusan === 'disetujui') {
-      await conn.query("UPDATE pengguna SET peran = 'penyelenggara' WHERE id = ? AND peran = 'pengguna'", [v.pengguna_id]);
+      const naik = await conn.query("UPDATE pengguna SET peran = 'penyelenggara' WHERE id = ? AND peran = 'pengguna'", [v.pengguna_id]);
+      if (!naik.affectedRows) throw galat(409, 'Akun ini sekarang admin, jadi tidak bisa dijadikan penyelenggara');
     }
     await catat(conn, req.pengguna.id, KEPUTUSAN[keputusan], { pengajuan: v.id }, alasan);
   });
@@ -58,7 +59,8 @@ r.get('/admin/laporan', async (req, res) => {
   const rows = await query(
     `SELECT l.id, l.alasan, l.status, l.dibuat_pada, l.postingan_id,
             pl.username AS pelapor, u.id AS penulis_id, u.nama AS penulis_nama, u.username AS penulis_username,
-            COALESCE(p.isi, a.judul) AS cuplikan, p.disembunyikan_pada
+            COALESCE(p.isi, a.judul) AS cuplikan, p.disembunyikan_pada,
+            COALESCE(p.gambar_path, a.poster_path) AS gambar_path
        FROM laporan l
        JOIN pengguna pl ON pl.id = l.pelapor_id
        LEFT JOIN postingan p ON p.id = l.postingan_id
@@ -67,7 +69,7 @@ r.get('/admin/laporan', async (req, res) => {
       ORDER BY l.status = 'baru' DESC, l.dibuat_pada DESC LIMIT 200`);
   res.json({ laporan: rows.map(l => ({
     ...l, cuplikan: String(l.cuplikan || '').slice(0, 200), disembunyikan: !!l.disembunyikan_pada,
-    postingan_dihapus: l.postingan_id === null
+    postingan_dihapus: l.postingan_id === null, gambar: urlBerkas(l.gambar_path), gambar_path: undefined
   })) });
 });
 
@@ -75,9 +77,10 @@ r.post('/admin/laporan/:id', async (req, res) => {
   const tindakan = String(req.body.tindakan || '');
   if (!['sembunyikan', 'tutup'].includes(tindakan)) throw galat(400, 'Tindakan tidak valid');
   const alasan = alasanDari(req.body);
-  await transaksi(async conn => {
+  const publik = await transaksi(async conn => {
     const [l] = await conn.query(
-      `SELECT l.*, p.pengguna_id AS penulis_id FROM laporan l LEFT JOIN postingan p ON p.id = l.postingan_id
+      `SELECT l.*, p.pengguna_id AS penulis_id, p.gambar_path, a.id AS acara_id, a.poster_path
+         FROM laporan l LEFT JOIN postingan p ON p.id = l.postingan_id LEFT JOIN acara a ON a.id = p.acara_id
         WHERE l.id = ? FOR UPDATE`, [idDari(req.params.id)]);
     if (!l) throw galat(404, 'Laporan tidak ditemukan');
     if (l.penulis_id === req.pengguna.id || l.pelapor_id === req.pengguna.id) {
@@ -86,15 +89,21 @@ r.post('/admin/laporan/:id', async (req, res) => {
     if (l.status !== 'baru') throw galat(409, 'Laporan ini sudah ditangani');
     if (l.postingan_id === null && tindakan === 'sembunyikan') throw galat(409, 'Postingan ini sudah dihapus');
     if (tindakan === 'sembunyikan') {
-      await conn.query('UPDATE postingan SET disembunyikan_pada = UTC_TIMESTAMP() WHERE id = ?', [l.postingan_id]);
+      // Foto dan posternya ikut dipindah ke folder privat, supaya tidak bisa lagi dibuka lewat tautan langsung.
+      await conn.query('UPDATE postingan SET disembunyikan_pada = UTC_TIMESTAMP(), gambar_path = ? WHERE id = ?',
+        [await salinKePrivat(l.gambar_path), l.postingan_id]);
+      if (l.acara_id) await conn.query('UPDATE acara SET poster_path = ? WHERE id = ?', [await salinKePrivat(l.poster_path), l.acara_id]);
       // Semua laporan baru untuk postingan yang sama ikut selesai.
       await conn.query("UPDATE laporan SET status = 'ditutup' WHERE postingan_id = ? AND status = 'baru'", [l.postingan_id]);
       await catat(conn, req.pengguna.id, 'postingan_disembunyikan', { laporan: l.id }, alasan);
+      return [l.gambar_path, l.poster_path].filter(berkas => berkas?.startsWith('publik/'));
     } else {
       await conn.query("UPDATE laporan SET status = 'ditutup' WHERE id = ?", [l.id]);
       await catat(conn, req.pengguna.id, 'laporan_ditutup', { laporan: l.id }, alasan);
+      return [];
     }
   });
+  await Promise.all(publik.map(hapusBerkas));
   res.json({ ok: true });
 });
 

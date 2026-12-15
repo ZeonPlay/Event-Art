@@ -1,5 +1,6 @@
 /** Potongan SQL dan pemetaan baris yang dipakai beberapa rute. */
 import { urlBerkas } from './berkas.js';
+import { JAM_TUTUP_GRATIS } from './aturan.js';
 
 /**
  * Catat tindakan admin di log_moderasi. Sasaran: tepat satu dari
@@ -30,6 +31,10 @@ export const KOLOM_ACARA = `
   pa.id AS penyelenggara_id, pa.nama AS penyelenggara_nama, pa.username AS penyelenggara_username,
   pa.peran AS penyelenggara_peran, pa.foto_path AS penyelenggara_foto_path,
   (SELECT COUNT(*) FROM jenis_pendaftaran jj WHERE jj.acara_id = a.id) AS jumlah_jenis,
+  EXISTS (SELECT 1 FROM jenis_pendaftaran jj WHERE jj.acara_id = a.id AND NOT jj.ditutup
+      AND UTC_TIMESTAMP() < a.mulai_pada - INTERVAL IFNULL(jj.tutup_jam_sebelum, ${JAM_TUTUP_GRATIS}) HOUR
+      AND (jj.kuota IS NULL OR jj.kuota > (SELECT COUNT(*) FROM pendaftaran x
+            WHERE x.jenis_pendaftaran_id = jj.id AND x.penanda_aktif = 1))) AS ada_yang_buka,
   (SELECT MIN(IFNULL(jj.harga, 0)) FROM jenis_pendaftaran jj WHERE jj.acara_id = a.id AND NOT jj.ditutup) AS harga_min,
   (SELECT MAX(IFNULL(jj.harga, 0)) FROM jenis_pendaftaran jj WHERE jj.acara_id = a.id AND NOT jj.ditutup) AS harga_maks`;
 
@@ -58,9 +63,25 @@ export function petaAcara(row) {
     jumlah_jenis: row.jumlah_jenis,
     // Rentang harga jenis yang masih dibuka (0 = gratis); null kalau tidak ada yang dibuka.
     harga: row.harga_min === null || row.harga_min === undefined ? null : { min: Number(row.harga_min), maks: Number(row.harga_maks) },
+    // Masih bisa mendaftar: ada jenis yang belum ditutup, belum lewat batas waktu, dan belum penuh.
+    pendaftaran_dibuka: !row.dibatalkan_pada && !!row.ada_yang_buka,
     postingan_id: row.postingan_id ?? null
   };
 }
+
+/** Tidak ada blokir (arah mana pun) antara penonton dan akun di `kolom`. Butuh parameter penontonId dua kali. */
+const tanpaBlokir = kolom => `NOT EXISTS (SELECT 1 FROM blokir b
+            WHERE (b.pemblokir_id = ? AND b.diblokir_id = ${kolom})
+               OR (b.pemblokir_id = ${kolom} AND b.diblokir_id = ?))`;
+
+/**
+ * Syarat acara boleh tampil (dan didaftari) untuk penonton tertentu, aturannya sama dengan
+ * postingannya. Alias: a (acara), pa (penyelenggara), p (postingan acara, LEFT JOIN).
+ */
+export const syaratAcara = penontonId => ({
+  sql: `a.dihapus_pada IS NULL AND pa.aktif AND p.disembunyikan_pada IS NULL AND ${tanpaBlokir('a.penyelenggara_id')}`,
+  params: [penontonId, penontonId]
+});
 
 /**
  * Syarat postingan boleh tampil untuk penonton tertentu:
@@ -71,15 +92,10 @@ export function petaAcara(row) {
 export function syaratTampil(penontonId) {
   const dasar = 'p.disembunyikan_pada IS NULL AND u.aktif AND (a.id IS NULL OR a.dihapus_pada IS NULL)';
   if (!penontonId) return { sql: dasar, params: [] };
-  return {
-    sql: `${dasar} AND NOT EXISTS (SELECT 1 FROM blokir b
-            WHERE (b.pemblokir_id = ? AND b.diblokir_id = p.pengguna_id)
-               OR (b.pemblokir_id = p.pengguna_id AND b.diblokir_id = ?))`,
-    params: [penontonId, penontonId]
-  };
+  return { sql: `${dasar} AND ${tanpaBlokir('p.pengguna_id')}`, params: [penontonId, penontonId] };
 }
 
-/** Kolom postingan lengkap. Butuh parameter penontonId tiga kali (disukai, disimpan, diikuti). */
+/** Kolom postingan lengkap. Butuh parameter penontonId lima kali (blokir dua kali, disukai, disimpan, diikuti). */
 export const KOLOM_POSTINGAN = `
   p.id, p.isi, p.gambar_path, p.dibuat_pada, p.acara_id AS p_acara_id,
   u.id AS penulis_id, u.nama AS penulis_nama, u.username AS penulis_username, u.peran AS penulis_peran,
@@ -87,7 +103,7 @@ export const KOLOM_POSTINGAN = `
   kp.nama AS topik,
   (SELECT COUNT(*) FROM suka_postingan s WHERE s.postingan_id = p.id) AS jumlah_suka,
   (SELECT COUNT(*) FROM komentar c JOIN pengguna cu ON cu.id = c.pengguna_id
-    WHERE c.postingan_id = p.id AND cu.aktif) AS jumlah_komentar,
+    WHERE c.postingan_id = p.id AND cu.aktif AND ${tanpaBlokir('c.pengguna_id')}) AS jumlah_komentar,
   EXISTS (SELECT 1 FROM suka_postingan s WHERE s.postingan_id = p.id AND s.pengguna_id = ?) AS disukai,
   EXISTS (SELECT 1 FROM simpanan s WHERE s.postingan_id = p.id AND s.pengguna_id = ?) AS disimpan,
   EXISTS (SELECT 1 FROM mengikuti m WHERE m.diikuti_id = p.pengguna_id AND m.pengikut_id = ?) AS mengikuti_penulis,

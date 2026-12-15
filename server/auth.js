@@ -5,7 +5,7 @@ import { galat } from './galat.js';
 const NAMA_COOKIE = 'ea_sesi';
 const UMUR_SESI_HARI = 30;
 
-export { hashSandi, cocokSandi, cekSandiBaru } from './sandi.js';
+export { hashSandi, cocokSandi, cocokSandiAkun, cekSandiBaru } from './sandi.js';
 
 /* ---------- Sesi ---------- */
 
@@ -41,6 +41,9 @@ export async function hapusSesi(req, res) {
   if (token) await query('DELETE FROM sesi WHERE token_hash = ?', [hashToken(token)]);
   aturCookie(res, '', 0);
 }
+
+/** Hapus sesi yang sudah kedaluwarsa (dipanggil saat server mulai, lalu sekali sehari). */
+export const bersihkanSesi = () => query('DELETE FROM sesi WHERE kedaluwarsa_pada <= UTC_TIMESTAMP()');
 
 /** Middleware: isi req.pengguna dari cookie sesi (atau null untuk tamu). */
 export async function muatPengguna(req, res, next) {
@@ -79,22 +82,43 @@ export const wajibPeran = (...peran) => (req, res, next) => {
 
 export const adalahAdmin = pengguna => pengguna?.peran === 'admin' || pengguna?.peran === 'super_admin';
 
-/* ---------- Pembatas percobaan gagal (di memori, per IP) ---------- */
+/* ---------- Pembatas percobaan (di memori) ---------- */
 
-const percobaan = new Map();
+const MAKS_KUNCI = 10000;
+const percobaan = new Map();   // kunci -> { jumlah, reset }
 
-/** Tolak kalau sudah terlalu banyak percobaan gagal dalam jendela waktu. */
-export function cekBatas(kunci, maks = 10) {
-  const data = percobaan.get(kunci);
-  if (data && data.reset > Date.now() && data.jumlah >= maks) {
-    throw galat(429, 'Terlalu banyak percobaan. Coba lagi beberapa menit lagi.');
+/** Buang catatan yang sudah lewat waktunya. Kalau masih terlalu banyak, buang yang paling lama dibuat. */
+function rapikanPercobaan() {
+  const sekarang = Date.now();
+  for (const [kunci, data] of percobaan) if (data.reset <= sekarang) percobaan.delete(kunci);
+  for (const kunci of percobaan.keys()) {
+    if (percobaan.size <= MAKS_KUNCI * 0.9) break;
+    percobaan.delete(kunci);
   }
 }
 
-export function catatGagal(kunci, jendelaMenit = 15) {
+/**
+ * Ambil satu jatah percobaan, atau tolak (429) kalau jatahnya habis. Panggil SEBELUM pekerjaan
+ * yang ditunggu (query, hash), supaya permintaan yang datang bersamaan ikut terhitung.
+ * Kembalikan jatahnya dengan kembalikanJatah() kalau percobaannya berhasil.
+ */
+export function ambilJatah(kunci, maks, jendelaMenit) {
   const sekarang = Date.now();
+  let data = percobaan.get(kunci);
+  if (!data || data.reset <= sekarang) {
+    percobaan.delete(kunci);   // supaya urutan Map mengikuti waktu dibuat
+    data = { jumlah: 0, reset: sekarang + jendelaMenit * 60000 };
+    percobaan.set(kunci, data);
+    if (percobaan.size > MAKS_KUNCI) rapikanPercobaan();
+  }
+  if (data.jumlah >= maks) {
+    const menit = Math.ceil((data.reset - sekarang) / 60000);
+    throw galat(429, `Terlalu banyak percobaan. Coba lagi ${menit} menit lagi.`);
+  }
+  data.jumlah += 1;
+}
+
+export function kembalikanJatah(kunci) {
   const data = percobaan.get(kunci);
-  if (!data || data.reset < sekarang) percobaan.set(kunci, { jumlah: 1, reset: sekarang + jendelaMenit * 60000 });
-  else data.jumlah += 1;
-  if (percobaan.size > 10000) percobaan.clear();
+  if (data?.jumlah) data.jumlah -= 1;
 }

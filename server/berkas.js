@@ -1,4 +1,4 @@
-import { mkdir, writeFile, unlink } from 'node:fs/promises';
+import { copyFile, mkdir, writeFile, unlink } from 'node:fs/promises';
 import { randomBytes } from 'node:crypto';
 import path from 'node:path';
 import { galat } from './galat.js';
@@ -47,6 +47,38 @@ export async function hapusBerkas(relatif) {
   const tujuan = path.resolve(FOLDER_UNGGAHAN, relatif);
   if (!tujuan.startsWith(FOLDER_UNGGAHAN + path.sep)) return;   // jaga-jaga: hanya di dalam folder unggahan
   await unlink(tujuan).catch(error => { if (error.code !== 'ENOENT') console.error('Gagal menghapus berkas', relatif, error.message); });
+}
+
+/**
+ * Jalankan `fungsi(simpan)`, dengan `simpan` = simpanDataUrl. Kalau fungsinya gagal,
+ * semua berkas yang sudah disimpan lewat `simpan` dihapus lagi, jadi tidak ada berkas yatim.
+ */
+export async function denganBerkas(fungsi) {
+  const tersimpan = [];
+  const simpan = async (...argumen) => {
+    const relatif = await simpanDataUrl(...argumen);
+    tersimpan.push(relatif);
+    return relatif;
+  };
+  try {
+    return await fungsi(simpan);
+  } catch (error) {
+    await Promise.all(tersimpan.map(hapusBerkas));
+    throw error;
+  }
+}
+
+/**
+ * Salin berkas publik ke folder privat dan kembalikan path barunya. Dipakai saat admin
+ * menyembunyikan postingan; berkas publiknya dihapus pemanggil setelah database tersimpan.
+ */
+export async function salinKePrivat(relatif) {
+  if (!relatif?.startsWith('publik/')) return relatif;
+  const baru = relatif.replace(/^publik/, 'privat');
+  const tujuan = path.join(FOLDER_UNGGAHAN, baru);
+  await mkdir(path.dirname(tujuan), { recursive: true });
+  await copyFile(path.join(FOLDER_UNGGAHAN, relatif), tujuan).catch(error => { if (error.code !== 'ENOENT') throw error; });
+  return baru;
 }
 
 /** Path di database -> URL untuk browser. */

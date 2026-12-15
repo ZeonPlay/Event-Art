@@ -7,13 +7,13 @@ import { renderPosts, setFeedTab, syncFeedTabs, openPost, renderDetail, getDetai
 import { renderProfile, setProfileTab, syncAccountChrome, initialiseProfileEditor } from './features/profile.js';
 import { renderTickets } from './features/tickets.js';
 import { applySearch, browseCategory, setActiveFilter } from './features/search.js';
-import { cariAkun, initialiseCariAkun, modeAkun } from './features/cari-akun.js';
+import { cariAkun, initialiseCariAkun, lupakanHasilAkun, modeAkun } from './features/cari-akun.js';
 import { navigate, handleRoute, toggleTheme, syncThemeIcons } from './features/navigation.js';
 import { openAuth, requireLogin, handleSessionError } from './features/auth.js';
 
 // Jembatan untuk atribut onclick di HTML dan template: hanya fungsi yang benar-benar dipanggil dari sana.
 window.EventArt = {
-  navigate, openEvent, cvLoaded, startRegistration, openPost, setFeedTab, setProfileTab,
+  navigate, openEvent, cvLoaded, startRegistration, openPost,
   closeModal, fitMedia, browseCategory, applySearch, toggleReport, reportPost,
   openPostModal, openVerification, refresh: null
 };
@@ -32,6 +32,7 @@ function applyRole() {
 /** Muat ulang data dari server untuk tampilan yang sedang terbuka. */
 export async function refresh() {
   const scrollPosition = window.scrollY;
+  lupakanHasilAkun();
   applyRole();
   await loadEvents();
   const tasks = [renderPosts()];
@@ -133,7 +134,6 @@ function initialiseComposer() {
     submit.textContent = 'Mengirim…';
     try {
       const gambar = file ? await compactImageData(file) : null;
-      if (file && !gambar) throw new Error('Foto tidak bisa dibaca');
       await kirim('/postingan', { isi, gambar, topik: topic.value || null });
       form.reset();
       clearPhoto();
@@ -167,7 +167,6 @@ function initialiseForms() {
     button.disabled = true;
     try {
       const bukti = await compactImageData(file, 1280, 0.8);
-      if (!bukti) throw new Error('Gambar bukti tidak bisa dibaca');
       await kirim('/verifikasi', { deskripsi, bukti });
       closeModal('verificationModal');
       form.reset();
@@ -245,7 +244,10 @@ function initialiseStaticControls() {
     const authButton = event.target.closest('[data-auth-open]');
     if (authButton) openAuth(authButton.dataset.authOpen);
     const backdrop = event.target;
-    if (backdrop.classList?.contains('modal-backdrop') && !backdrop.dataset.persistent) backdrop.classList.remove('open');
+    if (backdrop.classList?.contains('modal-backdrop') && !backdrop.dataset.persistent) {
+      closeModal(backdrop.id);
+      backdrop.classList.remove('open');   // dialog yang tidak dibuka lewat openModal (mis. form masuk)
+    }
     if (!event.target.closest('.more-btn, .report-menu')) closeMenus();
   });
 

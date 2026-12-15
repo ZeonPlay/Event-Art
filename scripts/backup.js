@@ -19,13 +19,14 @@ const d = new Date();
 const dua = n => String(n).padStart(2, '0');
 const cap = `${d.getFullYear()}-${dua(d.getMonth() + 1)}-${dua(d.getDate())}_${dua(d.getHours())}${dua(d.getMinutes())}${dua(d.getSeconds())}`;
 
-async function jalankan(perintah, argumen, { env, keluaran } = {}) {
+async function jalankan(perintah, argumen, { env, keluaran, peringatan = [] } = {}) {
   const proses = spawn(perintah, argumen, {
     env: { ...process.env, ...env }, stdio: ['ignore', keluaran ? 'pipe' : 'ignore', 'inherit']
   });
   const selesai = once(proses, 'close');
   if (keluaran) await Promise.all([selesai, pipeline(proses.stdout, createWriteStream(keluaran))]);
   const [kode] = await selesai;
+  if (peringatan.includes(kode)) return kode;
   if (kode !== 0) throw new Error(`${perintah} gagal (kode ${kode})`);
 }
 
@@ -45,7 +46,10 @@ try {
     isi.push(`--transform=s,^${path.basename(unggahan)},uploads,`, '-C', path.dirname(unggahan), path.basename(unggahan));
   }
   const arsip = path.join(sementara, 'arsip.tar.gz');
-  await jalankan('tar', ['-czf', arsip, ...isi]);
+  // Kode 1 = ada berkas yang berubah selagi dibaca (mis. seseorang sedang mengunggah). Arsipnya tetap utuh.
+  if (await jalankan('tar', ['-czf', arsip, ...isi], { peringatan: [1] }) === 1) {
+    console.warn('! Ada unggahan yang berubah selama backup. Jalankan sekali lagi kalau ingin yang paling baru.');
+  }
 
   // Nama akhir baru dipakai setelah arsip utuh, jadi backup setengah jadi tidak pernah tersisa.
   const hasil = path.join(tujuan, `eventart-${cap}.tar.gz`);

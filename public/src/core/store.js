@@ -30,6 +30,8 @@ export async function muatKategori() {
 
 export const currentMode = () => sesi.pengguna?.peran || 'tamu';
 export const adalahSaya = id => !!sesi.pengguna && sesi.pengguna.id === id;
+/** Akun admin tidak ikut acara; Super Admin boleh (spesifikasi bagian 4). */
+export const bolehIkutAcara = () => currentMode() !== 'admin';
 export const adalahAdmin = () => ['admin', 'super_admin'].includes(currentMode());
 
 export function profileInitials(name) {

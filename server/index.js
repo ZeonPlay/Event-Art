@@ -3,8 +3,8 @@ import path from 'node:path';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { pool } from './db.js';
-import { GalatHttp } from './galat.js';
-import { muatPengguna } from './auth.js';
+import { GalatHttp, galat } from './galat.js';
+import { muatPengguna, bersihkanSesi } from './auth.js';
 import { FOLDER_UNGGAHAN } from './berkas.js';
 import ruteAkun from './rute/akun.js';
 import rutePostingan from './rute/postingan.js';
@@ -56,8 +56,19 @@ app.get('/sitemap.xml', (req, res) => {
 });
 
 /* ---------- Berkas statis ---------- */
-app.use(express.static(path.join(akar, 'public'), { index: 'index.html' }));
-app.use('/uploads/publik', express.static(path.join(FOLDER_UNGGAHAN, 'publik'), { maxAge: '7d', index: false }));
+app.use(express.static(path.join(akar, 'public'), {
+  index: 'index.html',
+  // no-cache = selalu tanya server dulu apakah berkasnya berubah; private = jangan disimpan Cloudflare,
+  // karena Cloudflare mengabaikan no-cache biasa dan menyuruh browser
+  // menyimpannya 4 jam. Akibatnya setelah update sebagian pengunjung memakai campuran kode lama dan baru.
+  setHeaders: (res, berkas) => { if (/\.(js|css|html)$/.test(berkas)) res.set('Cache-Control', 'private, no-cache'); }
+}));
+app.use('/uploads/publik', express.static(path.join(FOLDER_UNGGAHAN, 'publik'), {
+  index: false,
+  // Browser menyimpan 7 hari, tapi Cloudflare (s-maxage) hanya 1 jam, supaya foto yang dihapus
+  // atau disembunyikan admin tidak terus dilayani dari sana.
+  setHeaders: res => res.set('Cache-Control', 'public, max-age=604800, s-maxage=3600')
+}));
 app.get('/vendor/jsQR.js', (req, res) => res.sendFile(path.join(akar, 'node_modules/jsqr/dist/jsQR.js')));
 
 /* ---------- API ---------- */
@@ -73,8 +84,21 @@ api.use((req, res, next) => {
   if (asal && hostAsal !== req.get('host')) throw new GalatHttp(403, 'Asal permintaan tidak diizinkan');
   next();
 });
-api.use(express.json({ limit: '12mb' }));
 api.use(muatPengguna);
+
+// Badan besar hanya untuk rute yang menerima berkas, dan hanya setelah masuk. Selain itu cukup 100 KB.
+// Formulir pendaftaran bisa memuat beberapa berkas 5 MB (base64 menambah sepertiga), jadi batasnya lebih tinggi.
+const jsonKecil = express.json({ limit: '100kb' });
+const jsonBerkas = express.json({ limit: '12mb' });
+const jsonPendaftaran = express.json({ limit: '30mb' });
+const RUTE_BERKAS = /^(POST \/(postingan|acara|verifikasi)|PUT \/acara\/\d+|PATCH \/profil)\/?$/i;
+const RUTE_PENDAFTARAN = /^POST \/jenis\/\d+\/daftar\/?$/i;
+api.use((req, res, next) => {
+  const rute = `${req.method} ${req.path}`;
+  const baca = RUTE_PENDAFTARAN.test(rute) ? jsonPendaftaran : RUTE_BERKAS.test(rute) ? jsonBerkas : jsonKecil;
+  if (baca !== jsonKecil && !req.pengguna) throw galat(401, 'Silakan masuk terlebih dahulu', 'BELUM_MASUK');
+  baca(req, res, next);
+});
 api.use(ruteAkun, rutePostingan, ruteAcara, rutePendaftaran, ruteAdmin, ruteBerkas);
 api.use((req, res) => res.status(404).json({ pesan: 'Alamat API tidak ditemukan' }));
 
@@ -82,21 +106,40 @@ app.use('/api', api);
 
 /* ---------- Penanganan error ---------- */
 app.use((error, req, res, next) => {
+  if (res.headersSent) return next(error);   // jawaban sudah terlanjur dikirim: biarkan Express memutusnya
   if (error instanceof GalatHttp) return res.status(error.status).json({ pesan: error.message, kode: error.kode });
   if (error.type === 'entity.too.large') return res.status(413).json({ pesan: 'Berkas terlalu besar' });
   if (error.type === 'entity.parse.failed') return res.status(400).json({ pesan: 'Data tidak valid' });
   if (error.status === 404 || error.code === 'ENOENT') return res.status(404).json({ pesan: 'Tidak ditemukan' });
+  // Kesalahan permintaan lain (alamat rusak, koneksi terputus, dsb.) bukan kesalahan server.
+  if (error.status >= 400 && error.status < 500) return res.status(error.status).json({ pesan: 'Permintaan tidak valid' });
   console.error('[EventArt]', req.method, req.originalUrl, error);
   res.status(500).json({ pesan: 'Terjadi kesalahan di server' });
 });
 
 const port = Number(process.env.PORT || 3000);
-const server = app.listen(port, process.env.HOST || '127.0.0.1', () => {
+const server = app.listen(port, process.env.HOST || '127.0.0.1', error => {
+  if (error) {
+    console.error(error.code === 'EADDRINUSE'
+      ? `Port ${port} sudah dipakai. Mungkin EventArt sudah berjalan di terminal lain.`
+      : `Server gagal dijalankan: ${error.message}`);
+    process.exit(1);
+  }
   console.log(`EventArt berjalan di http://${process.env.HOST || '127.0.0.1'}:${port}`);
 });
 
+const rapikanSesi = () => bersihkanSesi().catch(error => console.error('[EventArt] Gagal membersihkan sesi lama:', error.message));
+rapikanSesi();
+setInterval(rapikanSesi, 24 * 3600000).unref();
+
+/** Tunggu permintaan yang sedang berjalan selesai (paling lama 10 detik), baru tutup database. */
+let sedangBerhenti = false;
 async function berhenti() {
-  server.close();
+  if (sedangBerhenti) return;
+  sedangBerhenti = true;
+  const paksa = setTimeout(() => server.closeAllConnections(), 10000);
+  await new Promise(selesai => server.close(selesai));
+  clearTimeout(paksa);
   await pool.end().catch(() => {});
   process.exit(0);
 }

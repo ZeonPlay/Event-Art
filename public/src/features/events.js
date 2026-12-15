@@ -1,6 +1,6 @@
 /** Acara: kartu Jelajahi, kartu acara di beranda, detail acara, pendaftaran, pembayaran. */
 import { api, kirim } from '../core/api.js';
-import { sesi, adalahAdmin, NAMA_TIKET } from '../core/store.js';
+import { sesi, bolehIkutAcara, NAMA_TIKET } from '../core/store.js';
 import { escapeHtml, icon, lencana, openModal, closeModal, toast, compactImageData, readFileData, avatarHtml, rasioFoto, mediaStyle } from '../core/dom.js';
 import { formatAcara, formatAcaraPendek, relatif, rupiah, rentangJam } from '../core/waktu.js';
 import { requireLogin } from './auth.js';
@@ -42,7 +42,7 @@ function eventCard(acara) {
   const poster = posterAtauCadangan(acara, `Poster ${acara.judul}`);
   const status = batal
     ? '<span class="xp-flag is-bad">Dibatalkan</span>'
-    : acara.harga && new Date(acara.mulai_pada) > new Date() ? '<span class="xp-flag is-open">Pendaftaran dibuka</span>' : '';
+    : acara.pendaftaran_dibuka ? '<span class="xp-flag is-open">Pendaftaran dibuka</span>' : '';
   const pemilik = acara.penyelenggara;
   return `<button class="xp-card${batal ? ' is-cancelled' : ''}" type="button" data-event-card="${acara.id}" data-category="${escapeHtml(acara.kategori.kode)}" data-search="${escapeHtml(searchText(acara))}" onclick="window.EventArt.openEvent(${acara.id})" aria-label="Lihat ${escapeHtml(acara.judul)}">
     <span class="xp-cover">${poster}<span class="xp-date" aria-hidden="true"><strong>${w.tanggal}</strong><small>${w.bulan}</small></span>${status}</span>
@@ -86,9 +86,9 @@ export function inlineEventCard(post, moreMenu) {
     ? '<span class="ev-chip is-bad">Dibatalkan</span>'
     : lewat ? '<span class="ev-chip">Acara sudah lewat</span>'
     : acara.jumlah_jenis
-      ? `${harga ? `<span class="ev-chip is-price">${escapeHtml(harga)}</span>` : ''}<span class="ev-chip ${acara.harga ? 'is-open' : ''}">${acara.harga ? 'Pendaftaran dibuka' : 'Pendaftaran ditutup'}</span>`
+      ? `${harga ? `<span class="ev-chip is-price">${escapeHtml(harga)}</span>` : ''}<span class="ev-chip ${acara.pendaftaran_dibuka ? 'is-open' : ''}">${acara.pendaftaran_dibuka ? 'Pendaftaran dibuka' : 'Pendaftaran ditutup'}</span>`
       : '<span class="ev-chip is-open">Bebas datang</span>';
-  const bisaDaftar = !batal && !lewat && acara.harga;
+  const bisaDaftar = !batal && !lewat && acara.pendaftaran_dibuka;
   const tombol = `<button class="${bisaDaftar ? 'button-primary' : 'button-secondary'} ev-cta" type="button" onclick="event.stopPropagation();${buka}">${bisaDaftar ? 'Lihat &amp; daftar' : 'Lihat acara'}</button>`;
   return `<article class="post post-event" data-post-id="${post.id}" data-author-id="${pemilik.id}" data-search="${escapeHtml(searchText(acara) + ' ' + pemilik.username)}">
     <div class="post-top">${avatarHtml(pemilik, { href: `#/u/${pemilik.username}` })}<div class="post-user"><strong><a href="#/u/${escapeHtml(pemilik.username)}">${escapeHtml(pemilik.nama)}</a> ${lencana(pemilik.peran || 'penyelenggara')}</strong><small>@${escapeHtml(pemilik.username)} · ${relatif(post.dibuat_pada, true)}</small></div>${moreMenu}</div>
@@ -181,7 +181,7 @@ const STATUS_SAYA = {
 function jenisNote(jenis, zona) {
   const jadwal = rentangJam(jenis.jam_mulai, jenis.jam_selesai, zona);
   const kuota = jenis.kuota ? `Sisa ${Math.max(0, jenis.kuota - jenis.terisi)} dari ${jenis.kuota}` : 'Tanpa batas kuota';
-  const tutup = new Date(jenis.tutup_pada).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
+  const tutup = formatAcaraPendek(jenis.tutup_pada, zona).teks;   // di zona acara, sama dengan jam acaranya
   return `${jadwal ? jadwal + ' · ' : ''}${jenis.harga ? 'Berbayar' : 'Gratis'} · ${kuota} · Ditutup ${tutup}`;
 }
 
@@ -190,7 +190,7 @@ function registrationButton(acara, jenis) {
     return `<button class="button-secondary button-small" type="button" onclick="window.EventArt.navigate('tickets')">${STATUS_SAYA[jenis.status_saya]}</button>`;
   }
   if (jenis.alasan_tutup) return `<button class="button-secondary button-small" type="button" disabled>${escapeHtml(jenis.alasan_tutup)}</button>`;
-  if (acara.milik_saya || adalahAdmin()) return '';
+  if (acara.milik_saya || !bolehIkutAcara()) return '';
   return `<button class="button-primary button-small" type="button" onclick="window.EventArt.startRegistration(${jenis.id})">Daftar</button>`;
 }
 
@@ -252,7 +252,7 @@ export function startRegistration(jenisId) {
   const acara = currentEvent;
   const jenis = acara?.jenis.find(item => item.id === jenisId);
   if (!jenis) return;
-  if (adalahAdmin()) return toast('Akun admin tidak bisa mendaftar acara');
+  if (!bolehIkutAcara()) return toast('Akun admin tidak bisa mendaftar acara');
 
   closeModal('eventModal');
   const paymentNotice = jenis.harga
@@ -264,9 +264,13 @@ export function startRegistration(jenisId) {
   document.getElementById('registrationForm').addEventListener('submit', event => submitRegistration(event, acara, jenis));
 }
 
-/** Kumpulkan jawaban formulir (berkas dibaca sebagai data URL). */
+const MAKS_TOTAL_MB = 20;   // semua berkas dalam satu formulir; sisa batas 30 MB di server untuk base64 dan bukti bayar
+const adalahPdf = file => file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+
+/** Kumpulkan jawaban formulir (berkas dibaca sebagai data URL). Semua masalah berkas ketahuan di sini, sebelum membayar. */
 async function bacaFormulir(form, jenis) {
   const jawaban = [];
+  let total = 0;
   for (const q of jenis.pertanyaan) {
     const input = form.querySelector(`[data-q="${q.id}"]`);
     if (q.tipe === 'checkbox') jawaban.push({ pertanyaan_id: q.id, nilai: input.checked });
@@ -275,7 +279,9 @@ async function bacaFormulir(form, jenis) {
       const file = input.files?.[0];
       if (file) {
         if (file.size > 5 * 1024 * 1024) throw new Error(`Berkas "${q.label}" maksimal 5 MB`);
-        const data = file.type.startsWith('image/') ? await compactImageData(file) : await readFileData(file);
+        const data = adalahPdf(file) ? await readFileData(file) : await compactImageData(file);
+        total += Math.floor((data.length - data.indexOf(',') - 1) / 4) * 3 - 2;   // base64 -> byte
+        if (total > MAKS_TOTAL_MB * 1024 * 1024) throw new Error(`Total semua berkas maksimal ${MAKS_TOTAL_MB} MB. Perkecil salah satunya.`);
         jawaban.push({ pertanyaan_id: q.id, berkas: data });
       }
     } else jawaban.push({ pertanyaan_id: q.id, nilai: input.value });
@@ -289,11 +295,9 @@ async function kirimPendaftaran(jenis, data) {
     closeModal('registerModal');
     toast(data.bukti ? 'Bukti terkirim. Menunggu pemeriksaan Penyelenggara.' : 'Pendaftaran terkirim. Menunggu persetujuan Penyelenggara.');
     window.EventArt.navigate('tickets');
-    return true;
   } catch (error) {
     toast(error.message);
     if (error.kode === 'SUDAH_DAFTAR') { closeModal('registerModal'); window.EventArt.navigate('tickets'); }
-    return false;
   }
 }
 
@@ -321,8 +325,14 @@ function showPayment(acara, jenis, data) {
     const file = document.getElementById('paymentProof').files?.[0];
     if (!file) return toast('Pilih foto bukti pembayaran terlebih dahulu');
     event.target.disabled = true;
-    const bukti = await compactImageData(file, 1280, 0.8);
-    if (!bukti) { event.target.disabled = false; return toast('Gambar bukti tidak bisa dibaca'); }
-    if (!(await kirimPendaftaran(jenis, { ...data, bukti }))) event.target.disabled = false;
+    const tombol = event.target;
+    try {
+      const bukti = await compactImageData(file, 1280, 0.8);
+      await kirimPendaftaran(jenis, { ...data, bukti });
+    } catch (error) {
+      toast(error.message);
+    } finally {
+      tombol.disabled = false;
+    }
   });
 }
