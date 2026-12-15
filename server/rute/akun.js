@@ -26,8 +26,9 @@ function cekUsername(nilai) {
 
 function galatDuplikat(error) {
   if (error.errno === 1062) {
-    if (/username/.test(error.message)) return galat(409, 'Username sudah dipakai');
-    if (/email/.test(error.message)) return galat(409, 'Email sudah terdaftar');
+    // Pakai sqlMessage: error.message ikut memuat teks SQL, yang selalu menyebut kolom username.
+    if (/uq_pengguna_username'?$/.test(error.sqlMessage)) return galat(409, 'Username sudah dipakai');
+    if (/uq_pengguna_email'?$/.test(error.sqlMessage)) return galat(409, 'Email sudah terdaftar');
   }
   return error;
 }
