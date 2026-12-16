@@ -1,4 +1,4 @@
-/** Acara: kartu Jelajahi, kartu acara di beranda, detail acara, pendaftaran, pembayaran. */
+/** Acara: halaman Acara, postingan acara, detail acara, pendaftaran, pembayaran. */
 import { api, kirim } from '../core/api.js';
 import { sesi, bolehIkutAcara, NAMA_TIKET } from '../core/store.js';
 import { escapeHtml, icon, lencana, openModal, closeModal, toast, compactImageData, readFileData, avatarHtml, rasioFoto, mediaStyle } from '../core/dom.js';
@@ -9,16 +9,11 @@ import { requireLogin } from './auth.js';
 let acaraList = [];
 let acaraDimuat = false;
 
-const JUDUL_STRIP = '<h2>Acara mendatang</h2>';
-
-/** Kerangka di semua tempat yang menampilkan acara, sampai daftarnya pertama kali dimuat. */
+/** Kerangka halaman Acara, sampai daftarnya pertama kali dimuat. */
 export function kerangkaAcara() {
   if (acaraDimuat) return;
+  document.getElementById('acaraUtama').replaceChildren();
   document.getElementById('exploreEventGrid').innerHTML = kerangka('kartu');
-  document.getElementById('upcomingEvents').innerHTML = kerangka('mini');
-  const strip = document.getElementById('homeEventStrip');
-  strip.hidden = false;
-  strip.innerHTML = `<div class="es-head">${JUDUL_STRIP}</div>${kerangka('strip')}`;
   window.EventArt?.applySearch?.();
 }
 
@@ -29,8 +24,7 @@ export async function loadEvents() {
   } catch (error) {
     toast(error.message);
     if (acaraDimuat) return;   // daftar yang sudah tampil dibiarkan
-    document.getElementById('homeEventStrip').hidden = true;
-    ['exploreEventGrid', 'upcomingEvents'].forEach(id => gagalMuat(document.getElementById(id), 'Acara belum bisa dimuat.', loadEvents));
+    gagalMuat(document.getElementById('exploreEventGrid'), 'Acara belum bisa dimuat.', loadEvents);
     return;
   }
   acaraDimuat = true;
@@ -58,23 +52,48 @@ function posterAtauCadangan(acara, alt) {
   return `<img src="${escapeHtml(acara.poster)}" alt="${escapeHtml(alt)}" loading="lazy" onerror="this.insertAdjacentHTML('afterend', this.dataset.cadangan);this.remove()" data-cadangan="${escapeHtml(cadangan)}">`;
 }
 
-/** Kartu acara di Jelajahi: poster yang diupload jadi wajah kartu. */
+/** Yang perlu diketahui sebelum membuka acaranya: perlu daftar atau tidak, dan biayanya. */
+function labelDaftar(acara) {
+  if (!acara.jumlah_jenis) return 'Bebas datang';
+  if (!acara.pendaftaran_dibuka) return 'Pendaftaran ditutup';
+  return `Daftar ${labelHarga(acara.harga).replace('Gratis', 'gratis')}`;
+}
+
+/** Kartu acara di halaman Acara: poster yang diupload jadi wajah kartu. */
 function eventCard(acara) {
   const w = formatAcaraPendek(acara.mulai_pada, acara.zona_waktu);
   const batal = acara.dibatalkan;
-  const poster = posterAtauCadangan(acara, `Poster ${acara.judul}`);
-  const status = batal
-    ? '<span class="xp-flag is-bad">Dibatalkan</span>'
-    : acara.pendaftaran_dibuka ? '<span class="xp-flag is-open">Pendaftaran dibuka</span>' : '';
-  const pemilik = acara.penyelenggara;
-  return `<button class="xp-card${batal ? ' is-cancelled' : ''}" type="button" data-event-card="${acara.id}" data-category="${escapeHtml(acara.kategori.kode)}" data-search="${escapeHtml(searchText(acara))}" onclick="window.EventArt.openEvent(${acara.id})" aria-label="Lihat ${escapeHtml(acara.judul)}">
-    <span class="xp-cover">${poster}<span class="xp-date" aria-hidden="true"><strong>${w.tanggal}</strong><small>${w.bulan}</small></span>${status}</span>
+  return `<button class="xp-card${batal ? ' is-cancelled' : acara.pendaftaran_dibuka ? ' is-open' : ''}" type="button" data-event-card="${acara.id}" data-category="${escapeHtml(acara.kategori.kode)}" data-search="${escapeHtml(searchText(acara))}" onclick="window.EventArt.openEvent(${acara.id})">
+    <span class="xp-cover">${posterAtauCadangan(acara, '')}<span class="xp-date" aria-hidden="true"><strong>${w.tanggal}</strong><small>${w.bulan}</small></span>${batal ? '<span class="xp-flag is-bad">Dibatalkan</span>' : ''}</span>
     <span class="xp-info">
-      <span class="xp-cat">${escapeHtml(acara.kategori.nama)}</span>
       <strong class="xp-title">${escapeHtml(acara.judul)}</strong>
-      <span class="xp-line">${icon('event')}<span>${escapeHtml(w.teks)}</span></span>
-      <span class="xp-line">${icon('location')}<span>${escapeHtml(tempatLengkap(acara))}</span></span>
-      <span class="xp-org">${avatarHtml(pemilik)}<span>${escapeHtml(pemilik.nama)}</span>${lencana(pemilik.peran || 'penyelenggara')}</span>
+      <span class="xp-line">${escapeHtml(w.teks)}</span>
+      <span class="xp-line">${escapeHtml(tempatLengkap(acara))}</span>
+      ${batal ? '' : `<span class="xp-daftar">${escapeHtml(labelDaftar(acara))}</span>`}
+    </span>
+  </button>`;
+}
+
+/** "Hari ini", "Besok", atau "5 hari lagi", menurut tanggal di perangkat pengguna. */
+function hitungMundur(mulai) {
+  const tengahMalam = waktu => new Date(waktu).setHours(0, 0, 0, 0);
+  const hari = Math.round((tengahMalam(mulai) - tengahMalam(Date.now())) / 86400000);
+  return hari <= 0 ? 'Hari ini' : hari === 1 ? 'Besok' : `${hari} hari lagi`;
+}
+
+/** Acara yang paling dekat waktunya, ditampilkan besar di atas daftar. */
+function utamaHtml(acara) {
+  const w = formatAcaraPendek(acara.mulai_pada, acara.zona_waktu);
+  const buram = acara.poster ? `<img class="ev-blur" src="${escapeHtml(acara.poster)}" alt="" aria-hidden="true">` : '';
+  return `<button class="ut" type="button" onclick="window.EventArt.openEvent(${acara.id})">
+    <span class="ut-poster">${buram}${posterAtauCadangan(acara, '')}</span>
+    <span class="ut-info">
+      <span class="ut-kapan">${hitungMundur(acara.mulai_pada)}</span>
+      <strong class="ut-judul">${escapeHtml(acara.judul)}</strong>
+      <span class="ut-baris">${icon('event')}<span>${escapeHtml(w.teks)}</span></span>
+      <span class="ut-baris">${icon('location')}<span>${escapeHtml(tempatLengkap(acara))}</span></span>
+      ${acara.deskripsi ? `<span class="ut-ket">${escapeHtml(acara.deskripsi)}</span>` : ''}
+      <span class="ut-bawah"><span class="button-primary">${acara.pendaftaran_dibuka ? 'Lihat dan daftar' : 'Lihat acara'}</span><span class="xp-daftar">${escapeHtml(labelDaftar(acara))}</span></span>
     </span>
   </button>`;
 }
@@ -87,7 +106,7 @@ function labelHarga(harga) {
 }
 
 /**
- * Postingan acara di beranda: kepala seperti postingan biasa, lalu kartu acara besar.
+ * Postingan resmi acara (dibuka dari detail acara, atau dari Tersimpan): kepala seperti postingan biasa, lalu kartu acara besar.
  * Poster tampil selebar kartu (utuh, sisi kosong diisi versi buram poster), lencana tanggal
  * di pojok, lalu judul, waktu, tempat, harga, dan tombol daftar selebar kartu.
  */
@@ -129,56 +148,26 @@ export function inlineEventCard(post, moreMenu) {
   </article>`;
 }
 
-/** Deretan "Acara mendatang" di atas Beranda (dipakai saat kolom kanan tidak tampil). */
-function stripHtml(daftar) {
-  const kartu = daftar.map(acara => {
-    const w = formatAcaraPendek(acara.mulai_pada, acara.zona_waktu);
-    const poster = posterAtauCadangan(acara, '');
-    const harga = labelHarga(acara.harga);
-    return `<button class="es-card" type="button" onclick="window.EventArt.openEvent(${acara.id})" aria-label="${escapeHtml(acara.judul)}, ${escapeHtml(w.teks)}">
-      <span class="es-cover">${poster}<span class="xp-date" aria-hidden="true"><strong>${w.tanggal}</strong><small>${w.bulan}</small></span></span>
-      <strong class="es-title">${escapeHtml(acara.judul)}</strong>
-      <small class="es-sub">${escapeHtml(acara.kota || acara.tempat || '')}${harga ? ` · ${escapeHtml(harga)}` : ''}</small>
-    </button>`;
-  }).join('');
-  return `<div class="es-head">${JUDUL_STRIP}<button type="button" onclick="window.EventArt.navigate('explore')">Lihat semua</button></div>
-    <div class="es-track">${kartu}<button class="es-card es-more" type="button" onclick="window.EventArt.navigate('explore')"><span class="es-cover">${icon('explore', 'material-icon')}<small>Lihat semua acara</small></span></button></div>`;
-}
-
 function renderEvents() {
-  const grid = document.getElementById('exploreEventGrid');
-  const upcoming = document.getElementById('upcomingEvents');
-  if (grid) grid.innerHTML = acaraList.map(eventCard).join('');
-  const mendatang = acaraList.filter(acara => !acara.dibatalkan && new Date(acara.mulai_pada) > new Date())
-    .sort((a, b) => new Date(a.mulai_pada) - new Date(b.mulai_pada));
-  const strip = document.getElementById('homeEventStrip');
-  if (strip) {
-    strip.hidden = !mendatang.length;
-    strip.innerHTML = mendatang.length ? stripHtml(mendatang.slice(0, 10)) : '';
-  }
-  if (upcoming) {
-    const next = mendatang.slice(0, 3);
-    upcoming.innerHTML = next.length
-      ? next.map(miniHtml).join('')
-      : '<p class="event-mini-empty">Belum ada acara mendatang</p>';
-  }
+  document.getElementById('exploreEventGrid').innerHTML = acaraList.map(eventCard).join('');
+  // Daftar dari server sudah urut dari yang paling dekat.
+  const terdekat = acaraList.find(acara => !acara.dibatalkan && new Date(acara.mulai_pada) > new Date());
+  const utama = document.getElementById('acaraUtama');
+  utama.dataset.id = terdekat?.id ?? '';
+  utama.innerHTML = terdekat ? utamaHtml(terdekat) : '';
   window.EventArt?.applySearch?.();
 }
 
-/**
- * Satu baris "Acara mendatang" di kolom kanan: poster mini, judul, waktu, tempat dan harga.
- * Acara yang dibatalkan tidak masuk daftar ini (lihat `mendatang` di renderEvents).
- */
-function miniHtml(acara) {
+/** Acara yang dibahas sebuah postingan Obrolan: poster mini, judul, dan waktunya. Menekannya membuka acara. */
+export function bahasHtml(acara) {
   const w = formatAcaraPendek(acara.mulai_pada, acara.zona_waktu);
-  const cadangan = `<span class="event-mini-fallback ${posterClass(acara)}">${icon('event', 'material-icon')}</span>`;
+  const cadangan = `<span class="bahas-cadangan ${posterClass(acara)}">${icon('event')}</span>`;
   const poster = acara.poster
     ? `<img src="${escapeHtml(acara.poster)}" alt="" loading="lazy" onerror="this.insertAdjacentHTML('afterend', this.dataset.cadangan);this.remove()" data-cadangan="${escapeHtml(cadangan)}">`
     : cadangan;
-  const keterangan = [acara.tempat || acara.kota, labelHarga(acara.harga)].filter(Boolean).map(escapeHtml).join(' · ');
-  return `<button class="event-mini" type="button" onclick="window.EventArt.openEvent(${acara.id})">
-    <span class="event-mini-poster">${poster}</span>
-    <span class="event-mini-text"><strong>${escapeHtml(acara.judul)}</strong><time datetime="${escapeHtml(acara.mulai_pada)}">${w.hari}, ${w.tanggal} ${w.bulan} · ${w.jam}</time><span>${keterangan}</span></span>
+  return `<button class="bahas" type="button" onclick="window.EventArt.openEvent(${acara.id})">
+    <span class="bahas-poster">${poster}</span>
+    <span class="bahas-teks"><strong>${escapeHtml(acara.judul)}</strong><small>${acara.dibatalkan ? 'Dibatalkan' : escapeHtml(w.teks)}</small></span>${icon('chevron', 'material-icon')}
   </button>`;
 }
 
@@ -252,9 +241,40 @@ export async function openEvent(id) {
     ? `<section class="event-registration"><h3>Aturan refund</h3><p class="event-description">${escapeHtml(acara.aturan_refund)}</p></section>`
     : '';
   const organizer = `<p class="event-description">Diselenggarakan oleh <a href="/@${escapeHtml(acara.penyelenggara.username)}" onclick="window.EventArt.closeModal('eventModal')">${escapeHtml(acara.penyelenggara.nama)}</a></p>`;
-  content.innerHTML = `<div class="modal-head"><strong class="event-modal-category">${escapeHtml(acara.kategori.nama)}</strong><button class="modal-close" type="button" onclick="window.EventArt.closeModal('eventModal')" aria-label="Tutup">${icon('close')}</button></div>${posterHtml(acara)}<div class="event-modal-content"><h2 id="eventTitle">${escapeHtml(acara.judul)}</h2><div class="meta-line"><span>${icon('event')}${escapeHtml(waktu.full)}</span><span>${icon('location')}${escapeHtml([acara.tempat, acara.kota, acara.provinsi].join(', '))}</span></div>${cancelled}${freeEntry}${acara.deskripsi ? `<p class="event-description">${escapeHtml(acara.deskripsi)}</p>` : ''}${organizer}${registration}${refund}${acara.postingan_id ? `<p><button class="profile-link" type="button" onclick="window.EventArt.closeModal('eventModal');window.EventArt.openPost(${acara.postingan_id})">Lihat komentar</button></p>` : ''}</div>`;
+  content.innerHTML = `<div class="modal-head"><strong class="event-modal-category">${escapeHtml(acara.kategori.nama)}</strong><button class="modal-close" type="button" onclick="window.EventArt.closeModal('eventModal')" aria-label="Tutup">${icon('close')}</button></div>${posterHtml(acara)}<div class="event-modal-content"><h2 id="eventTitle">${escapeHtml(acara.judul)}</h2><div class="meta-line"><span>${icon('event')}${escapeHtml(waktu.full)}</span><span>${icon('location')}${escapeHtml([acara.tempat, acara.kota, acara.provinsi].join(', '))}</span></div>${cancelled}${freeEntry}${acara.deskripsi ? `<p class="event-description">${escapeHtml(acara.deskripsi)}</p>` : ''}${organizer}${registration}${refund}<section class="event-registration"><h3>Obrolan</h3><div id="eventObrolan">${kerangka('komentar', 1)}</div><button class="button-secondary" type="button" id="eventTanya">Tanya atau ceritakan acara ini</button></section>${acara.postingan_id ? `<p><button class="profile-link" type="button" onclick="window.EventArt.closeModal('eventModal');window.EventArt.openPost(${acara.postingan_id})">Komentari, simpan, atau laporkan acara ini</button></p>` : ''}</div>`;
   const modal = document.querySelector('#eventModal .modal');
   if (modal) modal.scrollTop = 0;
+  document.getElementById('eventTanya').addEventListener('click', () => {
+    closeModal('eventModal');
+    window.EventArt.openPostModal(acara);
+  });
+  muatObrolan(acara, batal);
+}
+
+const OBROLAN_TAMPIL = 3;
+
+/** Postingan Obrolan terbaru yang membahas acara ini. */
+async function muatObrolan(acara, batal) {
+  const wadah = document.getElementById('eventObrolan');
+  let hasil;
+  try {
+    hasil = await api(`/postingan?tab=terbaru&acara=${acara.id}`);
+  } catch {
+    if (!batal()) gagalMuat(wadah, 'Obrolannya belum bisa dimuat.', () => muatObrolan(acara, batal));
+    return;
+  }
+  if (batal() || !wadah.isConnected) return;
+  const { postingan } = hasil;
+  if (!postingan.length) { wadah.innerHTML = '<p class="event-description">Belum ada yang membahas acara ini.</p>'; return; }
+  wadah.innerHTML = postingan.slice(0, OBROLAN_TAMPIL).map(p => `<button class="ob-baris" type="button" data-post="${p.id}">${avatarHtml(p.penulis)}<span><strong>${escapeHtml(p.penulis.nama)}</strong> <small>${relatif(p.dibuat_pada, true)}${p.jumlah_komentar ? ` · ${p.jumlah_komentar} komentar` : ''}</small><span class="ob-isi">${escapeHtml(p.isi)}</span></span></button>`).join('')
+    + (postingan.length > OBROLAN_TAMPIL ? '<button class="profile-link" type="button" data-semua>Lihat semua obrolan</button>' : '');
+  wadah.onclick = event => {
+    const baris = event.target.closest('[data-post]');
+    if (!baris && !event.target.closest('[data-semua]')) return;
+    closeModal('eventModal');
+    if (baris) window.EventArt.openPost(Number(baris.dataset.post));
+    else window.EventArt.bukaObrolan(acara);
+  };
 }
 
 /* ---------- Formulir pendaftaran ---------- */

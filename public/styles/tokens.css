@@ -20,7 +20,7 @@
   --danger: #e47a80;
   --like: #f4407a;
   --font: "Poppins", Inter, ui-sans-serif, system-ui, sans-serif;
-  /* Warna stiker kategori (Jelajahi kategori di kolom kanan): cerah seperti stiker cetak, selalu dengan tinta gelap di atasnya */
+  /* Warna stiker kategori (judul di Panduan komunitas): cerah seperti stiker cetak, selalu dengan tinta gelap di atasnya */
   --st-ink: #1a1512;
   --st-musik: #ff8fc0;
   --st-seni: #7fd9a0;
@@ -29,8 +29,7 @@
   --st-pasar: #ffa970;
   --layout-width: 1340px;
   --side-width: 224px;
-  --feed-width: 640px;
-  --right-width: 292px;
+  --lebar-baca: 720px;   /* Obrolan, profil, tiket, pengaturan; halaman Acara memakai seluruh lebar */
   --column-gap: 28px;
   --z: 1;
 }

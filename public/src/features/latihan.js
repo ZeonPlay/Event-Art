@@ -102,17 +102,18 @@ function susunData() {
 
   const postingan = [];
   const pos = (penulis, isi, menit, suka, komentar, lain = {}) =>
-    postingan.push({ id: id(), isi, gambar: null, dibuat_pada: lalu(menit), penulis, topik: null, jumlah_suka: suka, jumlah_komentar: komentar, disukai: false, disimpan: false, mengikuti_penulis: false, acara: null, ...lain });
-  pos(nara, 'Sketsa suasana pasar sore tadi. Paling suka bagian atap lapaknya! #sketsa', 12, 48, 3, { gambar: alamatGambar(PASAR), topik: 'Seni' });
+    postingan.push({ id: id(), isi, gambar: null, dibuat_pada: lalu(menit), penulis, topik: null, jumlah_suka: suka, jumlah_komentar: komentar, disukai: false, disimpan: false, mengikuti_penulis: false, acara: null, bahas: null, ...lain });
+  const zine = daftarAcara.find(a => a.judul === 'Zine Market');
+  pos(rani, 'Zine Market tahun lalu ramai banget, dan bisa mengobrol langsung dengan pembuatnya. Tahun ini aku datang lagi!', 12, 48, 3, { gambar: alamatGambar(PASAR), topik: 'Pasar kreatif', bahas: zine });
   pos(promo, PENIPUAN, 25, 0, 0);
   pos(otaku, null, 45, 32, 4, { id: parade.postingan_id, acara: parade });
-  pos(sasa, 'Kostum buat Otaku Parade akhirnya jadi. Tiga minggu menjahit, semoga juri suka.', 90, 27, 9, { topik: 'Pop culture' });
-  pos(ara, 'Ada yang mau bareng ke Zine Market? Aku bawa beberapa zine buat ditukar.', 200, 15, 3, { topik: 'Komunitas' });
+  pos(sasa, 'Kostum buat Otaku Parade akhirnya jadi. Tiga minggu menjahit, semoga juri suka.', 90, 27, 9, { topik: 'Pop culture', bahas: parade });
+  pos(ara, 'Ada yang mau bareng ke Zine Market? Aku bawa beberapa zine buat ditukar.', 200, 15, 3, { topik: 'Komunitas', bahas: zine });
 
   const komentar = [
-    [sasa, 'Warnanya hangat banget! Pakai cat apa, Kak?', 9, 5],
-    [dimas, 'Ini pasar yang dekat stasiun, ya?', 7, 2],
-    [ara, 'Minggu depan gambar bareng, yuk!', 4, 3]
+    [sasa, 'Seru nggak kalau datang sendirian?', 9, 5],
+    [dimas, 'Parkirnya gampang, Kak?', 7, 2],
+    [ara, 'Aku juga datang! Tahun lalu pulang bawa tujuh zine.', 4, 3]
   ].map(([penulis, isi, menit, suka]) => ({ id: id(), postingan_id: postingan[0].id, induk_id: null, isi, dibuat_pada: lalu(menit), penulis, jumlah_suka: suka, disukai: false }));
 
   /* Antrean admin */
@@ -150,7 +151,7 @@ const ringkas = a => {
   const harga = a.jenis.filter(j => !j.ditutup).map(j => j.harga || 0);
   return { ...a, jenis: undefined, jumlah_jenis: a.jenis.length, harga: harga.length ? { min: Math.min(...harga), maks: Math.max(...harga) } : null, pendaftaran_dibuka: a.jenis.some(j => bisaDaftar(a, j)) };
 };
-const pos = p => ({ ...p, acara: p.acara && ringkas(p.acara) });
+const pos = p => ({ ...p, acara: p.acara && ringkas(p.acara), bahas: p.bahas && ringkas(p.bahas) });
 const punyaSaya = p => p.pengguna.id === sesi.pengguna.id;
 const rinci = a => ({
   ...ringkas(a), milik_saya: a.penyelenggara.id === sesi.pengguna.id,
@@ -189,10 +190,11 @@ const RUTE = [
   /* Pengguna */
   ['GET', /^\/postingan$/, ({ q }) => {
     const kata = (q.get('q') || '').toLowerCase();
-    return { postingan: data.postingan.filter(p => !kata || JSON.stringify([p.isi, p.penulis.nama, p.acara?.judul]).toLowerCase().includes(kata)).map(pos), ada_lagi: false };
+    const acara = Number(q.get('acara'));
+    return { postingan: data.postingan.filter(p => !p.acara && (!acara || p.bahas?.id === acara) && (!kata || JSON.stringify([p.isi, p.penulis.nama, p.bahas?.judul]).toLowerCase().includes(kata))).map(pos), ada_lagi: false };
   }],
   ['POST', /^\/postingan$/, ({ body }) => {
-    const baru = { id: id(), isi: body.isi, gambar: body.gambar, dibuat_pada: lalu(0), penulis: sesi.pengguna, topik: KATEGORI[body.topik] || null, jumlah_suka: 0, jumlah_komentar: 0, disukai: false, disimpan: false, mengikuti_penulis: false, acara: null };
+    const baru = { id: id(), isi: body.isi, gambar: body.gambar, dibuat_pada: lalu(0), penulis: sesi.pengguna, topik: KATEGORI[body.topik] || null, jumlah_suka: 0, jumlah_komentar: 0, disukai: false, disimpan: false, mengikuti_penulis: false, acara: null, bahas: data.acara.find(a => a.id === body.acara_id) || null };
     data.postingan.unshift(baru);
     data.postinganTerakhir = baru.id;
     return { id: baru.id };
@@ -223,7 +225,8 @@ const RUTE = [
   ['POST', /^\/pengguna\/(\d+)\/ikuti$/, ({ nilai }) => { data.postingan.forEach(p => { if (p.penulis.id === Number(nilai)) p.mengikuti_penulis = true; }); return OK; }],
   ['POST', /^\/postingan\/(\d+)\/suka$/, ({ nilai }) => { const p = dari(data.postingan, nilai); p.disukai = true; p.jumlah_suka += 1; return OK; }],
   ['DELETE', /^\/postingan\/(\d+)\/suka$/, ({ nilai }) => { const p = dari(data.postingan, nilai); p.disukai = false; p.jumlah_suka -= 1; return OK; }],
-  ['GET', /^\/acara$/, () => ({ acara: data.acara.map(ringkas) })],
+  ['GET', /^\/acara$/, () => ({ acara: data.acara.map(ringkas).sort((a, b) => a.mulai_pada.localeCompare(b.mulai_pada)) })],
+  ['GET', /^\/acara\/pilihan$/, () => ({ acara: data.acara.map(ringkas) })],
   ['GET', /^\/acara\/(\d+)$/, ({ nilai }) => ({ acara: rinci(dari([...data.acara, ...data.punyaku], nilai)) })],
   ['POST', /^\/jenis\/(\d+)\/daftar$/, ({ nilai, body }) => {
     const acara = data.acara.find(a => a.jenis.some(j => j.id === Number(nilai))), jenis = dari(acara?.jenis || [], nilai);

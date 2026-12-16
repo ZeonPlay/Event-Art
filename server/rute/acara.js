@@ -48,6 +48,18 @@ r.get('/acara', async (req, res) => {
   res.json({ acara: rows.map(petaAcara) });
 });
 
+/** Pilihan "acara yang dibahas" saat menulis di Obrolan: juga yang sudah lewat, supaya pengalamannya bisa diceritakan. */
+r.get('/acara/pilihan', async (req, res) => {
+  const tampil = syaratAcara(req.pengguna?.id || 0);
+  res.json({
+    acara: await query(
+      `SELECT a.id, a.judul, a.mulai_pada, a.zona_waktu
+         FROM acara a JOIN pengguna pa ON pa.id = a.penyelenggara_id LEFT JOIN postingan p ON p.acara_id = a.id
+        WHERE ${tampil.sql} AND a.mulai_pada >= UTC_TIMESTAMP() - INTERVAL 90 DAY
+        ORDER BY ABS(TIMESTAMPDIFF(MINUTE, UTC_TIMESTAMP(), a.mulai_pada)), a.id LIMIT 100`, tampil.params)
+  });
+});
+
 /**
  * Detail acara. Selain yang boleh melihat seperti biasa, tetap bisa dibuka oleh admin, penyelenggaranya,
  * dan orang yang sudah mendaftar (mis. untuk membaca aturan refund) selama acaranya belum dihapus.
@@ -237,7 +249,7 @@ const simpanAcara = (penyelenggaraId, dasar, jenis, { poster, refund }) =>
         }
       }
     }
-    // Acara otomatis muncul di beranda sebagai postingan (spesifikasi 5.3).
+    // Postingan resmi acara: tempat komentar, suka, simpan, dan laporannya. Tidak ikut tampil di Obrolan.
     await conn.query('INSERT INTO postingan (pengguna_id, acara_id) VALUES (?, ?)', [penyelenggaraId, acara.insertId]);
     return acara.insertId;
   });

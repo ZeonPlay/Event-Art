@@ -5,7 +5,7 @@
  */
 import { satu } from './db.js';
 import { urlBerkas } from './berkas.js';
-import { KOLOM_POSTINGAN, GABUNG_POSTINGAN, petaPostingan, syaratTampil } from './kueri.js';
+import { KOLOM_POSTINGAN, GABUNG_POSTINGAN, petaPostingan, syaratTampil, paramPostingan } from './kueri.js';
 import { alamatPostingan, alamatProfil } from '../public/src/core/alamat.js';
 
 const aman = teks => String(teks ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -23,7 +23,7 @@ const tanggal = acara => new Intl.DateTimeFormat('id-ID', { weekday: 'long', day
 /** Pratinjau postingan, atau null kalau tidak ada atau tidak boleh dilihat umum. */
 export async function pratinjauPostingan(id) {
   const tampil = syaratTampil(0);
-  const row = await satu(`SELECT ${KOLOM_POSTINGAN} ${GABUNG_POSTINGAN} WHERE ${tampil.sql} AND p.id = ?`, [...Array(5).fill(0), ...tampil.params, id]);
+  const row = await satu(`SELECT ${KOLOM_POSTINGAN} ${GABUNG_POSTINGAN} WHERE ${tampil.sql} AND p.id = ?`, [...paramPostingan(0), ...tampil.params, id]);
   if (!row) return null;
   const post = petaPostingan(row), { acara, penulis } = post;
   return {

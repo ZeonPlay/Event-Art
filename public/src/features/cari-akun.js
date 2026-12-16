@@ -1,9 +1,7 @@
 /**
- * Cari akun dari kolom cari. Kata kunci yang diawali @ mencari akun; tanpa @ kolom
- * yang sama mencari acara dan postingan (lihat search.js), jadi keduanya tidak bercampur.
- * Di PC hasil akun muncul sebagai daftar di bawah kolom cari di kolom kanan; di HP
- * muncul di atas daftar acara pada halaman Jelajahi. Tiap hasil menampilkan ringkasan
- * profil dan membuka profil akun itu saat dipilih.
+ * Cari akun dari kolom cari di halaman Acara dan Obrolan. Kata kunci yang diawali @ mencari akun;
+ * tanpa @ kolomnya mencari acara atau postingan, jadi keduanya tidak bercampur. Hasilnya muncul
+ * sebagai daftar di bawah kolom cari dan membuka profil akun itu saat dipilih.
  */
 import { api } from '../core/api.js';
 import { escapeHtml, lencana, avatarHtml } from '../core/dom.js';
@@ -12,9 +10,6 @@ import { kerangka } from '../core/kerangka.js';
 const hasilTersimpan = new Map();   // kata kunci -> daftar akun, dipakai ulang paling lama 1 menit
 /** Lupakan hasil lama, mis. setelah memblokir akun atau mengubah profil. */
 export const lupakanHasilAkun = () => hasilTersimpan.clear();
-
-let urutan = 0;                      // hanya jawaban permintaan terakhir yang dipakai
-let jeda;
 
 const angka = n => Number(n || 0).toLocaleString('id-ID');
 
@@ -42,97 +37,69 @@ async function cari(kata) {
 /** True kalau isi kolom cari adalah pencarian akun (diawali @). */
 export const modeAkun = teks => String(teks || '').trim().startsWith('@');
 
-/**
- * Isi semua wadah hasil (`[data-akun-hasil]`). `kata` kosong + aktif = baru mengetik "@";
- * `akun` null = sedang mencari.
- */
-function tampilkan(aktif, kata = '', akun = []) {
-  document.querySelectorAll('[data-akun-hasil]').forEach(wadah => {
-    const pilihan = wadah.querySelector('.ak-list');
-    wadah.dataset.kata = aktif ? '@' + kata : '';
-    wadah.hidden = !aktif;
-    if (!aktif) return;
-    pilihan.innerHTML = !kata
-      ? '<p class="ak-info">Ketik username setelah @</p>'
-      : akun === null
-        ? kerangka('akun', 3)
-        : akun.length ? akun.map((a, i) => barisAkun(a, i, `ak-${wadah.dataset.akunHasil}`)).join('') : `<p class="ak-info">Tidak ada akun @${escapeHtml(kata)}</p>`;
-  });
-  input()?.removeAttribute('aria-activedescendant');
-  // HP: selama mode akun, daftar acara di Jelajahi disembunyikan (lihat explore.css).
-  document.querySelector('[data-view-panel="explore"]')?.classList.toggle('is-cari-akun', aktif);
-}
+/** Pasang pencarian akun di satu kolom cari (`[data-cari-akun]`). */
+function pasang(wadah) {
+  const kolom = wadah.querySelector('input'), pop = wadah.querySelector('.ak-pop'), daftar = wadah.querySelector('.ak-list');
+  let urutan = 0;   // hanya jawaban permintaan terakhir yang dipakai
+  let jeda;
 
-/** Dipanggil setiap isi kolom cari berubah. */
-export function cariAkun(teks) {
-  clearTimeout(jeda);
-  const nomor = ++urutan;
-  if (!modeAkun(teks)) return tampilkan(false);
-  const kata = String(teks).trim().slice(1).trim().toLowerCase();
-  if (!kata) return tampilkan(true);
-  if (hasilTersimpan.has(kata)) return tampilkan(true, kata, hasilTersimpan.get(kata));
-  if (pop()?.dataset.kata !== '@' + kata) tampilkan(true, kata, null);
-  jeda = setTimeout(async () => {
-    try {
-      const akun = await cari(kata);
-      if (nomor === urutan) tampilkan(true, kata, akun);
-    } catch {
-      if (nomor === urutan) tampilkan(true, kata, []);
-    }
-  }, 200);
-}
+  const buka = nyala => {
+    pop.hidden = !nyala || !modeAkun(kolom.value);
+    kolom.setAttribute('aria-expanded', String(!pop.hidden));
+  };
+  /** `kata` kosong = baru mengetik "@"; `akun` null = sedang mencari. */
+  const tampilkan = (kata, akun) => {
+    pop.dataset.kata = kata;
+    daftar.innerHTML = !kata ? '<p class="ak-info">Ketik username setelah @</p>'
+      : akun === null ? kerangka('akun', 3)
+      : akun.length ? akun.map((a, i) => barisAkun(a, i, daftar.id)).join('') : `<p class="ak-info">Tidak ada akun @${escapeHtml(kata)}</p>`;
+    kolom.removeAttribute('aria-activedescendant');
+  };
+  const perbarui = () => {
+    clearTimeout(jeda);
+    const nomor = ++urutan;
+    buka(true);
+    if (!modeAkun(kolom.value)) return;
+    const kata = kolom.value.trim().slice(1).trim().toLowerCase();
+    if (!kata) return tampilkan('', []);
+    if (hasilTersimpan.has(kata)) return tampilkan(kata, hasilTersimpan.get(kata));
+    if (pop.dataset.kata !== kata) tampilkan(kata, null);
+    jeda = setTimeout(async () => {
+      const akun = await cari(kata).catch(() => []);
+      if (nomor === urutan) tampilkan(kata, akun);
+    }, 200);
+  };
+  /** Panah atas/bawah memilih hasil. */
+  const geser = arah => {
+    const baris = [...daftar.querySelectorAll('.ak-row')];
+    if (!baris.length) return;
+    const kini = baris.findIndex(b => b.classList.contains('active'));
+    const baru = kini < 0 ? (arah > 0 ? 0 : baris.length - 1) : (kini + arah + baris.length) % baris.length;
+    baris.forEach((b, i) => b.classList.toggle('active', i === baru));
+    baris[baru].scrollIntoView({ block: 'nearest' });
+    kolom.setAttribute('aria-activedescendant', baris[baru].id);
+  };
 
-const pop = () => document.getElementById('akunPop');
-const input = () => document.getElementById('globalSearch');
-
-function bukaPop(buka) {
-  const p = pop();
-  if (!p) return;
-  p.classList.toggle('open', buka && !!p.dataset.kata);
-  input()?.setAttribute('aria-expanded', String(p.classList.contains('open')));
-}
-
-/** Panah atas/bawah memilih hasil, Enter membuka profil yang dipilih, Esc menutup daftar. */
-function geser(arah) {
-  const baris = [...pop().querySelectorAll('.ak-row')];
-  if (!baris.length) return;
-  const kini = baris.findIndex(b => b.classList.contains('active'));
-  const baru = kini < 0 ? (arah > 0 ? 0 : baris.length - 1) : (kini + arah + baris.length) % baris.length;
-  baris.forEach((b, i) => b.classList.toggle('active', i === baru));
-  baris[baru].scrollIntoView({ block: 'nearest' });
-  input().setAttribute('aria-activedescendant', baris[baru].id);
-}
-
-export function initialiseCariAkun() {
-  const kolom = input();
-  const p = pop();
-  if (!kolom || !p) return;
-
-  kolom.addEventListener('focus', () => bukaPop(true));
-  kolom.addEventListener('input', () => bukaPop(true));
-  kolom.addEventListener('blur', () => bukaPop(false));
+  kolom.addEventListener('focus', perbarui);
+  kolom.addEventListener('input', perbarui);
+  kolom.addEventListener('blur', () => buka(false));
   kolom.addEventListener('keydown', event => {
+    if (pop.hidden) return;
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-      if (!p.classList.contains('open')) return;
       event.preventDefault();
       geser(event.key === 'ArrowDown' ? 1 : -1);
-    } else if (event.key === 'Escape' && p.classList.contains('open')) {
+    } else if (event.key === 'Escape') {
       event.preventDefault();
-      bukaPop(false);
-    } else if (event.key === 'Enter' && modeAkun(kolom.value)) {
-      // Mode akun: Enter membuka akun yang dipilih (atau hasil teratas), bukan mencari acara.
-      event.preventDefault();
-      (p.querySelector('.ak-row.active') || p.querySelector('.ak-row'))?.click();
+      buka(false);
+    } else if (event.key === 'Enter') {
+      event.preventDefault();   // membuka akun yang dipilih, atau hasil teratas
+      (daftar.querySelector('.ak-row.active') || daftar.querySelector('.ak-row'))?.click();
     }
   });
+  wadah.addEventListener('submit', event => { event.preventDefault(); kolom.blur(); });   // hasilnya sudah tampil; tutup papan ketik HP
   // Klik di daftar tidak boleh membuat kolom kehilangan fokus sebelum tautan terbuka.
-  p.addEventListener('mousedown', event => event.preventDefault());
-  p.addEventListener('click', event => {
-    if (!event.target.closest('.ak-row')) return;
-    bukaPop(false);
-    kolom.blur();
-  });
+  pop.addEventListener('mousedown', event => event.preventDefault());
+  pop.addEventListener('click', event => { if (event.target.closest('.ak-row')) kolom.blur(); });
 }
 
-/** Bersihkan semua hasil, misalnya saat kolom cari dikosongkan dari kode. */
-export const kosongkanCariAkun = () => cariAkun('');
+export const initialiseCariAkun = () => document.querySelectorAll('[data-cari-akun]').forEach(pasang);

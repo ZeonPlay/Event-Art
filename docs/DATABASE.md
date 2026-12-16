@@ -15,9 +15,9 @@ Ada **22 tabel** dalam 5 kelompok.
 | `sesi` | login yang sedang aktif | Masuk / keluar (pengganti tombol "Khusus dummy") |
 | `pengajuan_verifikasi` | permintaan jadi Penyelenggara | Profil → Ajukan verifikasi; admin → Verifikasi |
 | **Acara** | | |
-| `kategori` | Musik, Seni, Pop culture, Komunitas, Pasar kreatif | Tab Jelajahi, "Jelajahi kategori", formulir Buat acara, label topik postingan |
+| `kategori` | Musik, Seni, Pop culture, Komunitas, Pasar kreatif | Saringan kategori di halaman Acara, formulir Buat acara, label topik postingan |
 | `provinsi`, `kota` | lokasi acara | Isian Provinsi dan Kota di formulir Buat acara |
-| `acara` | acara yang diterbitkan | Jelajahi, detail acara, Penyelenggara → Buat acara, Batalkan, Hapus |
+| `acara` | acara yang diterbitkan | Halaman Acara, detail acara, Penyelenggara → Buat acara, Batalkan, Hapus |
 | `jenis_pendaftaran` | tiket masuk dan lomba/stan dalam satu acara | Buat acara → Cara masuk "Pakai tiket" (disimpan sebagai jenis bernama "Tiket masuk", jam ikut jam acara) dan Lomba atau stan (biaya, kuota, jam kegiatan, QRIS, batas tutup), tombol Tutup pendaftaran dan Ubah jam |
 | `pertanyaan` | isian tambahan formulir daftar | Buat acara → Tambah pertanyaan (teks, angka, pilihan, checkbox, file) |
 | `opsi_pertanyaan` | pilihan untuk pertanyaan bertipe "pilihan" | Isian "Pilihan" di Buat acara |
@@ -26,12 +26,12 @@ Ada **22 tabel** dalam 5 kelompok.
 | `jawaban_pendaftaran` | jawaban formulir | Formulir daftar; daftar pendaftar di halaman Penyelenggara |
 | `tiket` | tiket yang terbit setelah disetujui | Tiket saya (kode + QR), Penyelenggara → Cek-in |
 | **Media sosial** | | |
-| `postingan` | postingan beranda, termasuk postingan acara | Beranda, Buat postingan, tab Postingan/Media di Profil, menu postingan → Hapus |
+| `postingan` | postingan Obrolan (boleh menautkan acara yang dibahas) dan postingan resmi acara | Obrolan, Buat postingan, Obrolan di detail acara, tab Postingan/Media di Profil, menu postingan → Hapus |
 | `komentar` | komentar dan balasan | Detail postingan → komentar, Balas |
-| `suka_postingan` | tombol suka postingan | Beranda, detail postingan |
+| `suka_postingan` | tombol suka postingan | Obrolan, detail postingan |
 | `suka_komentar` | tombol suka komentar | Detail postingan |
 | `simpanan` | postingan yang disimpan | Tombol Simpan, Profil → Disimpan |
-| `mengikuti` | ikuti akun lain | Tombol Ikuti, tab Mengikuti di beranda, jumlah pengikut di Profil, daftar "Mengikuti" (klik angka Mengikuti di Profil) |
+| `mengikuti` | ikuti akun lain | Tombol Ikuti, tab Mengikuti di Obrolan, jumlah pengikut di Profil, daftar "Mengikuti" (klik angka Mengikuti di Profil) |
 | `blokir` | blokir akun lain | Menu postingan → Blokir, Profil → Akun yang diblokir |
 | **Moderasi** | | |
 | `laporan` | laporan postingan | Menu postingan → Laporkan; admin → Laporan |
@@ -69,6 +69,7 @@ erDiagram
 
   pengguna ||--o{ postingan : "menulis"
   acara |o--o| postingan : "dipromosikan"
+  acara |o--o{ postingan : "dibahas di Obrolan"
   kategori |o--o{ postingan : "topik"
   postingan ||--o{ komentar : "dikomentari"
   pengguna ||--o{ komentar : "menulis"
@@ -90,7 +91,7 @@ erDiagram
   laporan |o--o{ log_moderasi : "sasaran laporan"
 ```
 
-Cara membaca: `||--o{` berarti satu ke banyak (satu pengguna punya nol atau lebih sesi). `|o--o|` berarti nol/satu ke nol/satu (satu acara punya tepat satu postingan, postingan biasa tidak punya acara).
+Cara membaca: `||--o{` berarti satu ke banyak (satu pengguna punya nol atau lebih sesi). `|o--o|` berarti nol/satu ke nol/satu (satu acara punya tepat satu postingan, postingan biasa tidak punya `acara_id`).
 
 ## 3. Penjelasan tiap tabel
 
@@ -117,7 +118,7 @@ Siapa admin yang meninjau, kapan, dan alasannya **tidak** disimpan di sini, kare
 
 ### Kelompok acara
 
-**`kategori`**: lima kategori tetap. Kolom `kode` (mis. `musik`) dipakai untuk filter di halaman Jelajahi.
+**`kategori`**: lima kategori tetap. Kolom `kode` (mis. `musik`) dipakai untuk filter di halaman Acara.
 
 **`provinsi`** dan **`kota`**: `kota.provinsi_id → provinsi`. Provinsi diisi lengkap (38 baris), sedangkan kota dibuat otomatis saat penyelenggara mengetik nama kota baru. UQ `(provinsi_id, nama)` mencegah kota ganda.
 
@@ -161,7 +162,7 @@ Siapa admin yang meninjau, kapan, dan alasannya **tidak** disimpan di sini, kare
 
 ### Kelompok media sosial
 
-**`postingan`**: FK `pengguna_id`, `acara_id` (UQ, NULL untuk postingan biasa), dan `kategori_id` (label topik di bawah postingan). Saat acara diterbitkan, satu postingan acara dibuat otomatis supaya acara muncul di beranda dan bisa disukai, dikomentari, dan disimpan. `disembunyikan_pada` diisi kalau admin menyembunyikan postingan; fotonya (dan poster, untuk postingan acara) dipindah ke `uploads/privat/`, dan acaranya tidak tampil serta tidak bisa didaftari lagi. Tombol **Hapus postingan** (penulis, admin, atau super admin) menghapus baris secara permanen; komentar, suka, dan simpanannya ikut terhapus lewat CASCADE.
+**`postingan`**: FK `pengguna_id`, `acara_id` (UQ, NULL untuk postingan biasa), `bahas_acara_id` (NULL kalau tidak membahas acara), dan `kategori_id` (label topik di bawah postingan). Saat acara diterbitkan, satu postingan acara dibuat otomatis supaya acara bisa disukai, dikomentari, dan disimpan. `disembunyikan_pada` diisi kalau admin menyembunyikan postingan; fotonya (dan poster, untuk postingan acara) dipindah ke `uploads/privat/`, dan acaranya tidak tampil serta tidak bisa didaftari lagi. Tombol **Hapus postingan** (penulis, admin, atau super admin) menghapus baris secara permanen; komentar, suka, dan simpanannya ikut terhapus lewat CASCADE. `bahas_acara_id` menunjuk acara yang dibahas postingan Obrolan. Kolomnya terpisah dari `acara_id` karena artinya berbeda: satu acara hanya punya satu postingan resmi (UQ, ikut terhapus bersama acaranya), tapi boleh dibahas di banyak postingan (tanpa UQ, dan postingannya tetap ada kalau acaranya dihapus). Judul dan tanggal acara tidak disalin ke postingan, jadi tetap 3NF. Server menjaga supaya keduanya tidak terisi bersamaan.
 
 **`komentar`**: FK `postingan_id`, `pengguna_id`, dan `induk_id → komentar` (relasi ke tabel sendiri, untuk tombol Balas).
 
@@ -174,7 +175,7 @@ Siapa admin yang meninjau, kapan, dan alasannya **tidak** disimpan di sini, kare
 **`log_moderasi`**: catatan setiap tindakan admin, dengan alasan wajib. FK `admin_id → pengguna`. `tindakan` berisi 11 nilai, sesuai tombol di area admin: setujui / tolak / tolak permanen verifikasi, sembunyikan / tampilkan lagi postingan, hapus postingan (sasarannya penulis postingan, karena postingannya sudah tidak ada), tutup laporan, nonaktifkan / aktifkan akun, serta jadikan / cabut admin. Jadikan admin mengubah `pengguna.peran` akun yang sudah ada menjadi `admin`, dan cabut admin mengembalikannya ke `pengguna`.
 Sasaran tindakan ditunjuk oleh **tepat satu** dari tiga kolom `sasaran_pengguna_id`, `sasaran_pengajuan_id`, atau `sasaran_laporan_id` (dijaga CHECK `ck_log_satu_sasaran`). Cara ini dipilih supaya setiap sasaran tetap punya kunci asing sungguhan, bukan kolom "tipe + id" yang tidak bisa dicek database.
 
-## 4. Daftar kunci asing (37)
+## 4. Daftar kunci asing (38)
 
 | Tabel.kolom | Merujuk ke | Jika induk dihapus |
 |---|---|---|
@@ -195,6 +196,7 @@ Sasaran tindakan ditunjuk oleh **tepat satu** dari tiga kolom `sasaran_pengguna_
 | tiket.pendaftaran_id | pendaftaran.id | RESTRICT |
 | postingan.pengguna_id | pengguna.id | RESTRICT |
 | postingan.acara_id | acara.id | CASCADE |
+| postingan.bahas_acara_id | acara.id | SET NULL |
 | postingan.kategori_id | kategori.id | RESTRICT |
 | komentar.postingan_id | postingan.id | CASCADE |
 | komentar.pengguna_id | pengguna.id | RESTRICT |

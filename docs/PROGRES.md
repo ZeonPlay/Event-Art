@@ -18,6 +18,20 @@ Catatan apa saja yang sudah dikerjakan, dari yang terbaru. Tambahkan bagian baru
 
 ## 16 Desember 2026
 
+### Acara jadi halaman utama
+
+Dari catatan dosen RPL: sidebar kanan terlalu ramai, dan tujuan utama EventArt adalah acaranya, bukan media sosialnya.
+
+- Sidebar kanan dihapus. Kolom cari pindah ke atas halaman Acara dan Obrolan; Tentang, Panduan, dan Privasi ada di Pengaturan.
+- Halaman utama (`/`) sekarang **Acara**, bekas Jelajahi: acara terdekat tampil besar, lalu kategori dan kartu acara yang lebih ringkas. Tautan lama `/explore` tetap jalan.
+- Beranda menjadi **Obrolan** (`/obrolan`), tempat bertanya dan berbagi pengalaman soal acara. Kartu acara dari penyelenggara tidak tampil lagi di sana.
+- Postingan Obrolan bisa menautkan acara yang dibahas, termasuk yang sudah lewat sampai 90 hari. Obrolannya juga tampil di detail acara.
+- Menu Acaraku menjadi **Kelola acara**.
+- Tutorial maskot disusun ulang: acara, pendaftaran, dan tiket dulu, baru Obrolan.
+- Tabel `postingan` bertambah kolom `bahas_acara_id`. Database yang sudah berisi data cukup menjalankan `npm run db:perbarui`, lalu server dinyalakan ulang.
+
+### Tutorial dan Area admin
+
 - Laporan di Area admin: postingan atau acara yang keliru disembunyikan bisa dikembalikan lewat tombol **Tampilkan lagi** di laporannya. Wajib beralasan dan tercatat di Log moderasi; foto dan posternya ikut bisa dibuka lagi.
 - Kolom `log_moderasi.tindakan` bertambah nilai `postingan_ditampilkan`. Database yang sudah berisi data cukup menjalankan `npm run db:perbarui` (tidak menghapus apa pun), lalu server dinyalakan ulang.
 - Musik latar tutorial (`public/src/features/musik.js`), disusun dan direkam oleh browser sendiri. Ikut mati lewat ikon speaker, dan berhenti saat pindah tab.

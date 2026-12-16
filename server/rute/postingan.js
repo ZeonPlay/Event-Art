@@ -1,10 +1,10 @@
-/** Postingan, beranda, komentar, suka, simpan, dan laporan. */
+/** Postingan, Obrolan, komentar, suka, simpan, dan laporan. */
 import { Router } from 'express';
 import { query, satu, transaksi } from '../db.js';
 import { galat, teks, idDari } from '../galat.js';
 import { wajibLogin, adalahAdmin } from '../auth.js';
 import { denganBerkas, hapusBerkas } from '../berkas.js';
-import { KOLOM_POSTINGAN, GABUNG_POSTINGAN, petaPostingan, syaratTampil, polaCari, penulis, catat } from '../kueri.js';
+import { KOLOM_POSTINGAN, GABUNG_POSTINGAN, petaPostingan, syaratTampil, syaratAcara, paramPostingan, polaCari, penulis, catat } from '../kueri.js';
 
 const r = Router();
 const PER_HALAMAN = 20;
@@ -16,7 +16,7 @@ async function daftarPostingan(penontonId, { where = '', params = [], urut = 'p.
     `SELECT ${KOLOM_POSTINGAN} ${GABUNG_POSTINGAN}
       WHERE ${tampil.sql} ${where ? 'AND ' + where : ''}
       ORDER BY ${urut} LIMIT ? OFFSET ?`,
-    [...Array(5).fill(penontonId), ...tampil.params, ...params, batas, lewati]
+    [...paramPostingan(penontonId), ...tampil.params, ...params, batas, lewati]
   );
   return rows.map(petaPostingan);
 }
@@ -43,12 +43,20 @@ async function postinganTerlihat(id, penontonId, semua = false) {
   return hasil;
 }
 
-/** Beranda: tab untukmu | terbaru | mengikuti, dengan pencarian opsional. */
+/**
+ * Obrolan: tab untukmu | terbaru | mengikuti, dengan pencarian opsional. `?acara=` hanya yang membahas acara itu.
+ * Postingan resmi acara tidak ikut: acara punya halamannya sendiri.
+ */
 r.get('/postingan', async (req, res) => {
   const saya = req.pengguna?.id || 0;
   const tab = ['untukmu', 'terbaru', 'mengikuti'].includes(req.query.tab) ? req.query.tab : 'untukmu';
-  const syarat = [];
+  const syarat = ['p.acara_id IS NULL'];
   const params = [];
+
+  if (req.query.acara !== undefined) {
+    syarat.push('p.bahas_acara_id = ?');
+    params.push(idDari(req.query.acara));
+  }
 
   if (tab === 'mengikuti') {
     if (!saya) return res.json({ postingan: [], ada_lagi: false });
@@ -58,8 +66,8 @@ r.get('/postingan', async (req, res) => {
   }
   const kata = String(req.query.q || '').trim().slice(0, 80);
   if (kata) {
-    syarat.push('(p.isi LIKE ? OR u.nama LIKE ? OR u.username LIKE ? OR a.judul LIKE ? OR a.deskripsi LIKE ? OR a.tempat LIKE ? OR ko.nama LIKE ?)');
-    params.push(...Array(7).fill(polaCari(kata)));
+    syarat.push('(p.isi LIKE ? OR u.nama LIKE ? OR u.username LIKE ? OR ba.judul LIKE ?)');
+    params.push(...Array(4).fill(polaCari(kata)));
   }
   // "Untukmu": postingan populer dan masih segar naik ke atas.
   const urut = tab === 'untukmu'
@@ -118,10 +126,19 @@ r.post('/postingan', wajibLogin, async (req, res) => {
     if (!kategori) throw galat(400, 'Topik tidak dikenal');
     kategoriId = kategori.id;
   }
+  let bahasId = null;
+  if (req.body.acara_id != null) {
+    const tampil = syaratAcara(req.pengguna.id);
+    const acara = await satu(
+      `SELECT a.id FROM acara a JOIN pengguna pa ON pa.id = a.penyelenggara_id LEFT JOIN postingan p ON p.acara_id = a.id
+        WHERE a.id = ? AND ${tampil.sql}`, [idDari(req.body.acara_id), ...tampil.params]);
+    if (!acara) throw galat(400, 'Acara yang dibahas tidak ditemukan');
+    bahasId = acara.id;
+  }
   const hasil = await denganBerkas(async simpan => {
     const gambar = req.body.gambar ? await simpan(req.body.gambar, { folder: 'postingan', label: 'Foto' }) : null;
-    return query('INSERT INTO postingan (pengguna_id, kategori_id, isi, gambar_path) VALUES (?, ?, ?, ?)',
-      [req.pengguna.id, kategoriId, isi, gambar]);
+    return query('INSERT INTO postingan (pengguna_id, bahas_acara_id, kategori_id, isi, gambar_path) VALUES (?, ?, ?, ?, ?)',
+      [req.pengguna.id, bahasId, kategoriId, isi, gambar]);
   });
   res.status(201).json({ id: hasil.insertId });
 });
@@ -215,7 +232,7 @@ r.delete('/postingan/:id', wajibLogin, async (req, res) => {
     if (!p) throw galat(404, 'Postingan tidak ditemukan');
     const milikSendiri = p.pengguna_id === req.pengguna.id;
     if (!milikSendiri && !adalahAdmin(req.pengguna)) throw galat(403, 'Kamu tidak bisa menghapus postingan ini');
-    if (p.acara_id) throw galat(400, 'Postingan acara ikut hilang kalau acaranya dihapus. Hapus lewat Acaraku → Kelola → Pengaturan.');
+    if (p.acara_id) throw galat(400, 'Postingan acara ikut hilang kalau acaranya dihapus. Hapus lewat Kelola acara → pilih acaranya → Pengaturan.');
     if (!milikSendiri) {
       const alasan = teks(req.body?.alasan, { label: 'Alasan', maks: 300 });
       await catat(conn, req.pengguna.id, 'postingan_dihapus', { pengguna: p.pengguna_id }, alasan);

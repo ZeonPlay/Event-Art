@@ -45,7 +45,7 @@ function syncAlamat(push = true) {
   else history.replaceState({}, '', alamat);
 }
 
-/** Dipanggil router saat halaman Acaraku dibuka dari alamat. */
+/** Dipanggil router saat halaman Kelola acara dibuka dari alamat. */
 export function setOrganizerRoute(id = null, tab = 'pendaftar') {
   const nextId = id ? Number(id) : null;
   if (nextId !== manageId) { regFilter = 'semua'; checkinResult = null; }
@@ -72,7 +72,7 @@ function statusAcara(acara) {
   return pill(acara.jumlah_jenis ? `${acara.jumlah_jenis} jenis pendaftaran` : 'Bebas datang');
 }
 
-/* ---------- Daftar acara (Acaraku) ---------- */
+/* ---------- Daftar acara (Kelola acara) ---------- */
 
 function cardHtml(acara) {
   const w = formatAcaraPendek(acara.mulai_pada, acara.zona_waktu);
@@ -92,7 +92,7 @@ function listHtml() {
   const menunggu = myEvents.reduce((jumlah, acara) => jumlah + (acara.jumlah_menunggu || 0), 0);
   const create = `<button class="button-primary og-create" type="button" data-org="create">${icon('add', 'material-icon')}<span>Buat acara</span></button>`;
   if (!myEvents.length) {
-    return `<div class="og-wrap"><div class="og-empty"><span class="og-empty-icon">${icon('event', 'material-icon')}</span><h3>Belum ada acara</h3><p>Acara yang kamu buat muncul di sini, di Jelajahi, dan di beranda pengikutmu.</p>${create}</div></div>`;
+    return `<div class="og-wrap"><div class="og-empty"><span class="og-empty-icon">${icon('event', 'material-icon')}</span><h3>Belum ada acara</h3><p>Acara yang kamu buat muncul di sini dan di halaman Acara.</p>${create}</div></div>`;
   }
   const stat = (angka, label, tone = '') => `<div class="og-stat ${tone}"><strong>${angka}</strong><span>${label}</span></div>`;
   const section = (judul, items) => items.length ? `<h2 class="og-section">${judul}<span>${items.length}</span></h2><div class="og-list">${items.map(cardHtml).join('')}</div>` : '';
@@ -934,7 +934,7 @@ async function onCreateSubmit(event) {
       closeModal('createEventModal');
       setOrganizerRoute(id, 'pengaturan');
       if (diAcaraku) syncAlamat();   // alamatnya ikut, supaya muat ulang dan Kembali membuka halaman yang benar
-      toast('Acara diterbitkan. Sekarang muncul di Jelajahi dan beranda.');
+      toast('Acara diterbitkan. Sekarang muncul di halaman Acara.');
     }
     draft = null;
     closeModal('createEventModal');

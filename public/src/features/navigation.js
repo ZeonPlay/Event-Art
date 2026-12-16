@@ -1,5 +1,6 @@
 import { applySearch } from './search.js';
 import { renderProfile, setViewedProfile } from './profile.js';
+import { loadEvents } from './events.js';
 import { resetPostDetail, openPost, renderPosts } from './feed.js';
 import { renderOrganizer, stopScan, setOrganizerRoute } from './organizer.js';
 import { renderTickets } from './tickets.js';
@@ -9,13 +10,13 @@ import { currentMode } from '../core/store.js';
 import { icon, simpanGulir, tambahRiwayat, tutupModalHalaman } from '../core/dom.js';
 import { alamatProfil, dariAlamatLama, idPostingan, usernameProfil } from '../core/alamat.js';
 
-const JUDUL_BERANDA = 'EventArt — Acara kreatif, lomba, dan tiket QR';
+const JUDUL_UTAMA = 'EventArt — Acara kreatif, lomba, dan tiket QR';
 
 const HALAMAN_INFO = ['tentang', 'panduan', 'privasi'];   // ketiganya memakai panel 'info'
 const DI_PENGATURAN = ['settings', 'blokir', ...HALAMAN_INFO];
-const allowedViews = ['home', 'explore', 'tickets', 'profile', 'organizer', ...DI_PENGATURAN];
+const allowedViews = ['home', 'obrolan', 'tickets', 'profile', 'organizer', ...DI_PENGATURAN];
 const pageTitles = {
-  home: 'Beranda', explore: 'Jelajahi acara', tickets: 'Tiket saya', profile: 'Profil', organizer: 'Acaraku',
+  home: 'Acara', obrolan: 'Obrolan', tickets: 'Tiket saya', profile: 'Profil', organizer: 'Kelola acara',
   settings: 'Pengaturan', blokir: 'Akun yang diblokir', tentang: 'Tentang EventArt', panduan: 'Panduan komunitas', privasi: 'Kebijakan privasi'
 };
 
@@ -24,11 +25,11 @@ export function navigate(view, updateHistory = true, username = null, keepOrgani
   if (!allowedViews.includes(view)) view = 'home';
   if (view === 'organizer' && currentMode() !== 'penyelenggara') view = 'home';
   tutupModalHalaman();
-  // Sudah di Beranda lalu menekan logo/Beranda lagi: gulung ke atas dan muat postingan terbaru.
-  const diBeranda = !document.querySelector('[data-view-panel="home"]')?.hidden;
-  if (view === 'home' && diBeranda && updateHistory) {
+  // Sudah di Acara atau Obrolan lalu menekan menunya lagi: gulung ke atas dan muat yang terbaru.
+  const muatUlang = { home: loadEvents, obrolan: renderPosts }[view];
+  if (muatUlang && updateHistory && !document.querySelector(`[data-view-panel="${view}"]`).hidden) {
     window.scrollTo({ top: 0, behavior: 'smooth' });
-    renderPosts();
+    muatUlang();
     return;
   }
   if (updateHistory) simpanGulir();   // sebelum halaman berganti, selagi posisi gulir masih utuh
@@ -46,11 +47,11 @@ export function navigate(view, updateHistory = true, username = null, keepOrgani
   });
   const alamat = username ? alamatProfil(username) : view === 'home' ? '/' : `/${view}`;
   if (updateHistory && location.pathname !== alamat) tambahRiwayat({ view }, alamat);
-  // Beranda memakai judul lengkap yang sama dengan <title> di index.html (untuk mesin pencari).
-  document.title = view === 'home' && !username ? JUDUL_BERANDA : `EventArt — ${username ? '@' + username : pageTitles[view]}`;
+  // Halaman utama memakai judul lengkap yang sama dengan <title> di index.html (untuk mesin pencari).
+  document.title = view === 'home' && !username ? JUDUL_UTAMA : `EventArt — ${username ? '@' + username : pageTitles[view]}`;
   if (view === 'profile') { setViewedProfile(username); renderProfile(); }
   if (view === 'organizer') {
-    // Menu Acaraku selalu membuka daftar; alamat /organizer/12 membuka halaman Kelola.
+    // Menu Kelola acara selalu membuka daftar; alamat /organizer/12 membuka halaman Kelola.
     if (!keepOrganizer) setOrganizerRoute(null);
     renderOrganizer();
   }
@@ -59,13 +60,16 @@ export function navigate(view, updateHistory = true, username = null, keepOrgani
   if (view === 'blokir') renderBlokir();
   if (HALAMAN_INFO.includes(view)) renderInfo(view);
   if (diPengaturan) window.scrollTo({ top: 0, behavior: 'instant' });
-  if (view === 'explore') { applySearch(); window.scrollTo({ top: 0, behavior: 'instant' }); }
+  if (view === 'home') applySearch();
+  if (muatUlang) window.scrollTo({ top: 0, behavior: 'instant' });
   document.dispatchEvent(new CustomEvent('eventart:halaman', { detail: view }));   // didengar tutorial.js
 }
 
 export function handleRoute() {
   const alamatBaru = dariAlamatLama(location.hash);
   if (alamatBaru) history.replaceState(history.state, '', alamatBaru);
+  // Alamat lama halaman acara; sekarang acara ada di halaman utama.
+  if (/^\/(home|explore)\/?$/.test(location.pathname)) history.replaceState(history.state, '', '/');
   const alamat = location.pathname;
   const postId = idPostingan(alamat);
   if (postId) return openPost(postId, false);
@@ -76,7 +80,7 @@ export function handleRoute() {
     setOrganizerRoute(orgMatch[1], orgMatch[2]);
     return navigate('organizer', false, null, true);
   }
-  const viewMatch = alamat.match(/^\/(home|explore|tickets|profile|organizer|settings|blokir|tentang|panduan|privasi)(?=$|\/)/);
+  const viewMatch = alamat.match(/^\/(obrolan|tickets|profile|organizer|settings|blokir|tentang|panduan|privasi)(?=$|\/)/);
   navigate(viewMatch?.[1] || 'home', false);
 }
 

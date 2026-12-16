@@ -95,7 +95,11 @@ export function syaratTampil(penontonId) {
   return { sql: `${dasar} AND ${tanpaBlokir('p.pengguna_id')}`, params: [penontonId, penontonId] };
 }
 
-/** Kolom postingan lengkap. Butuh parameter penontonId lima kali (blokir dua kali, disukai, disimpan, diikuti). */
+/**
+ * Kolom postingan lengkap. Butuh parameter penontonId sebanyak paramPostingan (blokir penulis komentar dua kali,
+ * disukai, disimpan, diikuti, lalu blokir penyelenggara acara yang dibahas dua kali).
+ */
+export const paramPostingan = penontonId => Array(7).fill(penontonId);
 export const KOLOM_POSTINGAN = `
   p.id, p.isi, p.gambar_path, p.dibuat_pada, p.acara_id AS p_acara_id,
   u.id AS penulis_id, u.nama AS penulis_nama, u.username AS penulis_username, u.peran AS penulis_peran,
@@ -107,6 +111,10 @@ export const KOLOM_POSTINGAN = `
   EXISTS (SELECT 1 FROM suka_postingan s WHERE s.postingan_id = p.id AND s.pengguna_id = ?) AS disukai,
   EXISTS (SELECT 1 FROM simpanan s WHERE s.postingan_id = p.id AND s.pengguna_id = ?) AS disimpan,
   EXISTS (SELECT 1 FROM mengikuti m WHERE m.diikuti_id = p.pengguna_id AND m.pengikut_id = ?) AS mengikuti_penulis,
+  ba.id AS bahas_id, ba.judul AS bahas_judul, ba.poster_path AS bahas_poster_path, ba.mulai_pada AS bahas_mulai_pada,
+  ba.zona_waktu AS bahas_zona_waktu, ba.dibatalkan_pada AS bahas_dibatalkan_pada,
+  bk.kode AS bahas_kategori_kode, bk.nama AS bahas_kategori_nama,
+  (ba.dihapus_pada IS NULL AND bu.aktif AND bp.disembunyikan_pada IS NULL AND ${tanpaBlokir('ba.penyelenggara_id')}) AS bahas_terlihat,
   ${KOLOM_ACARA}`;
 
 export const GABUNG_POSTINGAN = `
@@ -117,7 +125,22 @@ export const GABUNG_POSTINGAN = `
   LEFT JOIN kategori k ON k.id = a.kategori_id
   LEFT JOIN kota ko ON ko.id = a.kota_id
   LEFT JOIN provinsi pr ON pr.id = ko.provinsi_id
-  LEFT JOIN pengguna pa ON pa.id = a.penyelenggara_id`;
+  LEFT JOIN pengguna pa ON pa.id = a.penyelenggara_id
+  LEFT JOIN acara ba ON ba.id = p.bahas_acara_id
+  LEFT JOIN kategori bk ON bk.id = ba.kategori_id
+  LEFT JOIN pengguna bu ON bu.id = ba.penyelenggara_id
+  LEFT JOIN postingan bp ON bp.acara_id = ba.id`;
+
+/** Acara yang dibahas sebuah postingan Obrolan, atau null kalau tidak ada atau tidak boleh dilihat penonton. */
+const petaBahas = row => !row.bahas_id || !row.bahas_terlihat ? null : {
+  id: row.bahas_id,
+  judul: row.bahas_judul,
+  poster: urlBerkas(row.bahas_poster_path),
+  mulai_pada: row.bahas_mulai_pada,
+  zona_waktu: row.bahas_zona_waktu,
+  dibatalkan: !!row.bahas_dibatalkan_pada,
+  kategori: { kode: row.bahas_kategori_kode, nama: row.bahas_kategori_nama }
+};
 
 export function petaPostingan(row) {
   return {
@@ -132,7 +155,8 @@ export function petaPostingan(row) {
     disukai: !!row.disukai,
     disimpan: !!row.disimpan,
     mengikuti_penulis: !!row.mengikuti_penulis,
-    acara: row.p_acara_id ? petaAcara({ ...row, postingan_id: row.id }) : null
+    acara: row.p_acara_id ? petaAcara({ ...row, postingan_id: row.id }) : null,
+    bahas: petaBahas(row)
   };
 }
 

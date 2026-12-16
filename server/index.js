@@ -72,7 +72,7 @@ async function kirimAplikasi(req, res, pratinjau) {
   res.type('html').set('Cache-Control', 'no-cache').send(html);
 }
 // Halaman yang alamatnya diatur browser (public/src/features/navigation.js).
-app.get(['/', '/index.html', /^\/(home|explore|tickets|profile|settings|blokir|tentang|panduan|privasi)\/?$/, /^\/organizer(\/\d+(\/(pendaftar|cekin|pengaturan))?)?\/?$/],
+app.get(['/', '/index.html', /^\/(home|explore|obrolan|tickets|profile|settings|blokir|tentang|panduan|privasi)\/?$/, /^\/organizer(\/\d+(\/(pendaftar|cekin|pengaturan))?)?\/?$/],
   (req, res) => kirimAplikasi(req, res));
 
 // Profil (/@zeon) dan postingan (/@zeon/62, /@zeon/judul-acara-62, /post/62).

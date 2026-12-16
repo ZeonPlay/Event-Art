@@ -73,7 +73,7 @@ a.st-row:hover, button.st-row:hover { background: var(--surface-soft); }
 .if-baris li { padding: 12px 0; text-wrap: pretty; }
 .if-langkah li + li, .if-baris li + li, .if-siapa div + div { border-top: 1px dashed var(--line); }
 
-/* Judul Panduan: stiker yang sama dengan Jelajahi kategori */
+/* Judul Panduan: stiker berwarna kategori */
 .if-isi .if-stiker { margin: 36px 0 8px; font-size: 16px; }
 .if-isi .if-buka + .if-stiker { margin-top: 0; }
 .if-stiker span { display: inline-block; padding: 6px 12px; border-radius: 8px; background: var(--st); color: var(--st-ink); transform: rotate(-2deg); }

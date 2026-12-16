@@ -179,3 +179,12 @@
   .crop { padding: 0; place-items: stretch; }
   .crop-panel { width: 100%; border-radius: 0; align-content: start; }
 }
+
+/* Pilihan acara yang dibahas: judul panjang dipotong supaya tombol Posting tidak terdorong */
+@media (max-width: 680px) {
+  .pc-foot { flex-wrap: wrap; }
+  .pc-tools { flex: 1 1 100%; min-width: 0; }
+  .pc-acara { min-width: 0; }
+  .pc-foot .pc-submit { margin-left: 0; }
+}
+.pc-acara select { min-width: 0; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

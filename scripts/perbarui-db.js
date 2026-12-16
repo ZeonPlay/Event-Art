@@ -7,17 +7,29 @@ import { sambung } from './koneksi.js';
 
 const conn = await sambung();
 try {
+  let berubah = false;
+
   // 16 Desember 2026: admin bisa menampilkan lagi postingan yang keliru disembunyikan.
   const [kolom] = await conn.query("SHOW COLUMNS FROM log_moderasi LIKE 'tindakan'");
-  if (kolom.Type.includes("'postingan_ditampilkan'")) {
-    console.log('✓ Database sudah sesuai, tidak ada yang diubah.');
-  } else {
+  if (!kolom.Type.includes("'postingan_ditampilkan'")) {
     // Nilai baru ditaruh tepat setelah 'postingan_disembunyikan', sama seperti di skema.sql.
     const baru = kolom.Type.replace("'postingan_disembunyikan'", "'postingan_disembunyikan','postingan_ditampilkan'");
     if (baru === kolom.Type) throw new Error('Isi kolom log_moderasi.tindakan tidak dikenali, jadi tidak diubah.');
     await conn.query(`ALTER TABLE log_moderasi MODIFY tindakan ${baru} NOT NULL`);
-    console.log('✓ Database diperbarui: log_moderasi.tindakan sekarang mengenal "postingan_ditampilkan".');
+    console.log('✓ log_moderasi.tindakan sekarang mengenal "postingan_ditampilkan".');
+    berubah = true;
   }
+
+  // 16 Desember 2026: postingan Obrolan bisa ditautkan ke acara yang dibahas.
+  if (!(await conn.query("SHOW COLUMNS FROM postingan LIKE 'bahas_acara_id'")).length) {
+    await conn.query(`ALTER TABLE postingan
+      ADD COLUMN bahas_acara_id INT UNSIGNED NULL AFTER acara_id,
+      ADD CONSTRAINT fk_postingan_bahas FOREIGN KEY (bahas_acara_id) REFERENCES acara(id) ON DELETE SET NULL`);
+    console.log('✓ postingan sekarang punya kolom bahas_acara_id.');
+    berubah = true;
+  }
+
+  console.log(berubah ? 'Database sudah diperbarui. Nyalakan ulang servernya.' : '✓ Database sudah sesuai, tidak ada yang diubah.');
 } finally {
   await conn.end();
 }

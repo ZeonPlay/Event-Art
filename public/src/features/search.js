@@ -1,36 +1,31 @@
-/** Pencarian: acara difilter di browser, postingan dicari di server; akun (diawali @) di cari-akun.js. */
-import { setFeedQuery } from './feed.js';
-import { kosongkanCariAkun, modeAkun } from './cari-akun.js';
+/** Pencarian dan saringan kategori di halaman Acara (disaring di browser). Postingan dicari di server (feed.js), akun di cari-akun.js. */
+import { modeAkun } from './cari-akun.js';
 
 let activeFilter = 'all';
 
 export function applySearch() {
-  const searchInput = document.getElementById('globalSearch');
-  // Kata kunci diawali @ adalah pencarian akun (cari-akun.js); acara dan postingan tidak ikut difilter.
-  const query = modeAkun(searchInput?.value) ? '' : (searchInput?.value || '').toLowerCase().trim();
-  let visibleEvents = 0;
+  const teks = document.getElementById('cariAcara').value;
+  // Kata kunci diawali @ adalah pencarian akun; daftar acara tidak ikut disaring.
+  const query = modeAkun(teks) ? '' : teks.toLowerCase().trim();
+  const utama = document.getElementById('acaraUtama');
+  // Acara utama hanya tampil selama tidak ada saringan. Selama itu kartunya tidak diulang di daftar.
+  const polos = activeFilter === 'all' && !query && !!utama.firstElementChild;
+  utama.hidden = !polos;
+  let jumlah = 0;
 
   document.querySelectorAll('#exploreEventGrid .xp-card').forEach(card => {
-    const categoryMatches = activeFilter === 'all' || card.dataset.category === activeFilter;
-    const textMatches = !query || (card.dataset.search || '').includes(query);
-    card.hidden = !(categoryMatches && textMatches);
-    if (!card.hidden) visibleEvents++;
+    const cocok = (activeFilter === 'all' || card.dataset.category === activeFilter) && (!query || card.dataset.search.includes(query));
+    card.hidden = !cocok || (polos && card.dataset.eventCard === utama.dataset.id);
+    if (cocok) jumlah++;
   });
 
   const empty = document.getElementById('eventEmpty');
   const total = document.querySelectorAll('#exploreEventGrid .xp-card').length;
-  if (empty) {
-    // Daftar acara belum ada (kerangka atau gagal dimuat): belum bisa dibilang kosong.
-    empty.hidden = !!visibleEvents || !!document.querySelector('#exploreEventGrid :is(.kerangka, .feed-gagal)');
-    const judul = empty.querySelector('h3'), teks = empty.querySelector('p');
-    if (judul) judul.textContent = total ? 'Tidak ada acara yang cocok' : 'Belum ada acara mendatang';
-    if (teks) teks.textContent = total ? 'Coba kata kunci lain atau pilih kategori Semua.' : 'Acara baru dari penyelenggara akan muncul di sini.';
-  }
-  const count = document.getElementById('exploreCount');
-  if (count) count.textContent = visibleEvents ? `${visibleEvents} acara` : '';
-  // Beranda ikut difilter hanya kalau kolom cari di sampingnya terlihat (PC). Di HP, teks di Jelajahi
-  // tidak boleh diam-diam menyaring Beranda yang tidak punya kolom cari.
-  setFeedQuery(searchInput?.getClientRects().length ? query : '');
+  // Daftar acara belum ada (kerangka atau gagal dimuat): belum bisa dibilang kosong.
+  empty.hidden = !!jumlah || !!document.querySelector('#exploreEventGrid :is(.kerangka, .feed-gagal)');
+  empty.querySelector('h3').textContent = total ? 'Tidak ada acara yang cocok' : 'Belum ada acara mendatang';
+  empty.querySelector('p').textContent = total ? 'Coba kata kunci lain atau pilih kategori Semua.' : 'Acara baru dari penyelenggara akan muncul di sini.';
+  document.getElementById('exploreCount').textContent = jumlah ? `${jumlah} acara` : '';
 }
 
 export function setActiveFilter(filter) {
@@ -39,14 +34,4 @@ export function setActiveFilter(filter) {
     button.classList.toggle('selected', button.dataset.filter === filter);
   });
   applySearch();
-}
-
-export function browseCategory(category) {
-  const globalSearch = document.getElementById('globalSearch');
-  const mobileSearch = document.getElementById('mobileExploreSearch');
-  if (globalSearch) globalSearch.value = '';
-  if (mobileSearch) mobileSearch.value = '';
-  kosongkanCariAkun();
-  setActiveFilter(category);
-  window.EventArt.navigate('explore');
 }

@@ -191,7 +191,7 @@ async function onProfileAction(event) {
   } catch (error) {
     return toast(error.message);
   }
-  window.EventArt.refresh();   // profil ini, Beranda, dan daftar acara ikut berubah
+  window.EventArt.refresh();   // profil ini, Obrolan, dan daftar acara ikut berubah
 }
 
 /** Sama seperti tombol Ikuti di postingan: langsung berubah, angka pengikut ikut naik/turun, dibatalkan kalau gagal. */

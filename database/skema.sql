@@ -77,7 +77,7 @@ CREATE TABLE pengajuan_verifikasi (
 
 CREATE TABLE kategori (
   id   TINYINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  kode VARCHAR(20) NOT NULL,   -- dipakai untuk filter di Jelajahi, mis. 'musik'
+  kode VARCHAR(20) NOT NULL,   -- dipakai untuk filter di halaman Acara, mis. 'musik'
   nama VARCHAR(40) NOT NULL,
   CONSTRAINT uq_kategori_kode UNIQUE (kode)
 ) ENGINE=InnoDB;
@@ -242,7 +242,8 @@ CREATE TABLE tiket (
 CREATE TABLE postingan (
   id                 INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   pengguna_id        INT UNSIGNED NOT NULL,
-  acara_id           INT UNSIGNED NULL,
+  acara_id           INT UNSIGNED NULL,       -- terisi = postingan resmi acara itu (tepat satu per acara)
+  bahas_acara_id     INT UNSIGNED NULL,       -- terisi = postingan Obrolan yang membahas acara itu (boleh banyak)
   kategori_id        TINYINT UNSIGNED NULL,   -- label topik di bawah postingan biasa
   isi                TEXT         NULL,
   gambar_path        VARCHAR(255) NULL,
@@ -251,6 +252,7 @@ CREATE TABLE postingan (
   CONSTRAINT uq_postingan_acara UNIQUE (acara_id),
   CONSTRAINT fk_postingan_pengguna FOREIGN KEY (pengguna_id) REFERENCES pengguna(id),
   CONSTRAINT fk_postingan_acara    FOREIGN KEY (acara_id)    REFERENCES acara(id) ON DELETE CASCADE,
+  CONSTRAINT fk_postingan_bahas    FOREIGN KEY (bahas_acara_id) REFERENCES acara(id) ON DELETE SET NULL,
   CONSTRAINT fk_postingan_kategori FOREIGN KEY (kategori_id) REFERENCES kategori(id),
   CONSTRAINT ck_postingan_isi CHECK (acara_id IS NOT NULL OR isi IS NOT NULL),
   INDEX ix_postingan_waktu (dibuat_pada)

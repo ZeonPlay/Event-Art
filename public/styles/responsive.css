@@ -1,27 +1,20 @@
 @media (max-width: 1160px) {
-  :root { --side-width: 190px; --right-width: 250px; --column-gap: 20px; }
+  :root { --side-width: 190px; --column-gap: 20px; }
   .app-shell { padding: 0 14px; }
   .nav-item { gap: 12px; }
 }
 @media (max-width: 960px) {
-  :root { --side-width: 178px; --column-gap: 18px; }
-  .app-shell { grid-template-columns: var(--side-width) minmax(0, var(--feed-width)); }
-  .right-rail { display: none; }
-  .main-lane { border-right: 0; }
+  :root { --side-width: 170px; --column-gap: 14px; }
 }
 @media (max-width: 680px) {
   .app-shell { display: block; width: 100%; padding: 0 0 72px; }
-  .left-rail, .right-rail { display: none; }
+  .left-rail { display: none; }
   .main-lane { border: 0; }
-  .main-inner { max-width: 640px; }
   .mobile-head { height: 55px; display: flex; justify-content: space-between; align-items: center; padding: 0 16px; border-bottom: 1px solid var(--line); }
   .mobile-head .brand { margin: 0; }
   .mobile-head .brand-word { font-size: 23px; }
-  .mobile-head-actions { display: flex; align-items: center; gap: 6px; }
-  /* Logo hanya di Beranda; halaman lain sudah punya judul sendiri di atas */
+  /* Logo hanya di halaman Acara; halaman lain sudah punya judul sendiri di atas */
   .main-lane:not(:has([data-view-panel="home"]:not([hidden]))) .mobile-head { display: none; }
-  .icon-action { width: 38px; height: 38px; display: grid; place-items: center; border: 0; border-radius: 50%; background: transparent; color: var(--muted); }
-  .icon-action:hover { background: var(--surface-soft); color: var(--ink); }
   .feed-tabs { top: 0; height: 50px; }
   .composer { padding: 13px 16px; gap: 12px; }
   .composer-open { font-size: 15px; }

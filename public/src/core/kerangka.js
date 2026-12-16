@@ -13,8 +13,6 @@ const BENTUK = {
   komentar: [`<div class="hantu-akun">${bulat}<div>${garis(32, 78)}</div></div>`, 3],
   akun: [akun, 5],
   kartu: [`<div class="hantu-kartu">${poster}${garis(30, 85, 65, 50)}</div>`, 6, 'is-kisi'],
-  strip: [`<div class="es-card">${poster}${garis(88, 55)}</div>`, 4, 'es-track'],
-  mini: [`<div class="event-mini"><span class="event-mini-poster"><i class="hantu hantu-isi"></i></span><span class="hantu-baris">${garis(80, 60, 45)}</span></div>`, 3],
   tiket: [`<div class="tk"><span class="hantu-tanggal">${garis(60, 90)}</span><span class="hantu-baris">${garis(70, 45, 60, 35)}</span><span class="tk-stub"><i class="hantu hantu-qr"></i></span></div>`, 3, 'ticket-list'],
   acaraku: [`<div class="hantu-acara"><i class="hantu og-thumb"></i><span class="hantu-baris">${garis(65, 50, 40)}</span></div>`, 4, 'og-wrap'],
   kelola: [`<div class="og-hero"><i class="hantu og-hero-thumb"></i><span class="hantu-baris">${garis(70, 55, 45)}</span></div>${akun.repeat(4)}`, 1, 'og-manage'],

@@ -6,19 +6,19 @@ import { readFileSync } from 'node:fs';
 
 const TEMPLAT = readFileSync(new URL('./galat.html', import.meta.url), 'utf8');
 const LOGO = '<svg aria-hidden="true"><use href="#logo"/></svg>';
-const BERANDA = '<a href="/">Ke Beranda</a>';
+const BERANDA = '<a href="/">Lihat acara</a>';
 const ULANG = '<button type="button" data-ulang>Muat ulang</button>';
 
 const ISI = {
   400: ['Alamat ini tidak bisa dibaca', 'Ada bagian tautan yang rusak atau terpotong. Coba salin ulang tautannya.', BERANDA, 'tolak'],
   401: ['Masuk dulu, ya', 'Halaman ini hanya bisa dibuka setelah kamu masuk ke akunmu.', BERANDA, 'tolak'],
   403: ['Kamu tidak punya akses ke sini', 'Halaman ini hanya untuk akun tertentu. Kalau menurutmu ini keliru, coba masuk dengan akun lain.', BERANDA, 'tolak'],
-  404: ['Halaman ini tidak ketemu', 'Alamatnya mungkin salah ketik, atau halamannya sudah dihapus.', `${BERANDA}<a href="/explore">Jelajahi acara</a>`, ''],
+  404: ['Halaman ini tidak ketemu', 'Alamatnya mungkin salah ketik, atau halamannya sudah dihapus.', BERANDA, ''],
   500: ['Ada yang jatuh di server kami', 'Ini bukan salahmu. Tunggu sebentar, lalu coba muat ulang.', ULANG + BERANDA, 'jatuh'],
   503: ['EventArt sedang kewalahan', 'Sebagian sistem belum bisa dihubungi. Coba muat ulang beberapa saat lagi.', ULANG + BERANDA, 'jatuh']
 };
 const LAIN = {
-  4: ['Permintaan ini tidak bisa diproses', 'Coba kembali ke Beranda lalu ulangi dari sana.', BERANDA, 'tolak'],
+  4: ['Permintaan ini tidak bisa diproses', 'Coba kembali ke halaman utama lalu ulangi dari sana.', BERANDA, 'tolak'],
   5: ISI[500]
 };
 

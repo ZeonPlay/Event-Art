@@ -205,7 +205,7 @@ function gambar(isi) {
   const tautanKembali = `<a class="nav-item" href="../">${ikon('kembali')}<span>Kembali ke EventArt</span></a>`;
   root.innerHTML = `<div class="adm">
     <aside class="adm-side">
-      <a class="brand" href="../" aria-label="EventArt beranda"><img class="logo" src="${LOGO}" alt="" width="30" height="30"><span class="brand-word" aria-hidden="true">vent<span>art</span></span></a>
+      <a class="brand" href="../" aria-label="EventArt, halaman utama"><img class="logo" src="${LOGO}" alt="" width="30" height="30"><span class="brand-word" aria-hidden="true">vent<span>art</span></span></a>
       <p class="adm-area-label">Area admin</p>
       <a class="adm-back" href="../">${ikon('kembali')}<span>EventArt</span></a>
       <nav class="nav-list adm-nav" aria-label="Area admin">${nav}</nav>

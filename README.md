@@ -2,7 +2,7 @@
 
 # EventArt
 
-Media sosial untuk acara: temukan acara, daftar lomba atau stan, bayar lewat QRIS (diperiksa manual oleh penyelenggara), dapat tiket QR, lalu cek-in.
+Tempat menemukan acara: cari acara, daftar lomba atau stan, bayar lewat QRIS (diperiksa manual oleh penyelenggara), dapat tiket QR, lalu cek-in.
 
 - Backend: Node.js (Express 5) + MariaDB, tanpa ORM (SQL murni).
 - Frontend: HTML, CSS, dan JavaScript ES Modules tanpa build, sama dengan desain dummy sebelumnya.

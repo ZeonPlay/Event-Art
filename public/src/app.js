@@ -4,21 +4,22 @@ import { compactImageData, closeAllModals, closeModal, openModal, toast, fitMedi
 import { initOrganizer, renderOrganizer } from './features/organizer.js';
 import { kerangka } from './core/kerangka.js';
 import { loadEvents, kerangkaAcara, openEvent, cvLoaded, startRegistration } from './features/events.js';
-import { renderPosts, setFeedTab, syncFeedTabs, openPost, renderDetail, getDetailId, closeMenus, toggleReport, reportPost } from './features/feed.js';
+import { renderPosts, setFeedTab, setFeedAcara, setFeedQuery, syncFeedTabs, openPost, renderDetail, getDetailId, closeMenus, toggleReport, reportPost } from './features/feed.js';
 import { renderProfile, setProfileTab, syncAccountChrome, initialiseProfileEditor } from './features/profile.js';
 import { renderTickets } from './features/tickets.js';
-import { applySearch, browseCategory, setActiveFilter } from './features/search.js';
-import { cariAkun, initialiseCariAkun, lupakanHasilAkun, modeAkun } from './features/cari-akun.js';
+import { applySearch, setActiveFilter } from './features/search.js';
+import { initialiseCariAkun, lupakanHasilAkun, modeAkun } from './features/cari-akun.js';
 import { renderPengaturan, renderBlokir } from './features/pengaturan.js';
 import { navigate, handleRoute, kembali, syncWarnaBrowser } from './features/navigation.js';
 import { usernameProfil } from './core/alamat.js';
+import { formatAcaraPendek } from './core/waktu.js';
 import { openAuth, requireLogin, handleSessionError } from './features/auth.js';
 import { pasangTutorial } from './features/tutorial.js';
 
 // Jembatan untuk atribut onclick di HTML dan template: hanya fungsi yang benar-benar dipanggil dari sana.
 window.EventArt = {
   navigate, openEvent, cvLoaded, startRegistration, openPost,
-  closeModal, fitMedia, browseCategory, applySearch, toggleReport, reportPost,
+  closeModal, fitMedia, applySearch, bukaObrolan, toggleReport, reportPost,
   openPostModal, openVerification, refresh: null
 };
 
@@ -52,12 +53,40 @@ export async function refresh() {
 }
 window.EventArt.refresh = refresh;
 
-function openPostModal() {
+/** Buka Obrolan yang disaring ke satu acara. */
+function bukaObrolan(acara) {
+  setFeedAcara(acara);
+  setFeedTab('latest');
+  navigate('obrolan');
+}
+
+/** Isi pilihan "acara yang dibahas". Pilihan yang sedang dipakai dipertahankan walau tidak ada di daftar. */
+async function muatPilihanAcara(dipilih) {
+  const select = document.getElementById('postAcara');
+  const chip = document.getElementById('postAcaraChip');
+  const opsi = acara => new Option(`${acara.judul} (${(w => `${w.tanggal} ${w.bulan}`)(formatAcaraPendek(acara.mulai_pada, acara.zona_waktu))})`, acara.id);
+  const pilih = nilai => { select.value = nilai; chip.classList.toggle('is-set', !!select.value); };
+  if (dipilih) {
+    if (![...select.options].some(o => o.value === String(dipilih.id))) select.add(opsi(dipilih));
+    pilih(dipilih.id);
+  }
+  let acara;
+  try { ({ acara } = await api('/acara/pilihan')); } catch { return; }   // daftar lama tetap dipakai
+  const kini = select.selectedOptions[0];
+  const daftar = acara.map(opsi);
+  if (kini?.value && !daftar.some(o => o.value === kini.value)) daftar.unshift(kini.cloneNode(true));
+  select.replaceChildren(select.options[0], ...daftar);
+  pilih(kini?.value || '');
+}
+
+/** `acara`: acara yang langsung dipilih sebagai bahasan, kalau dibuka dari detail acara. */
+function openPostModal(acara = null) {
   if (!requireLogin('Masuk dulu untuk membuat postingan.')) return;
   const select = document.getElementById('postTopic');
   if (select && select.options.length <= 1) {
     select.insertAdjacentHTML('beforeend', sesi.kategori.map(k => `<option value="${escapeHtml(k.kode)}">${escapeHtml(k.nama)}</option>`).join(''));
   }
+  muatPilihanAcara(acara);
   openModal('postModal');
   document.getElementById('postForm')?.dispatchEvent(new Event('composer:open'));
 }
@@ -92,6 +121,8 @@ function initialiseComposer() {
   const preview = document.getElementById('postPreview');
   const topic = document.getElementById('postTopic');
   const topicChip = document.getElementById('postTopicChip');
+  const acara = document.getElementById('postAcara');
+  const acaraChip = document.getElementById('postAcaraChip');
   const count = document.getElementById('postCount');
   const submit = form.querySelector('.pc-submit');
 
@@ -112,7 +143,7 @@ function initialiseComposer() {
     preview.removeAttribute('src');
     media.hidden = true;
   };
-  const syncTopic = () => topicChip.classList.toggle('is-set', !!topic.value);
+  const syncTopic = () => { topicChip.classList.toggle('is-set', !!topic.value); acaraChip.classList.toggle('is-set', !!acara.value); };
 
   text.addEventListener('input', sync);
   text.addEventListener('keydown', event => {
@@ -128,6 +159,7 @@ function initialiseComposer() {
   });
   document.getElementById('postPhotoRemove').addEventListener('click', clearPhoto);
   topic.addEventListener('change', syncTopic);
+  acara.addEventListener('change', syncTopic);
   // Dipanggil saat modal dibuka: ukur ulang teks (draf tetap tersimpan sampai diterbitkan).
   form.addEventListener('composer:open', () => { sync(); syncTopic(); setTimeout(() => text.focus(), 0); });
 
@@ -140,13 +172,14 @@ function initialiseComposer() {
     submit.textContent = 'Mengirim…';
     try {
       const gambar = file ? await compactImageData(file) : null;
-      await kirim('/postingan', { isi, gambar, topik: topic.value || null });
+      await kirim('/postingan', { isi, gambar, topik: topic.value || null, acara_id: Number(acara.value) || null });
       form.reset();
       clearPhoto();
       syncTopic();
       closeModal('postModal');
+      setFeedAcara(null);
       setFeedTab('latest');
-      navigate('home');
+      navigate('obrolan');
       toast('Postingan diterbitkan');
     } catch (error) {
       toast(error.message || 'Postingan belum bisa dibuat');
@@ -186,57 +219,21 @@ function initialiseForms() {
 }
 
 function initialiseSearch() {
-  const searchForm = document.getElementById('searchForm');
-  const globalSearch = document.getElementById('globalSearch');
-  const mobileSearch = document.getElementById('mobileExploreSearch');
-
-  searchForm?.addEventListener('submit', event => {
-    event.preventDefault();
-    if (modeAkun(globalSearch.value)) return;   // Enter di mode akun ditangani cari-akun.js
-    const query = globalSearch.value.toLowerCase().trim();
-    applySearch();
-    const anyEvent = query && document.querySelector('#exploreEventGrid .xp-card:not([hidden])');
-    navigate(anyEvent ? 'explore' : 'home');
-  });
-  globalSearch?.addEventListener('input', () => {
-    if (mobileSearch) mobileSearch.value = globalSearch.value;
-    applySearch();
-    cariAkun(globalSearch.value);
-  });
-  mobileSearch?.addEventListener('input', () => {
-    if (globalSearch) globalSearch.value = mobileSearch.value;
-    applySearch();
-    cariAkun(mobileSearch.value);
-  });
+  const cariObrolan = document.getElementById('cariObrolan');
+  document.getElementById('cariAcara').addEventListener('input', applySearch);
+  // Diawali @ = mencari akun (cari-akun.js), jadi postingannya tidak ikut disaring.
+  cariObrolan.addEventListener('input', () => setFeedQuery(modeAkun(cariObrolan.value) ? '' : cariObrolan.value));
   document.querySelectorAll('[data-filter]').forEach(button => {
     button.addEventListener('click', () => setActiveFilter(button.dataset.filter));
   });
   initialiseCariAkun();
 }
 
-/** Stiker kategori di kolom kanan: miring 3D mengikuti posisi kursor (hanya untuk mouse). */
-function aturStiker3d() {
-  const daftar = document.querySelector('.topic-list');
-  if (!daftar || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  daftar.addEventListener('pointermove', event => {
-    const stiker = event.target.closest('.topic-item');
-    if (!stiker || event.pointerType !== 'mouse') return;
-    const kotak = stiker.getBoundingClientRect();
-    const x = (event.clientX - kotak.left) / kotak.width;    // 0 (kiri) .. 1 (kanan)
-    const y = (event.clientY - kotak.top) / kotak.height;    // 0 (atas) .. 1 (bawah)
-    stiker.style.setProperty('--ry', `${(x - .5) * 36}deg`);
-    stiker.style.setProperty('--rx', `${(.5 - y) * 50}deg`);
-  });
-  daftar.addEventListener('pointerout', event => {
-    const stiker = event.target.closest('.topic-item');
-    if (stiker && !stiker.contains(event.relatedTarget)) ['--rx', '--ry'].forEach(v => stiker.style.removeProperty(v));
-  });
-}
-
 function initialiseStaticControls() {
-  document.getElementById('mobileSearchToggle')?.addEventListener('click', () => {
-    navigate('explore');
-    document.getElementById('mobileExploreSearch')?.focus();
+  document.querySelector('#obrolanSaring button').addEventListener('click', () => {
+    setFeedAcara(null);
+    document.getElementById('obrolanList').replaceChildren();
+    renderPosts();
   });
   document.querySelectorAll('[data-feed-tab]').forEach(button => {
     button.addEventListener('click', () => setFeedTab(button.dataset.feedTab));
@@ -291,10 +288,9 @@ async function initialise() {
   initialiseForms();
   initialiseSearch();
   initialiseStaticControls();
-  aturStiker3d();
   // Kerangka tampil sejak awal, selagi sesi masih diperiksa.
   kerangkaAcara();
-  document.getElementById('homePostPreview').innerHTML = kerangka();
+  document.getElementById('obrolanList').innerHTML = kerangka();
 
   try {
     await Promise.all([muatSesi(), muatKategori()]);
