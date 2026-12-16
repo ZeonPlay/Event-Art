@@ -162,3 +162,5 @@ Program Studi Sistem Informasi, Universitas Lampung:
 
 - Muhammad Ibnu Pratama Putra
 - Muhammad Naufal Rofiqurrohim
+
+Kode dan dokumentasinya dikerjakan dengan bantuan asisten AI (Claude).

@@ -112,9 +112,9 @@ PK = kunci primer, FK = kunci asing, UQ = unik.
 | `aktif` | FALSE = dinonaktifkan admin. |
 | `wajib_ganti_sandi` | TRUE selama akun memakai kata sandi sementara: Super Admin pertama (skrip `super-admin`) atau pengguna yang sandinya direset (skrip `reset-sandi`). Kembali FALSE setelah pengguna mengganti sandi. |
 
-**`sesi`**: login yang sedang aktif. PK `token_hash`, FK `pengguna_id → pengguna`. Browser menyimpan token acak di cookie, sedangkan database hanya menyimpan hash SHA-256-nya.
+**`sesi`**: login yang sedang aktif. PK `token_hash`, FK `pengguna_id → pengguna`. Browser menyimpan token acak di cookie, sedangkan database hanya menyimpan hash SHA-256-nya. `kedaluwarsa_pada` adalah batas berlakunya login: setelah lewat, sesi ditolak dan barisnya dibersihkan server.
 
-**`pengajuan_verifikasi`**: permintaan menjadi Penyelenggara (deskripsi + gambar bukti, sama dengan formulir di dummy). FK `pengguna_id → pengguna`. Status `menunggu`, `disetujui`, `ditolak` (boleh mengajukan lagi), atau `ditolak_permanen`.
+**`pengajuan_verifikasi`**: permintaan menjadi Penyelenggara (deskripsi + gambar bukti, sama dengan formulir di dummy). FK `pengguna_id → pengguna`. Status `menunggu`, `disetujui`, `ditolak` (boleh mengajukan lagi), atau `ditolak_permanen`. `bukti_path` menyimpan path gambar buktinya; gambarnya ada di folder privat dan hanya bisa dibuka pengaju dan admin.
 Siapa admin yang meninjau, kapan, dan alasannya **tidak** disimpan di sini, karena sudah tercatat di `log_moderasi` (lewat `sasaran_pengajuan_id`). Kalau disimpan di dua tempat, datanya ganda.
 
 ### Kelompok acara
@@ -125,6 +125,9 @@ Siapa admin yang meninjau, kapan, dan alasannya **tidak** disimpan di sini, kare
 
 **`acara`**: FK `penyelenggara_id → pengguna`, `kategori_id → kategori`, `kota_id → kota`. Provinsi tidak disimpan di sini karena sudah bisa diketahui dari kota (lihat bagian 3NF).
 
+- `poster_path`: path gambar poster di folder unggahan. NULL berarti acara tanpa poster, dan kartunya memakai warna kategori.
+- `zona_waktu`: `WIB`, `WITA`, atau `WIT`. `mulai_pada` disimpan dalam UTC, jadi kolom ini dibutuhkan untuk menampilkan jam setempat. Tidak diturunkan dari provinsi karena dipilih sendiri oleh penyelenggara di formulir.
+- `aturan_refund`: aturan pengembalian uang dari penyelenggara, tampil di halaman acara. Wajib diisi kalau ada pendaftaran berbayar (dijaga server), dan NULL kalau semuanya gratis.
 - `dibatalkan_pada`: tombol Batalkan acara.
 - `dihapus_pada`: tombol Hapus. Kalau sudah ada pendaftar, acara hanya disembunyikan supaya data pendaftaran dan bukti bayar tetap ada; kalau belum, barisnya benar-benar dihapus.
 - CHECK `ck_acara_hapus_setelah_batal`: acara hanya bisa dihapus setelah dibatalkan (aturan yang sama dengan dummy).
@@ -163,7 +166,7 @@ Siapa admin yang meninjau, kapan, dan alasannya **tidak** disimpan di sini, kare
 
 ### Kelompok media sosial
 
-**`postingan`**: FK `pengguna_id`, `acara_id` (UQ, NULL untuk postingan biasa), `bahas_acara_id` (NULL kalau tidak membahas acara), dan `kategori_id` (label topik di bawah postingan). Saat acara diterbitkan, satu postingan acara dibuat otomatis supaya acara bisa disukai, dikomentari, dan disimpan. `disembunyikan_pada` diisi kalau admin menyembunyikan postingan; fotonya (dan poster, untuk postingan acara) dipindah ke `uploads/privat/`, dan acaranya tidak tampil serta tidak bisa didaftari lagi. Tombol **Hapus postingan** (penulis, admin, atau super admin) menghapus baris secara permanen; komentar, suka, dan simpanannya ikut terhapus lewat CASCADE. `bahas_acara_id` menunjuk acara yang dibahas postingan Obrolan. Kolomnya terpisah dari `acara_id` karena artinya berbeda: satu acara hanya punya satu postingan resmi (UQ, ikut terhapus bersama acaranya), tapi boleh dibahas di banyak postingan (tanpa UQ, dan postingannya tetap ada kalau acaranya dihapus). Judul dan tanggal acara tidak disalin ke postingan, jadi tetap 3NF. Server menjaga supaya keduanya tidak terisi bersamaan.
+**`postingan`**: FK `pengguna_id`, `acara_id` (UQ, NULL untuk postingan biasa), `bahas_acara_id` (NULL kalau tidak membahas acara), dan `kategori_id` (label topik di bawah postingan). `gambar_path` menyimpan path fotonya, NULL kalau hanya teks. Saat acara diterbitkan, satu postingan acara dibuat otomatis supaya acara bisa disukai, dikomentari, dan disimpan. `disembunyikan_pada` diisi kalau admin menyembunyikan postingan; fotonya (dan poster, untuk postingan acara) dipindah ke `uploads/privat/`, dan acaranya tidak tampil serta tidak bisa didaftari lagi. Tombol **Hapus postingan** (penulis, admin, atau super admin) menghapus baris secara permanen; komentar, suka, dan simpanannya ikut terhapus lewat CASCADE. `bahas_acara_id` menunjuk acara yang dibahas postingan Obrolan. Kolomnya terpisah dari `acara_id` karena artinya berbeda: satu acara hanya punya satu postingan resmi (UQ, ikut terhapus bersama acaranya), tapi boleh dibahas di banyak postingan (tanpa UQ, dan postingannya tetap ada kalau acaranya dihapus). Judul dan tanggal acara tidak disalin ke postingan, jadi tetap 3NF. Server menjaga supaya keduanya tidak terisi bersamaan.
 
 **`komentar`**: FK `postingan_id`, `pengguna_id`, dan `induk_id → komentar` (relasi ke tabel sendiri, untuk tombol Balas).
 

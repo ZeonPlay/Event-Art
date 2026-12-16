@@ -10,7 +10,7 @@ Catatan apa saja yang sudah dikerjakan, dari yang terbaru. Tambahkan bagian baru
 
 ## Belum dikerjakan
 
-- [ ] Isi kontak resmi di halaman Kebijakan privasi (`KONTAK` di `public/src/features/info.js`).
+- [ ] Buat akun resmi EventArt, lalu isi kontaknya di halaman Kebijakan privasi (`KONTAK` di `public/src/features/info.js`).
 - [ ] Nyalakan "Add visitor location headers" di Cloudflare (Rules, Settings, Managed Transforms), supaya lokasi pengunjung terbaca.
 - [ ] Pasang Cloudflare Worker, supaya pengunjung baru juga melihat halaman "sedang istirahat" (langkahnya di OPERASIONAL.md).
 - [ ] Coba di HP sungguhan: scan QR dengan kamera, unggah foto dari Safari/iPhone.
