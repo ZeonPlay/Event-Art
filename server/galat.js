@@ -1,13 +1,17 @@
 /** Error yang aman ditampilkan ke pengguna, dengan kode status HTTP. */
 export class GalatHttp extends Error {
-  constructor(status, pesan, kode) {
+  constructor(status, pesan, kode, isian) {
     super(pesan);
     this.status = status;
     this.kode = kode;
+    this.isian = isian;   // { nama_kolom: pesan }, ditampilkan di bawah kolom formulirnya
   }
 }
 
 export const galat = (status, pesan, kode) => new GalatHttp(status, pesan, kode);
+
+/** Error pada kolom formulir tertentu, mis. { username: 'Username sudah dipakai' }. */
+export const galatIsian = (status, isian) => new GalatHttp(status, Object.values(isian).join('. '), undefined, isian);
 
 /** Ambil teks dari body, dipangkas; error 400 kalau wajib tapi kosong atau terlalu panjang. */
 export function teks(nilai, { label, wajib = true, maks = 255, min = 0 } = {}) {

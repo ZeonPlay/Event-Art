@@ -3,14 +3,14 @@ import { sesi, muatSesi, muatKategori, currentMode, adalahAdmin } from './core/s
 import { compactImageData, closeAllModals, closeModal, openModal, toast, fitMedia, escapeHtml, fitScreen, pulihkanGulir } from './core/dom.js';
 import { initOrganizer, renderOrganizer } from './features/organizer.js';
 import { kerangka } from './core/kerangka.js';
-import { loadEvents, kerangkaAcara, openEvent, cvLoaded, startRegistration } from './features/events.js';
+import { loadEvents, kerangkaAcara, openEvent, posterDimuat, startRegistration } from './features/events.js';
 import { renderPosts, setFeedTab, setFeedAcara, setFeedQuery, syncFeedTabs, openPost, renderDetail, getDetailId, closeMenus, toggleReport, reportPost } from './features/feed.js';
 import { renderProfile, setProfileTab, syncAccountChrome, initialiseProfileEditor } from './features/profile.js';
 import { renderTickets } from './features/tickets.js';
-import { applySearch, setActiveFilter } from './features/search.js';
-import { initialiseCariAkun, lupakanHasilAkun, modeAkun } from './features/cari-akun.js';
+import { applySearch, setActiveFilter, setKataCari } from './features/search.js';
+import { initialisePencarian, lupakanHasilAkun } from './features/pencarian.js';
 import { renderPengaturan, renderBlokir } from './features/pengaturan.js';
-import { navigate, handleRoute, kembali, syncWarnaBrowser } from './features/navigation.js';
+import { navigate, handleRoute, kerangkaHalaman, kembali, syncWarnaBrowser } from './features/navigation.js';
 import { usernameProfil } from './core/alamat.js';
 import { formatAcaraPendek } from './core/waktu.js';
 import { openAuth, requireLogin, handleSessionError } from './features/auth.js';
@@ -18,7 +18,7 @@ import { pasangTutorial } from './features/tutorial.js';
 
 // Jembatan untuk atribut onclick di HTML dan template: hanya fungsi yang benar-benar dipanggil dari sana.
 window.EventArt = {
-  navigate, openEvent, cvLoaded, startRegistration, openPost,
+  navigate, openEvent, posterDimuat, startRegistration, openPost,
   closeModal, fitMedia, applySearch, bukaObrolan, toggleReport, reportPost,
   openPostModal, openVerification, refresh: null
 };
@@ -177,10 +177,12 @@ function initialiseComposer() {
       clearPhoto();
       syncTopic();
       closeModal('postModal');
+      toast('Postingan diterbitkan');
+      // Ditulis dari halaman acara: tetap di sana, obrolannya langsung bertambah.
+      if (document.querySelector('#detail:not([hidden]) .ac')) return await refresh();
       setFeedAcara(null);
       setFeedTab('latest');
       navigate('obrolan');
-      toast('Postingan diterbitkan');
     } catch (error) {
       toast(error.message || 'Postingan belum bisa dibuat');
     } finally {
@@ -219,14 +221,25 @@ function initialiseForms() {
 }
 
 function initialiseSearch() {
-  const cariObrolan = document.getElementById('cariObrolan');
-  document.getElementById('cariAcara').addEventListener('input', applySearch);
-  // Diawali @ = mencari akun (cari-akun.js), jadi postingannya tidak ikut disaring.
-  cariObrolan.addEventListener('input', () => setFeedQuery(modeAkun(cariObrolan.value) ? '' : cariObrolan.value));
+  const keHalaman = view => {
+    if (document.querySelector(`[data-view-panel="${view}"]`).hidden) navigate(view);
+    else window.scrollTo({ top: 0, behavior: 'instant' });
+  };
+  const terapkan = {
+    acara(kata) { if (kata) keHalaman('home'); setKataCari(kata); },
+    obrolan(kata) { if (kata) keHalaman('obrolan'); setFeedQuery(kata); }
+  };
+  initialisePencarian(terapkan);
+  // Tombol hapus di kepala hasil: kosongkan kolom carinya, lalu tampilkan semuanya lagi.
+  const hapus = halaman => () => {
+    document.querySelector(`[data-cari="${halaman}"]`).dispatchEvent(new CustomEvent('terapkan', { detail: '' }));
+    terapkan[halaman]('');
+  };
+  document.getElementById('hapusCari').addEventListener('click', hapus('acara'));
+  document.querySelector('#obrolanCari button').addEventListener('click', hapus('obrolan'));
   document.querySelectorAll('[data-filter]').forEach(button => {
     button.addEventListener('click', () => setActiveFilter(button.dataset.filter));
   });
-  initialiseCariAkun();
 }
 
 function initialiseStaticControls() {
@@ -291,6 +304,8 @@ async function initialise() {
   // Kerangka tampil sejak awal, selagi sesi masih diperiksa.
   kerangkaAcara();
   document.getElementById('obrolanList').innerHTML = kerangka();
+  document.documentElement.classList.add('is-mulai');
+  kerangkaHalaman();
 
   try {
     await Promise.all([muatSesi(), muatKategori()]);

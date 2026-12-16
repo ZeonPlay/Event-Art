@@ -78,7 +78,6 @@ button.profile-stat:hover span { color: var(--brand); }
 .profile-empty-icon .material-icon { width: 22px; height: 22px; }
 .profile-empty h3 { margin: 0; font-size: 15px; font-weight: 600; }
 .profile-empty p { max-width: 300px; margin: 5px 0 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
-.profile-post-list .post { padding: 15px 20px 17px; }
 .profile-post-list .post:last-child { border-bottom: 0; }
 .profile-media-grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 2px; padding-top: 2px; }
 .profile-media-item {
@@ -88,7 +87,6 @@ button.profile-stat:hover span { color: var(--brand); }
 .profile-media-item img { width: 100%; height: 100%; object-fit: cover; transition: transform .2s ease; }
 .profile-media-item:hover img { transform: scale(1.04); }
 .profile-media-item span { position: absolute; right: 7px; bottom: 7px; color: white; font-size: 11px; text-shadow: 0 1px 4px #000; }
-.profile-saved-list .post { padding: 15px 20px 17px; }
 .profile-field-hint { color: var(--muted); font-size: 12px; }
 
 @media (max-width: 680px) {
@@ -104,7 +102,6 @@ button.profile-stat:hover span { color: var(--brand); }
   .profile-stats { gap: 23px; padding: 13px 0; }
   .profile-tab { gap: 6px; font-size: 12px; }
   .profile-tab .material-icon { width: 17px; height: 17px; }
-  .profile-post-list .post, .profile-saved-list .post { padding-inline: 16px; }
 }
 @media (max-width: 390px) {
   .profile-identity-actions { gap: 5px; }

@@ -15,11 +15,10 @@
   .mobile-head .brand-word { font-size: 23px; }
   /* Logo hanya di halaman Acara; halaman lain sudah punya judul sendiri di atas */
   .main-lane:not(:has([data-view-panel="home"]:not([hidden]))) .mobile-head { display: none; }
-  .feed-tabs { top: 0; height: 50px; }
+  #cForm { --dasar: calc(58px + env(safe-area-inset-bottom)); }
   .composer { padding: 13px 16px; gap: 12px; }
   .composer-open { font-size: 15px; }
-  .post { padding: 15px 16px 17px; }
-  .post-copy { font-size: 16px; }
+  .is-singkat .post-copy { font-size: 19px; }
   .mobile-bottom {
     display: flex; position: fixed; z-index: 35; left: 0; right: 0; bottom: 0;
     height: calc(58px + env(safe-area-inset-bottom)); padding: 4px 8px env(safe-area-inset-bottom);
@@ -29,9 +28,6 @@
   .mobile-bottom button { flex: 1; height: 48px; display: grid; justify-items: center; align-content: center; gap: 2px; border: 0; background: transparent; color: var(--muted); font-size: 12px; }
   .mobile-bottom button.active { color: var(--brand); }
   .mobile-bottom .material-icon { width: 22px; height: 22px; }
-}
-@media (max-width: 390px) {
-  .post-copy { font-size: 15px; }
 }
 
 /* Penyesuaian pointer sentuh, iOS, dan browser WebKit. */

@@ -11,6 +11,7 @@ Catatan apa saja yang sudah dikerjakan, dari yang terbaru. Tambahkan bagian baru
 ## Belum dikerjakan
 
 - [ ] Isi kontak resmi di halaman Kebijakan privasi (`KONTAK` di `public/src/features/info.js`).
+- [ ] Nyalakan "Add visitor location headers" di Cloudflare (Rules, Settings, Managed Transforms), supaya lokasi pengunjung terbaca.
 - [ ] Pasang Cloudflare Worker, supaya pengunjung baru juga melihat halaman "sedang istirahat" (langkahnya di README).
 - [ ] Server dan tunnel menyala otomatis saat laptop dihidupkan.
 - [ ] Coba di HP sungguhan: scan QR dengan kamera, unggah foto dari Safari/iPhone.
@@ -23,9 +24,21 @@ Catatan apa saja yang sudah dikerjakan, dari yang terbaru. Tambahkan bagian baru
 Dari catatan dosen RPL: sidebar kanan terlalu ramai, dan tujuan utama EventArt adalah acaranya, bukan media sosialnya.
 
 - Sidebar kanan dihapus. Kolom cari pindah ke atas halaman Acara dan Obrolan; Tentang, Panduan, dan Privasi ada di Pengaturan.
-- Halaman utama (`/`) sekarang **Acara**, bekas Jelajahi: acara terdekat tampil besar, lalu kategori dan kartu acara yang lebih ringkas. Tautan lama `/explore` tetap jalan.
+- Halaman utama (`/`) sekarang **Acara**, bekas Jelajahi: acara terdekat di atas, lalu kategori dan kartu acara. Tautan lama `/explore` tetap jalan.
 - Beranda menjadi **Obrolan** (`/obrolan`), tempat bertanya dan berbagi pengalaman soal acara. Kartu acara dari penyelenggara tidak tampil lagi di sana.
-- Postingan Obrolan bisa menautkan acara yang dibahas, termasuk yang sudah lewat sampai 90 hari. Obrolannya juga tampil di detail acara.
+- Postingan Obrolan bisa menautkan acara yang dibahas, termasuk yang sudah lewat sampai 90 hari. Obrolannya juga tampil di halaman acaranya.
+- Halaman Acara dibuka dengan spanduk rekomendasi (paling banyak 4, warnanya diambil dari poster): yang paling banyak disukai dulu, lalu yang paling dekat. Spanduk bergeser sendiri tiap 6 detik, dan berhenti begitu digeser pengguna. Memilih kategori hanya menyaring daftar di bawahnya. Tiap kartu berisi poster berbingkai sama, jumlah suka, judul, waktu, tempat, biaya, dan tombol.
+- Acara bisa disukai. Tiga suka atau lebih diberi label "Lagi ramai" di spanduk. Datanya memakai tabel `suka_postingan` yang sudah ada.
+- Kolom cari di Acara dan Obrolan sama: satu kata kunci mencari acara, orang, dan obrolan sekaligus, dikelompokkan di bawah kolom (`public/src/features/pencarian.js`). Enter menampilkan semua hasil di halaman itu.
+- Acara di provinsi pengunjung tampil lebih dulu, di rekomendasi dan di Semua acara (`server/lokasi.js`). Provinsinya diperkirakan dari header lokasi Cloudflare, lalu dari acara yang pernah didaftari; tidak disimpan dan tanpa tampilan khusus. Pencarian tetap mencakup semua kota.
+- Pilihan Untukmu, Terbaru, dan Mengikuti berupa satu sakelar yang penandanya bergeser.
+- Kolom menulis komentar menempel di bawah layar selama komentarnya digulir, di Obrolan maupun halaman acara.
+- Masuk, daftar, dan ganti kata sandi: kesalahannya tertulis merah di bawah kolomnya, termasuk username atau email yang sudah dipakai. Server mengirimnya lewat `isian` (`galatIsian` di `server/galat.js`).
+- Halaman yang dibuka langsung dari tautan memakai kerangkanya sendiri, bukan kerangka halaman Acara (`kerangkaHalaman` di `navigation.js`).
+- Titik di bawah rekomendasi terisi sampai waktunya bergeser.
+- Sorotan maskot memuat seluruh sasarannya dan halamannya digulir sampai terlihat; kalau tidak muat, dialognya pindah ke samping (`pemandu.js`).
+- Di laptop, Tiket saya, Kelola acara, dan Pengaturan memenuhi lebar layar. Obrolan, detail postingan, dan profil berupa satu kolom di tengah dengan foto selebar kartu; postingan pendek tanpa foto tulisannya dibesarkan (`public/styles/lebar.css`).
+- Acara dibuka sebagai halaman biasa, bukan popup. Alamatnya sama dengan postingan resminya (`/@penyelenggara/judul-acara-<id>`). Pilihan pendaftaran berbentuk karcis; suka, simpan, bagikan, dan laporkan ada di bawah judul. Poster dan tombol Kembali diam selama keterangannya digulir, dan komentar ditulis langsung di halaman itu.
 - Menu Acaraku menjadi **Kelola acara**.
 - Tutorial maskot disusun ulang: acara, pendaftaran, dan tiket dulu, baru Obrolan.
 - Tabel `postingan` bertambah kolom `bahas_acara_id`. Database yang sudah berisi data cukup menjalankan `npm run db:perbarui`, lalu server dinyalakan ulang.

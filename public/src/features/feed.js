@@ -5,7 +5,7 @@ import { escapeHtml, icon, lencana, actionIcon, createElement, toast, askReason,
 import { alamatPostingan, alamatProfil, idPostingan } from '../core/alamat.js';
 import { relatif } from '../core/waktu.js';
 import { kerangka, gagalMuat } from '../core/kerangka.js';
-import { inlineEventCard, bahasHtml } from './events.js';
+import { inlineEventCard, bahasHtml, bangunHalamanAcara, isiHalamanAcara, ringkasanAcara, sukaAcaraBerubah } from './events.js';
 import { requireLogin } from './auth.js';
 import { stopScan } from './organizer.js';
 
@@ -17,6 +17,7 @@ let feedAcara = null;   // { id, judul }: hanya tampilkan postingan yang membaha
 let feedRequest = 0;
 
 let detailId = null;
+let detailAcara = null;   // acara milik postingan yang dibuka (minimal { id }); kalau ada, yang tampil halaman acara
 let replyOpen = null;
 let replyDraft = '';
 let mainDraft = '';
@@ -39,16 +40,17 @@ export const rememberPosts = posts => posts.forEach(post => {
 const bisaHapusPostingan = post => !post.acara && (adalahSaya(post.penulis.id) || adalahAdmin());
 
 function moreMenu(post) {
+  const jenis = post.acara ? 'acara' : 'postingan';
   const items = [];
   if (!adalahSaya(post.penulis.id)) {
     items.push(
-      `<button type="button" role="menuitem" onclick="window.EventArt.reportPost(this)">${icon('report')}Laporkan postingan</button>`,
+      `<button type="button" role="menuitem" onclick="window.EventArt.reportPost(this)">${icon('report')}Laporkan ${jenis}</button>`,
       `<button type="button" role="menuitem" data-block>${icon('block')}Blokir akun</button>`
     );
   }
   if (bisaHapusPostingan(post)) items.push(`<button type="button" role="menuitem" class="is-danger" data-delete-post>${icon('delete')}Hapus postingan</button>`);
   if (!items.length) return '';
-  return `<button class="more-btn" type="button" aria-label="Opsi postingan" aria-haspopup="menu" aria-expanded="false" onclick="window.EventArt.toggleReport(this)">${icon('more', 'material-icon')}</button><div class="report-menu" role="menu">${items.join('')}</div>`;
+  return `<button class="more-btn" type="button" aria-label="Opsi ${jenis}" aria-haspopup="menu" aria-expanded="false" onclick="window.EventArt.toggleReport(this)">${icon('more', 'material-icon')}</button><div class="report-menu" role="menu">${items.join('')}</div>`;
 }
 
 export function postCard(post) {
@@ -64,7 +66,8 @@ export function postCard(post) {
     .map((part, index) => index % 2 ? `<span class="tag">${escapeHtml(part)}</span>` : escapeHtml(part))
     .join('');
   const foot = post.topik ? `<div class="post-foot"><span class="topic-dot"></span><span>${escapeHtml(post.topik)}</span></div>` : '';
-  return `<article class="post" data-post-id="${post.id}" data-author-id="${author.id}" data-search="${escapeHtml((post.isi + ' ' + author.nama + ' ' + author.username).toLowerCase())}">
+  const singkat = !post.gambar && String(post.isi ?? '').length <= 140;
+  return `<article class="post${singkat ? ' is-singkat' : ''}" data-post-id="${post.id}" data-author-id="${author.id}" data-search="${escapeHtml((post.isi + ' ' + author.nama + ' ' + author.username).toLowerCase())}">
     <div class="post-top">${avatarHtml(author, { href: alamatProfil(author.username) })}<div class="post-user"><strong><a href="/@${escapeHtml(author.username)}">${escapeHtml(author.nama)}</a> ${verification}</strong><small>@${escapeHtml(author.username)} · ${relatif(post.dibuat_pada, true)}</small></div>${moreMenu(post)}</div>
     <div class="post-copy"><p>${paragraph}</p></div>${image}${post.bahas ? bahasHtml(post.bahas) : ''}${foot}
   </article>`;
@@ -150,7 +153,7 @@ async function blockAccount(post) {
     await kirim(`/pengguna/${post.penulis.id}/blokir`);
   } catch (error) { return toast(error.message); }
   toast('Akun diblokir. Buka lagi lewat Profil.');
-  if (detailId) window.EventArt.navigate('obrolan');
+  if (detailId) window.EventArt.navigate(detailAcara ? 'home' : 'obrolan');
   window.EventArt.refresh();   // Obrolan juga dimuat ulang, supaya postingan akun itu ikut hilang
 }
 
@@ -169,6 +172,7 @@ async function toggleFlag(post, key) {
     if (key !== 'disukai') return redecorateAll();
     const dari = post.jumlah_suka;
     post.jumlah_suka += nyala ? 1 : -1;
+    if (post.acara) sukaAcaraBerubah(post.acara.id, post.jumlah_suka);
     redecorateAll();
     document.querySelectorAll(`.post[data-post-id="${post.id}"] [data-act="heart"] span`)
       .forEach(angka => gulirAngka(angka, dari, post.jumlah_suka, labelSuka(post.jumlah_suka)));
@@ -189,14 +193,17 @@ async function toggleFlag(post, key) {
 }
 
 /** Alamat lengkap postingan; bentuk pendek kalau isinya belum dimuat. */
-const alamatPost = id => postIndex.has(id) ? alamatPostingan(postIndex.get(id)) : `/post/${id}`;
+const alamatPost = id => {
+  if (postIndex.has(id)) return alamatPostingan(postIndex.get(id));
+  return detailId === id && detailAcara?.penyelenggara ? alamatPostingan({ id, penulis: detailAcara.penyelenggara, acara: detailAcara }) : `/post/${id}`;
+};
 
 async function sharePost(id) {
   if (sedangLatihan()) return toast('Tautan contoh disalin');   // postingan latihan tidak punya alamat sungguhan
   const url = location.origin + alamatPost(id);
   try {
     if (navigator.share) await navigator.share({ url });
-    else { await navigator.clipboard.writeText(url); toast('Tautan postingan disalin'); }
+    else { await navigator.clipboard.writeText(url); toast('Tautan disalin'); }
   } catch {
     /* dibatalkan pengguna */
   }
@@ -209,7 +216,7 @@ export function decoratePost(postElement) {
   postElement.querySelectorAll('.s-add').forEach(element => element.remove());
   const more = postElement.querySelector('.more-btn');
 
-  if (!adalahSaya(post.penulis.id) && more) {
+  if (!adalahSaya(post.penulis.id) && more && !postElement.classList.contains('ac')) {
     const follow = createElement('button', 's-add s-follow ikuti');
     follow.type = 'button';
     setelTombolIkuti(follow, !!post.mengikuti_penulis);
@@ -221,6 +228,7 @@ export function decoratePost(postElement) {
   if (block) block.onclick = () => blockAccount(post);
   const remove = postElement.querySelector('[data-delete-post]');
   if (remove) remove.onclick = () => deletePost(post);
+  const halamanAcara = postElement.classList.contains('ac');
 
   const bar = createElement('div', 's-add s-bar');
   const addAction = (name, label, accessibleName, active, callback) => {
@@ -232,6 +240,14 @@ export function decoratePost(postElement) {
     button.addEventListener('click', () => { if (name === 'chat' || name === 'share') semburkan(button); callback(); });
     bar.append(button);
   };
+  // Halaman acara: suka, simpan, dan bagikan di bawah judulnya. Komentarnya ada di halaman yang sama.
+  if (halamanAcara) {
+    addAction('heart', labelSuka(post.jumlah_suka) || 'Suka', 'Suka', post.disukai, () => toggleFlag(post, 'disukai'));
+    addAction('mark', post.disimpan ? 'Tersimpan' : 'Simpan', 'Simpan', post.disimpan, () => toggleFlag(post, 'disimpan'));
+    addAction('share', 'Bagikan', 'Bagikan', false, () => sharePost(post.id));
+    postElement.querySelector('.ac-aksi').prepend(bar);
+    return;
+  }
   addAction('heart', labelSuka(post.jumlah_suka), 'Suka', post.disukai, () => toggleFlag(post, 'disukai'));
   addAction('chat', post.jumlah_komentar || '', 'Komentar', false, () => openPost(post.id));
   addAction('share', '', 'Bagikan', false, () => sharePost(post.id));
@@ -360,13 +376,15 @@ export function setFeedAcara(acara) {
   saring.querySelector('strong').textContent = feedAcara?.judul || '';
 }
 
-let searchTimer;
+/** Cari di Obrolan; kosong = tampilkan semuanya. */
 export function setFeedQuery(query) {
   const value = String(query || '').trim();
   if (value === feedQuery) return;
   feedQuery = value;
-  clearTimeout(searchTimer);
-  searchTimer = setTimeout(() => renderPosts(), 300);
+  const saring = document.getElementById('obrolanCari');
+  saring.hidden = !value;
+  saring.querySelector('strong').textContent = value;
+  renderPosts();
 }
 
 /* ---------- Detail postingan ---------- */
@@ -385,6 +403,7 @@ function showPanel(name) {
 
 export function resetPostDetail() {
   detailId = null;
+  detailAcara = null;
   detailBuiltFor = null;
   replyOpen = null;
   replyDraft = '';
@@ -395,7 +414,8 @@ export function resetPostDetail() {
 
 export function getDetailId() { return detailId; }
 
-export function openPost(id, push = true) {
+/** Buka postingan, atau halaman acara kalau `acara` diisi (minimal { id }) atau postingannya postingan resmi acara. */
+export function openPost(id, push = true, acara = null) {
   id = Number(id);
   if (detailId === id && document.querySelector('[data-view-panel="post"]:not([hidden])')) return;
   if (detailId !== id) {
@@ -406,13 +426,15 @@ export function openPost(id, push = true) {
     sorotId = null;
   }
   detailId = id;
+  detailAcara = acara ? ringkasanAcara(acara.id) || acara : postIndex.get(id)?.acara || null;
   tutupModalHalaman();
   stopScan();
   if (push) simpanGulir();   // sebelum halaman berganti, selagi posisi gulir masih utuh
   showPanel('post');
-  document.querySelectorAll('[data-nav]').forEach(item => item.classList.remove('active'));
-  if (push && idPostingan(location.pathname) !== String(id)) tambahRiwayat({}, alamatPost(id));
-  document.title = 'EventArt — Postingan';
+  document.querySelectorAll('[data-nav]').forEach(item => item.classList.toggle('active', !!detailAcara && item.dataset.nav === 'home'));
+  // `acara` ikut disimpan supaya Muat ulang tetap bisa membuka acara yang postingannya disembunyikan (peserta dan penyelenggaranya masih boleh melihat).
+  if (push && idPostingan(location.pathname) !== String(id)) tambahRiwayat({ view: 'post', acara: detailAcara?.id }, alamatPost(id));
+  document.title = `EventArt — ${detailAcara?.judul || 'Postingan'}`;
   // Langsung ke atas tanpa animasi (html memakai scroll-behavior: smooth).
   window.scrollTo({ top: 0, behavior: 'instant' });
   renderDetail();
@@ -528,11 +550,11 @@ function zoomGambar(img) {
   }, { passive: false });
 }
 
-/** Kerangka detail dibuat sekali per postingan; render berikutnya hanya memperbarui isinya. */
-function buildDetail(box, id) {
-  box.innerHTML = `<div class="d-head"><button type="button" id="dBack" aria-label="Kembali">${icon('arrow-back', 'material-icon')}</button><b>Postingan</b></div><div class="d-post"></div><form id="cForm"><input aria-label="Komentar" placeholder="${sesi.pengguna ? 'Tulis komentar' : 'Masuk untuk berkomentar'}" maxlength="300"><button class="button-primary" type="submit">Kirim</button></form><div id="cList"></div>`;
-  box.querySelector('#dBack').addEventListener('click', () => history.length > 1 ? history.back() : window.EventArt.navigate('obrolan'));
-  const form = box.querySelector('#cForm');
+/** Mundur kalau halaman sebelumnya juga EventArt; kalau dibuka langsung dari tautan, ke halaman induknya. */
+const kembaliDariDetail = induk => history.state?.view ? history.back() : window.EventArt.navigate(induk);
+
+/** Formulir komentar, sama di detail postingan dan halaman acara. Yang belum terkirim diingat di mainDraft. */
+function pasangFormKomentar(form) {
   const input = form.querySelector('input');
   input.value = mainDraft;
   input.addEventListener('input', () => { mainDraft = input.value; });
@@ -541,6 +563,13 @@ function buildDetail(box, id) {
     const text = input.value.trim();
     if (text) addComment(text, null, form).then(ok => { if (ok) input.value = ''; });
   });
+}
+
+/** Kerangka detail dibuat sekali per postingan; render berikutnya hanya memperbarui isinya. */
+function buildDetail(box, id) {
+  box.innerHTML = `<div class="d-head"><button type="button" id="dBack" aria-label="Kembali">${icon('arrow-back', 'material-icon')}</button><b>Postingan</b></div><div class="d-post"></div><div id="cList"></div><form id="cForm"><input aria-label="Komentar" placeholder="${sesi.pengguna ? 'Tulis komentar' : 'Masuk untuk berkomentar'}" maxlength="300"><button class="button-primary" type="submit">Kirim</button></form>`;
+  box.querySelector('#dBack').addEventListener('click', () => kembaliDariDetail('obrolan'));
+  pasangFormKomentar(box.querySelector('#cForm'));
   detailBuiltFor = id;
   const cached = postIndex.get(id);
   if (cached) showDetailPost(box, cached);
@@ -565,6 +594,13 @@ function showDetailPost(box, post) {
   decoratePost(card);
   const media = card.querySelector('.post-media img');
   if (media) media.parentElement.onclick = event => { event.stopPropagation(); openLightbox(media.currentSrc || media.src, media.alt); };
+}
+
+/** Kerangka postingan di alamat ini, selagi sesinya masih diperiksa. renderDetail membangunnya ulang. */
+export function kerangkaPostingan() {
+  const box = document.getElementById('detail');
+  box.classList.toggle('is-acara', alamatAcara());
+  (alamatAcara() ? buildAcara : buildDetail)(box, null);
 }
 
 let mengirimKomentar = false;
@@ -595,11 +631,51 @@ async function addComment(text, parentId, wadah) {
   return true;
 }
 
+/** Alamat berjudul (/@nama/pasar-kreatif-62) hanya dimiliki acara, jadi bentuknya bisa ditebak sebelum datanya datang. */
+const alamatAcara = () => /\/[a-z0-9-]*[a-z0-9]-\d+\/?$/i.test(location.pathname);
+
+function buildAcara(box, id) {
+  bangunHalamanAcara(box, detailAcara);
+  box.querySelector('#dBack').addEventListener('click', () => kembaliDariDetail('home'));
+  detailBuiltFor = id;
+}
+
+/** Halaman acara: rincian acaranya, ditambah postingan resminya (simpan, bagikan, laporkan, komentar lama). */
+async function renderAcara(box, id, postingan) {
+  if (detailBuiltFor !== id || !box.querySelector('.ac')) buildAcara(box, id);
+  const [rinci, resmi] = await Promise.allSettled([api('/acara/' + detailAcara.id), postingan || api('/postingan/' + id)]);
+  if (id !== detailId) return;
+  if (rinci.status === 'rejected') {
+    toast(rinci.reason.message);
+    if (rinci.reason.status === 404) return window.EventArt.navigate('home');
+    const isi = box.querySelector('.ac-isi');
+    if (isi.querySelector('.kerangka')) gagalMuat(isi, 'Acara belum bisa dimuat.', () => { detailBuiltFor = null; renderDetail(); });
+    return;
+  }
+  const { acara } = rinci.value;
+  detailAcara = acara;
+  document.title = `EventArt — ${acara.judul}`;
+  isiHalamanAcara(box, acara, openLightbox, pasangFormKomentar);
+  const article = box.querySelector('.ac');
+  // Postingan resminya disembunyikan admin atau penyelenggaranya memblokir: rincian acara tetap tampil untuk peserta, tanpa aksi.
+  if (resmi.status === 'fulfilled') {
+    const { postingan: post, komentar } = resmi.value;
+    rememberPosts([post]);
+    if (idPostingan(location.pathname) === String(id) && location.pathname !== alamatPost(id)) history.replaceState(history.state, '', alamatPost(id));
+    article.dataset.postId = post.id;
+    box.querySelector('.ac-aksi').innerHTML = moreMenu(postIndex.get(id));
+    decoratePost(article);
+    renderComments(box.querySelector('#cList'), komentar, post);
+  } else box.querySelector('.ac-komentar').remove();
+}
+
 export async function renderDetail() {
   if (!detailId) return;
   const box = document.getElementById('detail');
   const id = detailId;
-  if (detailBuiltFor !== id || !box.querySelector('.d-post')) buildDetail(box, id);
+  box.classList.toggle('is-acara', !!detailAcara || alamatAcara());
+  if (detailAcara) return renderAcara(box, id);
+  if (detailBuiltFor !== id || !box.querySelector('.d-post, .ac')) (alamatAcara() ? buildAcara : buildDetail)(box, id);
   let data;
   try {
     data = await api('/postingan/' + id);
@@ -607,7 +683,8 @@ export async function renderDetail() {
     if (id !== detailId) return;
     toast(error.message);
     // Hanya pergi kalau postingannya memang tidak ada. Kalau koneksi putus, tetap di sini supaya draf komentar tidak hilang.
-    if (error.status === 404) return window.EventArt.navigate('obrolan');
+    if (error.status === 404) return window.EventArt.navigate(box.querySelector('.ac') ? 'home' : 'obrolan');
+    if (box.querySelector('.ac')) return gagalMuat(box.querySelector('.ac-isi'), 'Acara belum bisa dimuat.', renderDetail);
     const daftar = box.querySelector('#cList');
     if (daftar.querySelector('.kerangka')) {
       const slot = box.querySelector('.d-post');
@@ -617,6 +694,13 @@ export async function renderDetail() {
     return;
   }
   if (id !== detailId) return;
+  if (data.postingan.acara) {
+    detailAcara = data.postingan.acara;
+    box.classList.add('is-acara');
+    document.querySelectorAll('[data-nav="home"]').forEach(item => item.classList.add('active'));
+    return renderAcara(box, id, data);
+  }
+  if (!box.querySelector('.d-post')) { box.classList.remove('is-acara'); buildDetail(box, id); }
   rememberPosts([data.postingan]);
   // Dibuka lewat bentuk pendek, atau username penulisnya sudah berganti: rapikan alamatnya.
   if (idPostingan(location.pathname) === String(id) && location.pathname !== alamatPost(id)) history.replaceState(history.state, '', alamatPost(id));
@@ -753,7 +837,7 @@ function renderComments(list, comments, post) {
   };
 
   const fragment = document.createDocumentFragment();
-  if (!roots.length) fragment.append(createElement('p', 'muted c-empty', 'Belum ada komentar.'));
+  if (!roots.length) fragment.append(createElement('p', 'muted c-empty', post.acara ? 'Belum ada komentar. Tanya apa saja soal acara ini.' : 'Belum ada komentar.'));
   roots.forEach(root => {
     const replies = threads.get(root.id);
     const thread = createElement('div', 'c-thread');
@@ -826,7 +910,7 @@ export async function reportPost(button) {
   const post = button?.closest('.post');
   closeMenus();
   if (!post || !requireLogin('Masuk dulu untuk melaporkan.')) return;
-  const reason = await askReason({ title: 'Laporkan postingan', confirmLabel: 'Laporkan' });
+  const reason = await askReason({ title: post.classList.contains('ac') ? 'Laporkan acara' : 'Laporkan postingan', confirmLabel: 'Laporkan' });
   if (!reason) return;
   try {
     await kirim(`/postingan/${post.dataset.postId}/laporan`, { alasan: reason });

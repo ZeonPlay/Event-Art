@@ -15,79 +15,135 @@ function modal(id, title, bodyHtml, { closable = true } = {}) {
   return backdrop;
 }
 
-const formMasuk = `<form data-auth="masuk">
-  <div class="field"><label for="authLogin">Email atau username</label><input id="authLogin" required maxlength="120" autocomplete="username"></div>
-  <div class="field"><label for="authSandi">Kata sandi</label><input id="authSandi" type="password" required autocomplete="current-password"></div>
-  <button class="button-primary button-block" type="submit">Masuk</button>
-  <p class="auth-switch">Belum punya akun? <button type="button" data-switch="daftar">Daftar</button></p>
-</form>`;
+/* ---------- Formulir dengan pesan salah di bawah kolomnya ---------- */
 
-const formDaftar = `<form data-auth="daftar">
-  <div class="field"><label for="authNama">Nama</label><input id="authNama" required maxlength="60" autocomplete="name"></div>
-  <div class="field"><label for="authUsername">Username</label><input id="authUsername" required maxlength="24" pattern="[A-Za-z0-9._]{3,24}" autocomplete="username"><small class="profile-field-hint">3–24 karakter: huruf, angka, titik, atau garis bawah.</small></div>
-  <div class="field"><label for="authEmail">Email</label><input id="authEmail" type="email" required maxlength="120" autocomplete="email"></div>
-  <div class="field"><label for="authSandiBaru">Kata sandi</label><input id="authSandiBaru" type="password" required minlength="8" autocomplete="new-password"><small class="profile-field-hint">Minimal 8 karakter.</small></div>
-  <button class="button-primary button-block" type="submit">Buat akun</button>
-  <p class="auth-setuju">Dengan mendaftar, kamu menyetujui <a href="/panduan" target="_blank" rel="noopener">Panduan komunitas</a> dan <a href="/privasi" target="_blank" rel="noopener">Kebijakan privasi</a>.</p>
-  <p class="auth-switch">Sudah punya akun? <button type="button" data-switch="masuk">Masuk</button></p>
-</form>`;
+/** Satu kolom. Baris pesannya selalu ada, jadi formulir tidak bergeser saat pesannya muncul. */
+const kolom = (nama, label, atribut, petunjuk = '') => {
+  const sandi = atribut.includes('type="password"');
+  return `<div class="field" data-kolom="${nama}"><label for="au-${nama}">${label}</label><div class="field-isi"><input id="au-${nama}" name="${nama}" aria-describedby="au-${nama}-pesan" ${atribut}>${sandi ? '<button type="button" class="field-lihat" aria-label="Lihat kata sandi" aria-pressed="false">Lihat</button>' : ''}</div><small class="field-pesan" id="au-${nama}-pesan" aria-live="polite" data-petunjuk="${petunjuk}">${petunjuk}</small></div>`;
+};
 
-export function openAuth(mode = 'masuk', pesan = '') {
-  const box = modal('authModal', mode === 'daftar' ? 'Buat akun EventArt' : 'Masuk ke EventArt',
-    (pesan ? `<div class="notice">${escapeHtml(pesan)}</div>` : '') + (mode === 'daftar' ? formDaftar : formMasuk));
-  box.querySelector('[data-switch]').addEventListener('click', event => openAuth(event.target.dataset.switch));
-  const form = box.querySelector('form');
-  form.addEventListener('submit', async event => {
-    event.preventDefault();
-    const tombol = form.querySelector('[type="submit"]');
-    tombol.disabled = true;
-    try {
-      if (mode === 'daftar') {
-        await kirim('/auth/daftar', {
-          nama: form.querySelector('#authNama').value,
-          username: form.querySelector('#authUsername').value,
-          email: form.querySelector('#authEmail').value,
-          kata_sandi: form.querySelector('#authSandiBaru').value
-        });
-      } else {
-        await kirim('/auth/masuk', {
-          login: form.querySelector('#authLogin').value,
-          kata_sandi: form.querySelector('#authSandi').value
-        });
-      }
-      location.reload();
-    } catch (error) {
-      toast(error.message);
-      tombol.disabled = false;
-    }
-  });
-  box.querySelector('input')?.focus();
+const wajib = pesan => nilai => nilai ? '' : pesan;
+const sandiBaru = nilai => !nilai ? 'Buat kata sandinya dulu' : nilai.length < 8 ? `Kurang ${8 - nilai.length} karakter lagi` : '';
+/** Pesan salah tiap kolom; '' = sudah benar. Server tetap memeriksa ulang semuanya. */
+const ATURAN = {
+  login: wajib('Isi email atau username dulu'),
+  kata_sandi: wajib('Isi kata sandinya dulu'),
+  nama: wajib('Isi namamu dulu'),
+  username(nilai) {
+    const username = nilai.replace(/^@/, '');
+    if (!username) return 'Isi username dulu';
+    if (/\s/.test(username)) return 'Username tidak boleh pakai spasi';
+    if (/[^a-z0-9._]/i.test(username)) return 'Hanya huruf, angka, titik, dan garis bawah';
+    return username.length < 3 ? 'Minimal 3 karakter' : username.length > 24 ? 'Maksimal 24 karakter' : '';
+  },
+  email: nilai => !nilai ? 'Isi emailmu dulu' : !nilai.includes('@') ? 'Emailnya belum ada tanda @' : /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(nilai) ? '' : 'Emailnya belum lengkap, contoh: nama@gmail.com',
+  sandi_lama: wajib('Isi kata sandi yang sekarang dulu'),
+  sandi_baru: sandiBaru
+};
+
+function tandaiKolom(form, nama, pesan) {
+  const wadah = form.querySelector(`[data-kolom="${nama}"]`);
+  if (!wadah) return false;
+  const tulisan = wadah.querySelector('.field-pesan');
+  wadah.classList.toggle('is-salah', !!pesan);
+  wadah.querySelector('input').setAttribute('aria-invalid', String(!!pesan));
+  tulisan.textContent = pesan || tulisan.dataset.petunjuk;
+  return true;
 }
 
-export function openGantiSandi(wajib = false) {
-  const box = modal('passwordModal', wajib ? 'Ganti kata sandi sementara' : 'Ganti kata sandi', `<form>
-    ${wajib ? '<div class="notice">Akun ini memakai kata sandi sementara. Ganti dulu sebelum melanjutkan.</div>' : ''}
-    <div class="field"><label for="pwLama">Kata sandi saat ini</label><input id="pwLama" type="password" required autocomplete="current-password"></div>
-    <div class="field"><label for="pwBaru">Kata sandi baru</label><input id="pwBaru" type="password" required minlength="8" autocomplete="new-password"></div>
-    <div class="field"><label for="pwUlang">Ulangi kata sandi baru</label><input id="pwUlang" type="password" required minlength="8" autocomplete="new-password"></div>
-    <div class="form-actions">${wajib ? '<button class="button-secondary" type="button" data-logout>Keluar</button>' : ''}<button class="button-primary" type="submit">Simpan</button></div>
-  </form>`, { closable: !wajib });
-  box.querySelector('[data-logout]')?.addEventListener('click', logout);
-  const form = box.querySelector('form');
+/**
+ * Pasang pemeriksaan ke formulir. `aturan` = { kolom: nilai => pesan }, `kirimkan(isi)` mengirim ke server.
+ * Kolom diperiksa saat ditinggalkan, lalu pesannya hilang begitu isinya benar.
+ */
+function pasangFormulir(form, aturan, kirimkan) {
+  form.noValidate = true;
+  const tombol = form.querySelector('[type="submit"]');
+  const umum = form.querySelector('.form-salah');
+  const nilai = nama => { const input = form.elements[nama]; return input.autocomplete.includes('password') ? input.value : input.value.trim(); };
+  const periksa = nama => { const pesan = aturan[nama](nilai(nama)); tandaiKolom(form, nama, pesan); return !pesan; };
+  const fokusSalah = () => form.querySelector('.is-salah input')?.focus();
+  form.addEventListener('focusout', event => { if (aturan[event.target.name] && event.target.value) periksa(event.target.name); });
+  form.addEventListener('input', event => {
+    umum.textContent = '';
+    if (event.target.closest('.is-salah')) periksa(event.target.name);
+  });
+  form.addEventListener('click', event => {
+    const lihat = event.target.closest('.field-lihat');
+    if (!lihat) return;
+    const input = lihat.previousElementSibling, buka = input.type === 'password';
+    input.type = buka ? 'text' : 'password';
+    lihat.textContent = buka ? 'Tutup' : 'Lihat';
+    lihat.setAttribute('aria-pressed', String(buka));
+  });
   form.addEventListener('submit', async event => {
     event.preventDefault();
-    const baru = form.querySelector('#pwBaru').value;
-    if (baru !== form.querySelector('#pwUlang').value) return toast('Kata sandi baru tidak sama');
+    umum.textContent = '';
+    if (Object.keys(aturan).map(periksa).includes(false)) return fokusSalah();
+    const label = tombol.textContent;
+    tombol.disabled = true;
+    tombol.textContent = 'Tunggu sebentar…';
     try {
-      await kirim('/auth/ganti-sandi', { sandi_lama: form.querySelector('#pwLama').value, sandi_baru: baru });
-      toast('Kata sandi diganti');
-      if (wajib) location.reload();
-      else box.remove();
+      await kirimkan(Object.fromEntries(Object.keys(aturan).map(nama => [nama, nilai(nama)])));
     } catch (error) {
-      toast(error.message);
+      tombol.disabled = false;
+      tombol.textContent = label;
+      const ditandai = Object.entries(error.isian || {}).filter(([nama, pesan]) => tandaiKolom(form, nama, pesan));
+      if (ditandai.length) fokusSalah(); else umum.textContent = error.message;
     }
   });
-  box.querySelector('input')?.focus();
+}
+const pilihAturan = (...nama) => Object.fromEntries(nama.map(n => [n, ATURAN[n]]));
+const SALAH_UMUM = '<p class="form-salah" role="alert"></p>';
+
+const FORM = {
+  masuk: {
+    judul: 'Masuk ke EventArt', alamat: '/auth/masuk', aturan: pilihAturan('login', 'kata_sandi'),
+    isi: `${kolom('login', 'Email atau username', 'maxlength="120" autocomplete="username" autocapitalize="none" spellcheck="false"')}
+      ${kolom('kata_sandi', 'Kata sandi', 'type="password" autocomplete="current-password"')}
+      ${SALAH_UMUM}<button class="button-primary button-block" type="submit">Masuk</button>
+      <p class="auth-switch">Belum punya akun? <button type="button" data-switch="daftar">Daftar</button></p>`
+  },
+  daftar: {
+    judul: 'Buat akun EventArt', alamat: '/auth/daftar', aturan: { ...pilihAturan('nama', 'username', 'email'), kata_sandi: sandiBaru },
+    isi: `${kolom('nama', 'Nama', 'maxlength="60" autocomplete="name"')}
+      ${kolom('username', 'Username', 'maxlength="25" autocomplete="username" autocapitalize="none" spellcheck="false"', 'Huruf, angka, titik, atau garis bawah')}
+      ${kolom('email', 'Email', 'type="email" maxlength="120" autocomplete="email"')}
+      ${kolom('kata_sandi', 'Kata sandi', 'type="password" maxlength="200" autocomplete="new-password"', 'Minimal 8 karakter')}
+      ${SALAH_UMUM}<button class="button-primary button-block" type="submit">Buat akun</button>
+      <p class="auth-setuju">Dengan mendaftar, kamu menyetujui <a href="/panduan" target="_blank" rel="noopener">Panduan komunitas</a> dan <a href="/privasi" target="_blank" rel="noopener">Kebijakan privasi</a>.</p>
+      <p class="auth-switch">Sudah punya akun? <button type="button" data-switch="masuk">Masuk</button></p>`
+  }
+};
+
+export function openAuth(mode = 'masuk', pesan = '') {
+  const { judul, alamat, aturan, isi } = FORM[mode] || FORM.masuk;
+  const box = modal('authModal', judul, `${pesan ? `<p class="auth-pesan">${escapeHtml(pesan)}</p>` : ''}<form>${isi}</form>`);
+  box.querySelector('.modal').classList.add('is-auth');
+  box.querySelector('.modal-head').insertAdjacentHTML('afterbegin', '<img src="/assets/logo.svg" alt="" width="32" height="32">');
+  box.querySelector('[data-switch]').addEventListener('click', event => openAuth(event.target.dataset.switch));
+  pasangFormulir(box.querySelector('form'), aturan, async data => { await kirim(alamat, data); location.reload(); });
+  box.querySelector('input').focus();
+}
+
+export function openGantiSandi(wajibGanti = false) {
+  const box = modal('passwordModal', wajibGanti ? 'Ganti kata sandi sementara' : 'Ganti kata sandi', `<form>
+    ${wajibGanti ? '<div class="notice">Akun ini memakai kata sandi sementara. Ganti dulu sebelum melanjutkan.</div>' : ''}
+    ${kolom('sandi_lama', 'Kata sandi saat ini', 'type="password" autocomplete="current-password"')}
+    ${kolom('sandi_baru', 'Kata sandi baru', 'type="password" maxlength="200" autocomplete="new-password"', 'Minimal 8 karakter')}
+    ${kolom('ulang', 'Ulangi kata sandi baru', 'type="password" maxlength="200" autocomplete="new-password"')}
+    ${SALAH_UMUM}<div class="form-actions">${wajibGanti ? '<button class="button-secondary" type="button" data-logout>Keluar</button>' : ''}<button class="button-primary" type="submit">Simpan</button></div>
+  </form>`, { closable: !wajibGanti });
+  box.querySelector('[data-logout]')?.addEventListener('click', logout);
+  const form = box.querySelector('form');
+  const ulang = nilai => !nilai ? 'Ketik sekali lagi kata sandi barunya' : nilai !== form.elements.sandi_baru.value ? 'Belum sama dengan kata sandi baru' : '';
+  pasangFormulir(form, { ...pilihAturan('sandi_lama', 'sandi_baru'), ulang }, async ({ sandi_lama, sandi_baru }) => {
+    await kirim('/auth/ganti-sandi', { sandi_lama, sandi_baru });
+    toast('Kata sandi diganti');
+    if (wajibGanti) location.reload();
+    else box.remove();
+  });
+  box.querySelector('input').focus();
 }
 
 export async function logout() {

@@ -172,10 +172,10 @@ app.use('/api', api);
 app.use(() => { throw galat(404, 'Tidak ditemukan'); });
 
 /** Browser yang membuka halaman mendapat halaman error; skrip (fetch) dan gambar mendapat JSON. */
-function kirimGalat(req, res, status, pesan, kode) {
+function kirimGalat(req, res, status, pesan, kode, isian) {
   res.status(status).set('Cache-Control', 'no-store').vary('Accept');
   if (['GET', 'HEAD'].includes(req.method) && (req.get('accept') || '').includes('text/html')) return res.type('html').send(halamanGalat(status));
-  res.json({ pesan, kode });
+  res.json({ pesan, kode, isian });
 }
 
 // Database mati atau tidak menjawab: koneksi ditolak, atau antrean koneksi kehabisan waktu.
@@ -184,7 +184,7 @@ const databaseMati = error => ['ECONNREFUSED', 'ER_GET_CONNECTION_TIMEOUT', 'ER_
 
 app.use((error, req, res, next) => {
   if (res.headersSent) return next(error);   // jawaban sudah terlanjur dikirim: biarkan Express memutusnya
-  if (error instanceof GalatHttp) return kirimGalat(req, res, error.status, error.message, error.kode);
+  if (error instanceof GalatHttp) return kirimGalat(req, res, error.status, error.message, error.kode, error.isian);
   if (error.type === 'entity.too.large') return kirimGalat(req, res, 413, 'Berkas terlalu besar');
   if (error.type === 'entity.parse.failed') return kirimGalat(req, res, 400, 'Data tidak valid');
   if (error.status === 404 || error.code === 'ENOENT') return kirimGalat(req, res, 404, 'Tidak ditemukan');

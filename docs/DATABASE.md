@@ -28,7 +28,7 @@ Ada **22 tabel** dalam 5 kelompok.
 | **Media sosial** | | |
 | `postingan` | postingan Obrolan (boleh menautkan acara yang dibahas) dan postingan resmi acara | Obrolan, Buat postingan, Obrolan di detail acara, tab Postingan/Media di Profil, menu postingan → Hapus |
 | `komentar` | komentar dan balasan | Detail postingan → komentar, Balas |
-| `suka_postingan` | tombol suka postingan | Obrolan, detail postingan |
+| `suka_postingan` | tombol suka postingan dan acara | Obrolan, detail postingan, halaman acara, urutan rekomendasi di Acara |
 | `suka_komentar` | tombol suka komentar | Detail postingan |
 | `simpanan` | postingan yang disimpan | Tombol Simpan, Profil → Disimpan |
 | `mengikuti` | ikuti akun lain | Tombol Ikuti, tab Mengikuti di Obrolan, jumlah pengikut di Profil, daftar "Mengikuti" (klik angka Mengikuti di Profil) |

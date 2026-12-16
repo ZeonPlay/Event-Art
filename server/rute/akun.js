@@ -1,7 +1,7 @@
 /** Akun: daftar, masuk, keluar, profil, ikuti, blokir, pengajuan verifikasi. */
 import { Router } from 'express';
 import { query, satu, transaksi } from '../db.js';
-import { galat, teks, idDari } from '../galat.js';
+import { galat, galatIsian, teks, idDari } from '../galat.js';
 import { hashSandi, cocokSandi, cocokSandiAkun, cekSandiBaru, buatSesi, hapusSesi, wajibLogin, ambilJatah, kembalikanJatah } from '../auth.js';
 import { denganBerkas, hapusBerkas, urlBerkas } from '../berkas.js';
 import { polaCari } from '../kueri.js';
@@ -24,11 +24,13 @@ function cekUsername(nilai) {
   return username;
 }
 
+const SUDAH_DIPAKAI = { username: 'Username ini sudah dipakai akun lain', email: 'Email ini sudah punya akun' };
+
 function galatDuplikat(error) {
   if (error.errno === 1062) {
     // Pakai sqlMessage: error.message ikut memuat teks SQL, yang selalu menyebut kolom username.
-    if (/uq_pengguna_username'?$/.test(error.sqlMessage)) return galat(409, 'Username sudah dipakai');
-    if (/uq_pengguna_email'?$/.test(error.sqlMessage)) return galat(409, 'Email sudah terdaftar');
+    if (/uq_pengguna_username'?$/.test(error.sqlMessage)) return galatIsian(409, { username: SUDAH_DIPAKAI.username });
+    if (/uq_pengguna_email'?$/.test(error.sqlMessage)) return galatIsian(409, { email: SUDAH_DIPAKAI.email });
   }
   return error;
 }
@@ -52,6 +54,12 @@ r.post('/auth/daftar', async (req, res) => {
   ambilJatah(kunci, 20, 60);
   let hasil;
   try {
+    // Dicek dulu supaya username dan email yang bentrok diberitahukan sekaligus; batas unik di database tetap penjaga akhirnya.
+    const kembar = await query('SELECT username, email FROM pengguna WHERE username = ? OR email = ?', [username, email]);
+    const isian = {};
+    if (kembar.some(p => p.username.toLowerCase() === username)) isian.username = SUDAH_DIPAKAI.username;
+    if (kembar.some(p => p.email.toLowerCase() === email)) isian.email = SUDAH_DIPAKAI.email;
+    if (Object.keys(isian).length) throw galatIsian(409, isian);
     const hash = await hashSandi(req.body.kata_sandi);
     hasil = await query(
       'INSERT INTO pengguna (nama, username, email, kata_sandi_hash) VALUES (?, ?, ?, ?)',
@@ -87,7 +95,7 @@ r.post('/auth/masuk', async (req, res) => {
     kembalikanJatah(kunciIp);   // akun yang sudah terkunci tidak ikut menghabiskan jatah satu Wi-Fi
     throw error;
   }
-  if (!(await cocokSandiAkun(sandi, p?.kata_sandi_hash))) throw galat(401, 'Email/username atau kata sandi salah');
+  if (!(await cocokSandiAkun(sandi, p?.kata_sandi_hash))) throw galatIsian(401, { kata_sandi: 'Email, username, atau kata sandinya salah' });
   kembalikanJatah(kunciIp);
   kembalikanJatah(kunciAkun);
   if (!p.aktif) throw galat(403, 'Akunmu dinonaktifkan');
@@ -105,11 +113,11 @@ r.post('/auth/ganti-sandi', wajibLogin, async (req, res) => {
   ambilJatah(kunci, 10, 15);
   const p = await satu('SELECT kata_sandi_hash FROM pengguna WHERE id = ?', [req.pengguna.id]);
   if (!(await cocokSandi(String(req.body.sandi_lama || ''), p.kata_sandi_hash))) {
-    throw galat(400, 'Kata sandi lama salah');
+    throw galatIsian(400, { sandi_lama: 'Kata sandi saat ini salah' });
   }
   kembalikanJatah(kunci);
   cekSandiBaru(req.body.sandi_baru);
-  if (req.body.sandi_baru === req.body.sandi_lama) throw galat(400, 'Kata sandi baru harus berbeda');
+  if (req.body.sandi_baru === req.body.sandi_lama) throw galatIsian(400, { sandi_baru: 'Harus berbeda dari kata sandi lama' });
   await query('UPDATE pengguna SET kata_sandi_hash = ?, wajib_ganti_sandi = FALSE WHERE id = ?',
     [await hashSandi(req.body.sandi_baru), req.pengguna.id]);
   // Cabut semua sesi lama (termasuk yang mungkin dicuri), lalu beri sesi baru untuk perangkat ini.

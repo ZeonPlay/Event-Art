@@ -1,12 +1,15 @@
+/* Pilihan urutan Obrolan: satu sakelar tiga pilihan, penandanya bergeser ke yang aktif (--i). */
 .feed-tabs {
-  height: 58px; display: grid; grid-template-columns: repeat(3, 1fr); position: sticky; top: 0; z-index: 20;
+  --i: 0; position: sticky; top: 0; z-index: 20; height: 60px; padding: 10px 16px; display: grid; grid-template-columns: repeat(3, 1fr);
   background: color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter: blur(14px);
-  border-bottom: 1px solid var(--line);
 }
-.feed-tab { position: relative; border: 0; background: transparent; color: var(--muted); font-size: 16px; font-weight: 500; }
+.feed-tabs:has(:nth-child(2).active) { --i: 1; }
+.feed-tabs:has(:nth-child(3).active) { --i: 2; }
+.feed-tabs::before { content: ""; position: absolute; inset: 8px 16px; border-radius: 12px; background: var(--surface-soft); }
+.feed-tabs::after { content: ""; position: absolute; top: 12px; bottom: 12px; left: 20px; width: calc((100% - 40px) / 3); border-radius: 8px; background: var(--pilih); transform: translateX(calc(var(--i) * 100%)); transition: transform .2s cubic-bezier(.2, 0, 0, 1); }
+.feed-tab { position: relative; z-index: 1; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font-size: 14px; font-weight: 500; transition: color .15s ease; }
 .feed-tab:hover { color: var(--ink); }
-.feed-tab.active { color: var(--ink); font-weight: 600; }
-.feed-tab.active::after { content: ""; position: absolute; height: 3px; width: 64px; border-radius: 4px 4px 0 0; background: var(--brand); bottom: 0; left: 50%; transform: translateX(-50%); }
+.feed-tab.active { color: var(--pilih-ink); font-weight: 600; }
 .page-view { min-width: 0; }
 .composer {
   width: 100%; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; text-align: left; color: inherit; cursor: pointer;
@@ -46,7 +49,7 @@
 .post-top { display: flex; align-items: center; gap: 10px; position: relative; }
 .post-user { flex: 1; min-width: 0; }
 .post-user strong { display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; font-size: 15px; font-weight: 600; }
-.post-user small { display: block; color: var(--muted); margin-top: 1px; font-size: 13px; }
+.post-user small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); margin-top: 1px; font-size: 13px; }
 .more-btn { width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: 50%; background: transparent; color: var(--muted); }
 .more-btn:hover { background: var(--surface-soft); color: var(--ink); }
 .post-copy { padding: 8px 0 12px; font-size: 16px; line-height: 1.55; overflow-wrap: anywhere; }
@@ -65,15 +68,18 @@
 .report-menu button.is-danger:hover { background: color-mix(in srgb, var(--danger) 10%, transparent); }
 .report-menu .small-icon { flex: none; }
 
-.post { padding: 14px 16px; }
-.post-copy, .post .post-media, .post-foot { margin-left: 48px; }
-.post-copy { padding-top: 4px; }
-/* Foto postingan: lihat rasioFoto di dom.js. --r = rasio (lebar/tinggi), 4:3 sebelum foto dimuat. */
+/* Isi postingan dan fotonya memakai satu tepi (--tepi); foto membentang sampai pinggir kartu. */
+.post { --tepi: 16px; padding: 14px var(--tepi); }
+.post-copy { padding-top: 10px; }
+/* Postingan pendek tanpa foto: tulisannya sendiri yang jadi daya tariknya */
+.is-singkat .post-copy { font-size: 21px; line-height: 1.4; }
+/* Foto: lihat fitMedia di dom.js. --r = rasio (lebar/tinggi), 4:3 sebelum foto dimuat; --st = warna fotonya,
+   mengisi sisi kosong foto tegak di layar lebar. */
 .post .post-media {
-  --r: 1.3333;
-  width: min(calc(100% - 48px), calc(var(--media-tinggi) * var(--r))); aspect-ratio: var(--r);
-  overflow: hidden; border: 1px solid var(--line); border-radius: 16px; background: var(--surface-soft); cursor: pointer;
+  --r: 1.3333; --st: var(--surface-soft);
+  width: auto; margin: 0 calc(-1 * var(--tepi)); aspect-ratio: var(--r); overflow: hidden; background: var(--surface-soft); cursor: pointer;
 }
+@supports (color: oklch(from red l c h)) { .post .post-media { background: oklch(from var(--st) .32 min(c, .1) h); } }
 .post .post-media img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .post .post-media.is-empty { --r: .75; }
 
@@ -104,7 +110,7 @@
 }
 /* Kolom tetap (tiga sama lebar + Simpan di ujung): angka suka/komentar yang muncul, hilang, atau bertambah digit
    tidak menggeser ikon di sebelahnya, dan jarak antarikon tetap rata. */
-.s-bar { display: grid; grid-template-columns: repeat(3, 1fr) auto; margin: 10px 0 0 48px; }
+.s-bar { display: grid; grid-template-columns: repeat(3, 1fr) auto; margin: 10px 0 0 -4px; }
 .s-bar > button { justify-self: start; }
 .s-bar > button:last-child { justify-self: end; }
 .s-bar > button > span, .c-like > span { font-variant-numeric: tabular-nums; }
@@ -160,12 +166,14 @@
 @media (prefers-reduced-motion: reduce) { .is-burst svg, .is-burst::before, .is-burst::after { animation: none !important; } }
 
 #detail .post { cursor: auto; } .post { cursor: pointer; }
-.d-head { display: flex; align-items: center; gap: 18px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.d-head { position: sticky; top: -1px; z-index: 20; display: flex; align-items: center; gap: 12px; padding: 13px 16px 12px; border-bottom: 1px solid var(--line); background: var(--bg); }
 .d-head button { width: 36px; height: 36px; display: grid; place-items: center; border: 0; border-radius: 50%; background: transparent; color: var(--ink); }
 .d-head button:hover { background: var(--surface-soft); }
 .d-head button .material-icon { width: 22px; height: 22px; }
-#cForm { display: flex; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
-#cForm input { flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: 20px; background: transparent; color: var(--ink); padding: 8px 14px; }
+/* Kolom komentar menempel di bawah layar selama komentarnya dibaca, jadi tidak perlu digulir kembali. */
+#cForm { --dasar: 0px; position: sticky; bottom: var(--dasar); z-index: 10; display: flex; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--line); background: var(--bg); }
+#cList .c-row { scroll-margin: 76px 0 88px; }
+#cForm input { flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: 10px; background: transparent; color: var(--ink); padding: 8px 14px; }
 .c-thread { padding: 0 16px; border-bottom: 1px solid var(--line); }
 .c-row { display: flex; gap: 10px; padding-top: 12px; font-size: 14px; overflow-wrap: anywhere; }
 .c-av { display: flex; flex-direction: column; align-items: center; flex: 0 0 32px; }
@@ -186,7 +194,7 @@ button.c-mention:hover { text-decoration: underline; text-underline-offset: 3px;
 .c-field-row input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--ink); padding: 8px 0; font-size: 14px; }
 .c-field-row .button-primary { min-height: 34px; padding: 0 14px; flex: none; }
 .c-cancel { display: block; margin: 2px 0 0 auto; border: 0; background: transparent; color: var(--muted); font-size: 12px; padding: 2px 4px; }
-.c-empty { padding: 20px 16px; }
+.c-empty { margin: 0; padding: 20px 16px; }
 .muted { color: var(--muted); font-size: 14px; }
 
 /* Balasan: satu tingkat menjorok, daftar datar urut waktu */
@@ -286,10 +294,10 @@ a.avatar { color: #fff; text-decoration: none; }   /* inisial selalu putih di at
 
 /* Kerangka saat memuat: bentuknya sama dengan kartu postingan, jadi isi asli tidak melompat */
 .hantu { display: block; height: 12px; border-radius: 6px; background: var(--surface-soft); animation: hantu 1.4s ease-in-out infinite alternate; }
-.hantu-post { display: grid; grid-template-columns: 38px minmax(0, 1fr); gap: 10px; padding: 14px 16px 20px; border-bottom: 1px solid var(--line); }
-.hantu-post > div { display: grid; gap: 10px; padding-top: 5px; }
+.hantu-post { --tepi: 16px; display: grid; gap: 10px; padding: 14px var(--tepi) 20px; border-bottom: 1px solid var(--line); }
+.hantu-post .hantu-akun { padding: 0 0 4px; }
 .hantu-bulat { width: 38px; height: 38px; border-radius: 50%; }
-.hantu-foto { height: auto; aspect-ratio: 4 / 3; margin-top: 4px; border-radius: 14px; }
+.hantu-foto { height: auto; aspect-ratio: 4 / 3; margin: 4px calc(-1 * var(--tepi)) 0; border-radius: 0; }
 .hantu-media { height: auto; aspect-ratio: 1; border-radius: 0; }
 /* Bentuk kerangka per halaman (lihat core/kerangka.js) */
 .kerangka { pointer-events: none; }
@@ -306,11 +314,16 @@ a.avatar { color: #fff; text-decoration: none; }   /* inisial selalu putih di at
 .kerangka .tk > .hantu-baris { padding: 16px 14px; }
 .hantu-tanggal { display: grid; align-content: start; justify-items: center; gap: 8px; padding: 18px 0 0 12px; }
 .hantu-qr { width: 84px; height: 84px; }
-.hantu-sampul { height: auto; aspect-ratio: 4 / 3; border-radius: 0; }
-.hantu-detail { display: grid; gap: 12px; padding: 20px; }
+.hantu-detail { display: grid; gap: 12px; padding: 20px 0; }
+.hantu-judul { height: 32px; width: 80%; margin-bottom: 12px; border-radius: 8px; }
 .hantu-kasus { display: grid; gap: 14px; padding: 20px; border: 1px solid var(--line); border-radius: 14px; }
-.xp-grid > .feed-gagal { grid-column: 1 / -1; }
 @keyframes hantu { to { opacity: .45; } }
 @media (prefers-reduced-motion: reduce) { .hantu { animation: none; } }
 .feed-gagal { margin: 0; padding: 24px 16px 32px; color: var(--muted); font-size: 14px; text-align: center; }
 .feed-gagal .profile-link { margin: 0; min-height: 32px; }
+
+/* Akun di menu kiri selagi sesi diperiksa: jangan sempat tertulis Tamu */
+.is-mulai .profile-chip :is(strong, small) { width: 96px; height: 12px; margin: 3px 0; overflow: hidden; border-radius: 6px; background: var(--surface-soft); color: transparent; }
+.is-mulai .ticket-empty { display: none; }
+.is-mulai #cForm { visibility: hidden; }
+.hantu-halaman { column-span: all; padding: 0 20px; }

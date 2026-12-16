@@ -1,5 +1,5 @@
 /* Urutan: token dan dasar dulu, lalu tata letak, lalu fitur. Tiap selector ditulis di satu file saja;
-   aturan layar kecil (@media) ditulis di file fiturnya, tata letak HP umum di responsive.css. */
+   aturan layar kecil (@media) ditulis di file fiturnya, tata letak HP umum di responsive.css, tata letak layar lebar di lebar.css. */
 @import url("./tokens.css");
 @import url("./base.css");
 @import url("./layout.css");
@@ -16,3 +16,4 @@
 @import url("./post-event.css");
 @import url("./maskot.css");
 @import url("./tutorial.css");
+@import url("./lebar.css");

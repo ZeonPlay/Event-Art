@@ -149,7 +149,7 @@ const tutupPada = (a, j) => new Date(new Date(a.mulai_pada) - j.tutup_jam_sebelu
 const bisaDaftar = (a, j) => !j.ditutup && tutupPada(a, j) > new Date().toISOString() && (j.kuota == null || j.terisi < j.kuota);
 const ringkas = a => {
   const harga = a.jenis.filter(j => !j.ditutup).map(j => j.harga || 0);
-  return { ...a, jenis: undefined, jumlah_jenis: a.jenis.length, harga: harga.length ? { min: Math.min(...harga), maks: Math.max(...harga) } : null, pendaftaran_dibuka: a.jenis.some(j => bisaDaftar(a, j)) };
+  return { ...a, jumlah_suka: data.postingan.find(p => p.acara === a)?.jumlah_suka || 0, jenis: undefined, jumlah_jenis: a.jenis.length, harga: harga.length ? { min: Math.min(...harga), maks: Math.max(...harga) } : null, pendaftaran_dibuka: a.jenis.some(j => bisaDaftar(a, j)) };
 };
 const pos = p => ({ ...p, acara: p.acara && ringkas(p.acara), bahas: p.bahas && ringkas(p.bahas) });
 const punyaSaya = p => p.pengguna.id === sesi.pengguna.id;

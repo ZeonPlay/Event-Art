@@ -26,31 +26,44 @@
 .profile-chip small { display: block; color: var(--muted); font-size: 13px; }
 
 .main-lane { min-width: 0; min-height: calc(100vh / var(--z)); border-left: 1px solid var(--line); }
-.page-view:not([data-view-panel="home"]) { max-width: var(--lebar-baca); margin-inline: auto; }
-.page-view[data-view-panel="organizer"] { max-width: 900px; }
 .mobile-head { display: none; }
 
 /* Judul halaman dengan kolom cari di sampingnya (Acara, Obrolan) */
 .kepala-cari { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 22px 20px 16px; }
 .kepala-cari h1 { margin: 0; font-size: 26px; font-weight: 600; letter-spacing: -.6px; line-height: 1.2; }
-.search-wrap { position: relative; flex: 0 1 340px; min-width: 0; }
-.search-wrap .material-icon { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; color: var(--subtle); pointer-events: none; }
-.search-wrap input { width: 100%; height: 42px; padding: 0 14px 0 41px; border: 0; outline: 0; border-radius: 24px; background: var(--surface-soft); color: var(--ink); font-size: 14px; }
-.search-wrap input::placeholder { color: var(--subtle); }
-/* Hasil cari akun: ringkasan profil di bawah kolom cari */
-.ak-pop { position: absolute; z-index: 30; top: calc(100% + 8px); left: 0; right: 0; padding: 8px 0; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); box-shadow: 0 12px 32px rgba(0,0,0,.18); }
-.ak-head { margin: 0; padding: 4px 16px 4px; color: var(--muted); font-size: 13px; }
-.ak-info { margin: 0; padding: 12px 16px; color: var(--muted); font-size: 14px; }
-.ak-row { display: flex; align-items: center; gap: 12px; padding: 8px 16px; color: inherit; transition: background-color .15s ease; }
-.ak-row:hover, .ak-row.active { background: var(--surface-soft); }
-.ak-row:focus-visible { outline-offset: -2px; }
-.ak-row .avatar { flex: none; }
-.ak-text { min-width: 0; display: grid; gap: 2px; }
-.ak-text strong { display: flex; align-items: center; min-width: 0; font-size: 14px; font-weight: 600; }
-.ak-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ak-text .lencana { width: 15px; height: 15px; margin-left: 4px; flex: none; }
-.ak-meta, .ak-bio { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
-.ak-bio { color: var(--ink); opacity: .8; }
+/* Kolom cari dan hasilnya (pencarian.js) */
+.cari { position: relative; flex: 0 1 440px; min-width: 0; }
+.cari > .material-icon { position: absolute; left: 14px; top: 12px; width: 20px; height: 20px; color: var(--muted); pointer-events: none; }
+.cari input { width: 100%; height: 44px; padding: 0 44px; border: 1px solid var(--line); outline: 0; border-radius: 10px; background: var(--surface); color: var(--ink); font-size: 15px; transition: border-color .15s ease; }
+.cari input:focus { border-color: var(--brand); }
+.cari input::placeholder { color: var(--muted); opacity: 1; }
+.cari input::-webkit-search-cancel-button { display: none; }
+.cr-hapus { position: absolute; top: 4px; right: 4px; width: 36px; height: 36px; display: grid; place-items: center; border: 0; border-radius: 8px; background: transparent; color: var(--muted); }
+.cr-hapus[hidden] { display: none; }
+.cr-hapus:hover { background: var(--surface-soft); color: var(--ink); }
+.cr-hapus .material-icon { width: 18px; height: 18px; }
+.cr-hasil {
+  position: absolute; z-index: 30; top: calc(100% + 8px); left: 0; right: 0; max-height: min(560px, calc(70dvh / var(--z))); overflow-y: auto; overscroll-behavior: contain;
+  padding: 8px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); box-shadow: 0 12px 32px rgba(0,0,0,.24);
+}
+.cr-hasil h3 { margin: 0; padding: 8px 8px 4px; color: var(--muted); font-size: 13px; font-weight: 500; }
+.cr-hasil section + section { margin-top: 8px; }
+.cr-baris { width: 100%; min-height: 56px; display: flex; align-items: center; gap: 12px; padding: 6px 8px; border: 0; border-radius: 8px; background: transparent; color: var(--ink); text-align: left; }
+.cr-baris:hover, .cr-baris.active { background: var(--surface-soft); }
+/* Poster, foto, dan ikon berbagi satu kolom selebar 40px, jadi semua tulisannya mulai di garis yang sama */
+.cr-baris .bahas-poster { width: 40px; height: 48px; }
+.cr-baris .avatar { width: 40px; height: 40px; flex: none; }
+.cr-teks { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.cr-teks strong { display: flex; align-items: center; min-width: 0; font-size: 15px; font-weight: 500; }
+button > .cr-teks strong { display: block; }
+.cr-teks strong, .cr-teks strong > span, .cr-teks small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cr-teks small { color: var(--muted); font-size: 13px; }
+.cr-teks .lencana { width: 15px; height: 15px; margin-left: 4px; flex: none; }
+.cr-aksi { min-height: 44px; font-size: 14px; font-weight: 500; }
+.cr-aksi .material-icon { width: 40px; height: 20px; flex: none; color: var(--muted); }
+.cr-aksi .cr-teks { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cr-semua:not(:first-child) { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.cr-kosong { margin: 0; padding: 12px 8px; color: var(--muted); font-size: 14px; }
 @media (max-height: 500px) {
   .left-rail { padding-top: 10px; }
   .left-rail .brand { margin-bottom: 10px; }
@@ -64,11 +77,12 @@
 /* ---------- Komponen bersama ---------- */
 /* Judul halaman (Tiket saya, Kelola acara) */
 .page-heading { padding: 22px 20px 14px; }
-.page-heading h1 { margin: 0; font-size: 21px; letter-spacing: -.6px; font-weight: 600; }
+.page-heading h1 { margin: 0; font-size: 26px; letter-spacing: -.6px; font-weight: 600; line-height: 1.2; }
 .page-heading p { color: var(--muted); margin: 5px 0 0; font-size: 14px; }
 @media (max-width: 680px) {
   .page-heading { padding: 18px 16px 13px; }
+  .page-heading h1 { font-size: 21px; }
   .kepala-cari { flex-direction: column; align-items: stretch; gap: 12px; padding: 16px 16px 12px; }
   .kepala-cari h1 { font-size: 21px; }
-  .kepala-cari .search-wrap { flex: none; }
+  .kepala-cari .cari { flex: none; }
 }

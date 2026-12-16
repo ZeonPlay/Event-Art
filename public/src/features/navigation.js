@@ -1,12 +1,13 @@
 import { applySearch } from './search.js';
 import { renderProfile, setViewedProfile } from './profile.js';
 import { loadEvents } from './events.js';
-import { resetPostDetail, openPost, renderPosts } from './feed.js';
+import { resetPostDetail, openPost, renderPosts, kerangkaPostingan } from './feed.js';
 import { renderOrganizer, stopScan, setOrganizerRoute } from './organizer.js';
 import { renderTickets } from './tickets.js';
 import { renderPengaturan, renderBlokir } from './pengaturan.js';
 import { renderInfo } from './info.js';
 import { currentMode } from '../core/store.js';
+import { kerangka } from '../core/kerangka.js';
 import { icon, simpanGulir, tambahRiwayat, tutupModalHalaman } from '../core/dom.js';
 import { alamatProfil, dariAlamatLama, idPostingan, usernameProfil } from '../core/alamat.js';
 
@@ -65,14 +66,36 @@ export function navigate(view, updateHistory = true, username = null, keepOrgani
   document.dispatchEvent(new CustomEvent('eventart:halaman', { detail: view }));   // didengar tutorial.js
 }
 
+/** Halaman yang dibuka langsung dari tautan: tampilkan kerangkanya sendiri selagi sesi diperiksa, bukan halaman Acara. */
+export function kerangkaHalaman() {
+  if (dariAlamatLama(location.hash)) return;
+  const alamat = location.pathname;
+  const view = idPostingan(alamat) ? 'post' : usernameProfil(alamat) ? 'profile'
+    : alamat.match(/^\/(obrolan|tickets|profile|organizer|settings|blokir)(?=$|\/)/)?.[1]
+    || (HALAMAN_INFO.includes(alamat.replace(/\//g, '')) && 'info');
+  if (!view) return;
+  document.querySelectorAll('[data-view-panel]').forEach(panel => { panel.hidden = panel.dataset.viewPanel !== view; });
+  document.querySelectorAll('[data-nav]').forEach(item => item.classList.toggle('active', item.dataset.nav === view && !usernameProfil(alamat)));
+  if (['settings', 'blokir', 'info'].includes(view)) document.querySelector(`[data-view-panel="${view}"]`).innerHTML = `<div class="hantu-halaman">${kerangka('halaman')}</div>`;
+  if (view === 'post') kerangkaPostingan();
+  if (view === 'organizer') document.getElementById('organizerRoot').innerHTML = kerangka('acaraku');
+  if (view === 'tickets') document.querySelector('.ticket-empty').insertAdjacentHTML('beforebegin', `<div data-kerangka-awal>${kerangka('tiket')}</div>`);
+  if (view === 'profile') {
+    document.querySelector('.profile-overview').classList.add('is-memuat');
+    document.getElementById('profileContent').innerHTML = kerangka();
+  }
+}
+
 export function handleRoute() {
+  document.documentElement.classList.remove('is-mulai');
+  document.querySelector('[data-kerangka-awal]')?.remove();
   const alamatBaru = dariAlamatLama(location.hash);
   if (alamatBaru) history.replaceState(history.state, '', alamatBaru);
   // Alamat lama halaman acara; sekarang acara ada di halaman utama.
   if (/^\/(home|explore)\/?$/.test(location.pathname)) history.replaceState(history.state, '', '/');
   const alamat = location.pathname;
   const postId = idPostingan(alamat);
-  if (postId) return openPost(postId, false);
+  if (postId) return openPost(postId, false, history.state?.acara ? { id: history.state.acara } : null);
   const username = usernameProfil(alamat);
   if (username) return navigate('profile', false, username);
   const orgMatch = alamat.match(/^\/organizer\/(\d+)(?:\/(pendaftar|cekin|pengaturan))?/);

@@ -4,10 +4,11 @@
  * perlindungan CSRF). Error dilempar sebagai ApiError berisi pesan dari server.
  */
 export class ApiError extends Error {
-  constructor(status, pesan, kode) {
+  constructor(status, pesan, kode, isian) {
     super(pesan);
     this.status = status;
     this.kode = kode;
+    this.isian = isian;   // { kolom: pesan }, lihat galatIsian di server
   }
 }
 
@@ -45,7 +46,7 @@ export async function api(path, { method = 'GET', body } = {}) {
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     // Tanpa pesan dari server kita = jawaban Cloudflare saat server atau tunnel mati.
-    const error = new ApiError(res.status, data.pesan || (res.status >= 502 ? 'EventArt sedang tidak aktif. Coba lagi nanti.' : 'Terjadi kesalahan'), data.kode);
+    const error = new ApiError(res.status, data.pesan || (res.status >= 502 ? 'EventArt sedang tidak aktif. Coba lagi nanti.' : 'Terjadi kesalahan'), data.kode, data.isian);
     // Saat tutorial, tamu memakai akun latihan yang tidak dikenal server. Jangan sampai form masuk menutupi tutorialnya.
     if (!saatLatihan && ['BELUM_MASUK', 'GANTI_SANDI', 'NONAKTIF'].includes(error.kode)) penanganSesi?.(error);
     throw error;

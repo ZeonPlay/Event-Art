@@ -19,6 +19,7 @@ const kurangGerak = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 /* ---------- Bentuk satu langkah ----------
  * teks     dialog maskot                        emosi    lihat EMOSI di maskot.js (bawaan: tunjuk kalau ada sasaran)
  * sasaran  fungsi pencari elemen yang disorot; langkah dilewati kalau elemennya tidak ada
+ * serta    fungsi; elemen lain yang ikut masuk ke sorotan, mis. hasil dari tombol yang ditunjuk
  * usai     ditunggu benar dulu (maksimal 8 detik) sebelum kalau dan sasaran diperiksa
  * tekan    pengguna harus menekan sasarannya    kalau    langkah hanya tampil kalau fungsi ini benar
  * sebelum  dijalankan dulu, mis. pindah halaman tunggu   batas menunggu sasaran (ms), untuk isi yang masih dimuat
@@ -40,6 +41,8 @@ function tandaiLihat(nama) {
 /* ---------- Panggung: lapisan gelap, sorotan, maskot, dan dialog ---------- */
 const SISA = 6;             // jarak tepi sorotan dari elemennya
 const TEPI_LAYAR = 12;
+const ATAS_BEBAS = 76;      // ruang di atas sasaran, untuk bilah yang menempel di atas layar
+const LEBAR_SAMPING = 300;  // lebar terkecil dialog di samping sasaran
 
 function buatPanggung() {
   const el = createElement('div', 'tur', `
@@ -84,19 +87,41 @@ function buatPanggung() {
   dialog.before(maskot.el);
 
   let sasaran = null, emosi = 'tenang', bingkai = 0, lalu = performance.now(), ketik = 0, hilangSejak = 0;
-  let sorot = null, tertata = '', dialogTampil = false;
+  let sorot = null, tertata = '', dialogTampil = false, pasangan = null, pembungkus = [], batas = { atas: 4, bawah: 4 };
   const layar = () => ({ w: el.clientWidth, h: el.clientHeight });
   const awal = layar();
   maskot.ke(awal.w / 2, awal.h + 160, true);
 
-  /** Kotak sorotan dalam px CSS, dipotong ke layar. Elemen tinggi cukup disorot bagian atasnya. */
-  function kotakSasaran() {
+  /** Kotak elemennya dalam px CSS, tanpa bagian yang tersembunyi di wadah yang bisa digulir. */
+  function kotakElemen(elemen, pembungkus = []) {
+    const z = skalaLayar();
+    let { left, top, right, bottom } = elemen.getBoundingClientRect();
+    for (const n of pembungkus) {
+      const b = n.getBoundingClientRect();
+      left = Math.max(left, b.left); top = Math.max(top, b.top); right = Math.min(right, b.right); bottom = Math.min(bottom, b.bottom);
+    }
+    return { kiri: left / z, atas: top / z, kanan: right / z, bawah: bottom / z };
+  }
+  /** Sasaran beserta pasangannya (`serta`), belum dipotong ke layar. */
+  function kotakUtuh() {
     if (!terlihat(sasaran)) return null;
-    const z = skalaLayar(), r = sasaran.getBoundingClientRect(), { w, h } = layar();
-    const kiri = Math.max(4, r.left / z - SISA), atas = Math.max(4, r.top / z - SISA);
-    const kanan = Math.min(w - 4, r.right / z + SISA), bawah = Math.min(h - 4, r.bottom / z + SISA, atas + h * .46);
+    const k = kotakElemen(sasaran, pembungkus);
+    for (const n of pasangan?.() || []) {
+      if (!terlihat(n)) continue;
+      const p = kotakElemen(n);
+      k.kiri = Math.min(k.kiri, p.kiri); k.atas = Math.min(k.atas, p.atas); k.kanan = Math.max(k.kanan, p.kanan); k.bawah = Math.max(k.bawah, p.bawah);
+    }
+    return k;
+  }
+  /** Kotak sorotan: seluruh sasarannya, dipotong hanya oleh tepi layar dan dialog yang terpaksa menutupinya. */
+  function kotakSasaran(bebas = false) {
+    const u = kotakUtuh();
+    if (!u) return null;
+    const { w, h } = layar();
+    const kiri = Math.max(4, u.kiri - SISA), atas = Math.max(bebas ? 4 : batas.atas, u.atas - SISA);
+    const kanan = Math.min(w - 4, u.kanan + SISA), bawah = Math.min(bebas ? h - 4 : h - batas.bawah, u.bawah + SISA);
     if (kanan - kiri < 8 || bawah - atas < 8) return null;
-    const sudut = parseFloat(getComputedStyle(sasaran).borderTopLeftRadius) || 8;
+    const sudut = pasangan ? 10 : parseFloat(getComputedStyle(sasaran).borderTopLeftRadius) || 8;
     return { x: kiri, y: atas, w: kanan - kiri, h: bawah - atas, r: Math.min(sudut + SISA, (kanan - kiri) / 2, (bawah - atas) / 2) };
   }
 
@@ -104,13 +129,30 @@ function buatPanggung() {
 
   /** Susun dialog dan maskot supaya tidak menutupi sorotan, di ukuran layar mana pun. */
   function tata() {
-    const { w, h } = layar(), k = kotakSasaran();
+    const { w, h } = layar();
+    let k = kotakSasaran(true);
     const ukuran = k ? jepit(Math.min(w * .42, h * .24), 96, 200) : jepit(Math.min(w * .6, h * .36), 130, 290);
     el.style.setProperty('--maskot', `${ukuran}px`);
+    dialog.style.width = '';
     const dw = dialog.offsetWidth, dh = dialog.offsetHeight;
     const bawah = { x: (w - dw) / 2, y: h - dh - TEPI_LAYAR, w: dw, h: dh };
     const atas = { ...bawah, y: TEPI_LAYAR + 16 };   // 16: label nama menonjol di atas dialog
-    const letak = k && irisan(atas, k) < irisan(bawah, k) ? atas : bawah;
+    const menutup = d => k && irisan({ ...d, y: d.y - 20, h: d.h + 24 }, k) > 0;
+    let letak = [bawah, atas].find(d => !menutup(d));
+    batas = { atas: 4, bawah: 4 };
+    if (!letak) {
+      // Sasarannya tinggi: di laptop dialognya pindah ke samping, di HP sorotannya berhenti tepat sebelum dialog.
+      const kanan = w - k.x - k.w, lebar = Math.min(dw, Math.max(k.x, kanan) - 2 * TEPI_LAYAR);
+      if (lebar >= LEBAR_SAMPING) {
+        dialog.style.width = `${lebar}px`;
+        const tinggi = dialog.offsetHeight;
+        letak = { x: kanan > k.x ? w - lebar - TEPI_LAYAR : TEPI_LAYAR, y: h - tinggi - TEPI_LAYAR, w: lebar, h: tinggi };
+      } else {
+        letak = irisan(atas, k) < irisan(bawah, k) ? atas : bawah;
+        batas = letak === atas ? { atas: atas.y + dh + 8, bawah: 4 } : { atas: 4, bawah: h - bawah.y + 24 };
+        k = kotakSasaran() || k;
+      }
+    }
     dialog.style.transform = `translate(${letak.x}px, ${letak.y}px)`;
 
     if (!k) {
@@ -135,6 +177,28 @@ function buatPanggung() {
     maskot.ke(x, y).emosi(emosi, { arah: Math.atan2(ty - y, tx - x) });
   }
 
+  /** Gulir sampai seluruh sasaran terlihat dan tidak tertutup bilah atas maupun dialog. */
+  function gulirKe(elemen) {
+    const { w, h } = layar(), behavior = kurangGerak() ? 'instant' : 'smooth';
+    if (elemen.closest('.modal-backdrop')) {
+      const r = kotakElemen(elemen), p = kotakElemen(elemen, pembungkus);
+      if (p.atas - r.atas > 1 || r.bawah - p.bawah > 1 || r.atas < 4 || r.bawah > h - 4) elemen.scrollIntoView({ block: 'center', inline: 'nearest', behavior });
+      return;
+    }
+    if (elemen.closest('.left-rail, .mobile-bottom, .feed-tabs, .d-head, .ac-atas, #cForm')) return;   // selalu di layar
+    const u = kotakUtuh();
+    if (!u) return;
+    const tinggi = u.bawah - u.atas, diBawah = h - dialog.offsetHeight - TEPI_LAYAR - 24 - SISA;
+    const muat = tinggi <= diBawah - ATAS_BEBAS;
+    const samping = Math.max(u.kiri, w - u.kanan) - 2 * TEPI_LAYAR - SISA >= LEBAR_SAMPING;
+    const dasar = muat || !samping ? diBawah : h - 16;
+    if ((u.atas >= ATAS_BEBAS || scrollY < 1) && u.bawah <= dasar) return;
+    const teratas = [elemen, ...(pasangan?.() || [])].filter(terlihat).reduce((a, b) => b.getBoundingClientRect().top < a.getBoundingClientRect().top ? b : a);
+    teratas.style.scrollMarginTop = `${ATAS_BEBAS + Math.max(0, (dasar - ATAS_BEBAS - tinggi) / 2)}px`;
+    teratas.scrollIntoView({ block: 'start', inline: 'nearest', behavior });
+    teratas.style.scrollMarginTop = '';
+  }
+
   /** Tiap frame: sorotan mengejar elemennya, jadi tetap pas selagi halaman digulir. */
   function langkah(sekarang) {
     const dt = Math.min(.05, (sekarang - lalu) / 1000);
@@ -142,7 +206,8 @@ function buatPanggung() {
     const k = kotakSasaran();
     if (k || !sasaran) hilangSejak = 0; else hilangSejak ||= sekarang;
     const { w, h } = layar();
-    const tujuan = k || (sorot ? { x: sorot.x + sorot.w / 2, y: sorot.y + sorot.h / 2, w: 0, h: 0, r: 0 } : { x: w / 2, y: h / 2, w: 0, h: 0, r: 0 });
+    const sekejap = hilangSejak && sekarang - hilangSejak < 250 && sorot;   // elemennya sedang digambar ulang: sorotannya ditahan
+    const tujuan = k || (sekejap ? { ...sorot } : sorot ? { x: sorot.x + sorot.w / 2, y: sorot.y + sorot.h / 2, w: 0, h: 0, r: 0 } : { x: w / 2, y: h / 2, w: 0, h: 0, r: 0 });
     if (!sorot || (k && sorot.w < 1)) sorot = k ? { x: k.x + k.w / 2, y: k.y + k.h / 2, w: 1, h: 1, r: k.r } : { ...tujuan };
     const laju = kurangGerak() ? 1 : 1 - Math.exp(-dt * 13);
     let berubah = false;
@@ -158,8 +223,8 @@ function buatPanggung() {
       lubang.style.borderRadius = `${sorot.r}px`;
     }
     // Elemen, dialog, atau layarnya bergeser: susun ulang.
-    const jejak = [w, h, dialog.offsetHeight, dialogTampil, ...(k ? [k.x, k.y, k.w, k.h] : [])].map(n => Math.round(n / 3)).join();
-    if (jejak !== tertata) { tertata = jejak; tata(); }
+    const jejak = [w, h, dialog.offsetHeight, dialogTampil, ...(k ? [k.x, k.y, k.w, k.h] : []), ...Object.values(kotakUtuh() || {})].map(n => Math.round(n / 3)).join();
+    if (jejak !== tertata && !sekejap) { tertata = jejak; tata(); }
     bingkai = requestAnimationFrame(langkah);
   }
   bingkai = requestAnimationFrame(langkah);
@@ -180,25 +245,18 @@ function buatPanggung() {
     },
     dialog(tampil) { dialogTampil = tampil; dialog.classList.toggle('is-tampil', tampil); dialog.inert = !tampil; },
     progres(ke, jumlah) { el.querySelector('.tur-progres i').style.transform = `scaleX(${ke / jumlah})`; },
-    sorot(elemen, bisaTekan = false) {
+    sorot(elemen, bisaTekan = false, serta = null) {
       if (elemen && elemen !== sasaran) bunyi('sorot');
       sasaran = elemen;
+      pasangan = serta;
+      pembungkus = [];
+      for (let n = elemen?.parentElement; n && n !== document.body; n = n.parentElement) if (getComputedStyle(n).overflow !== 'visible') pembungkus.push(n);
       hilangSejak = 0;
       tekan.hidden = !bisaTekan;
       lubang.classList.toggle('is-tekan', bisaTekan);
       lubang.classList.toggle('is-sorot', !!elemen);
       tertata = '';
-      if (!elemen) return;
-      const z = skalaLayar(), r = elemen.getBoundingClientRect(), { h } = layar();
-      const atas = r.top / z, bawah = r.bottom / z, ruang = h * .1;
-      const tinggi = bawah - atas > h * .46;
-      // Di HP menu bawah menutupi isi halaman, kecuali jendela yang tampil di atasnya.
-      const menu = cari('.mobile-bottom');
-      const batas = terlihat(menu) && !elemen.closest('.mobile-bottom, .modal-backdrop') ? menu.getBoundingClientRect().top / z : h;
-      if (atas >= ruang * .4 && (tinggi ? atas <= ruang * 1.5 : bawah <= batas - 4)) return;   // sudah terlihat
-      elemen.style.scrollMarginTop = tinggi ? `${ruang}px` : '';
-      elemen.scrollIntoView({ block: tinggi ? 'start' : 'center', inline: 'nearest', behavior: kurangGerak() ? 'instant' : 'smooth' });
-      elemen.style.scrollMarginTop = '';
+      if (elemen) gulirKe(elemen);
     },
     /** Ganti emosi dan susun ulang di frame berikutnya. */
     rasa(baru, bersuara = true) { emosi = baru; tertata = ''; if (bersuara) bunyi(baru); },
@@ -298,7 +356,7 @@ export async function jalankanTutorial(nama, susun, { siapkan, bereskan, ulang =
     p.tulis(l.teks);
     p.dialog(true);
     p.rasa(rasa, !l.pesta);   // pesta punya bunyinya sendiri
-    p.sorot(elemen, !!l.tekan);
+    p.sorot(elemen, !!l.tekan, l.serta);
     if (l.pesta) p.pesta();
     if (l.tekan) p.tekan.setAttribute('aria-label', `Tekan ${(elemen.getAttribute('aria-label') || elemen.textContent).trim().replace(/\s+/g, ' ').slice(0, 60)}`);
     (l.tekan ? p.tekan : p.tombol.lastElementChild).focus({ preventScroll: true });
@@ -356,7 +414,7 @@ export async function jalankanTutorial(nama, susun, { siapkan, bereskan, ulang =
       try { pulihkan = await l.aksi(bantu); } finally {
         sibuk = false;
         diamSejak = performance.now();
-        if (masih) { tombolLanjut.textContent = 'Lanjut'; tombolLanjut.classList.add('is-utama'); }
+        if (masih) { tombolLanjut.textContent = 'Lanjut'; tombolLanjut.classList.add('is-utama'); if (l.serta) p.sorot(elemen, false, l.serta); }
       }
     };
     const aksi = l.aksi && jalankanAksi();
@@ -380,7 +438,7 @@ export async function jalankanTutorial(nama, susun, { siapkan, bereskan, ulang =
     const pantau = setInterval(() => {
       if (l.sasaran && !terlihat(elemen)) {   // digambar ulang, atau layar diputar (menu kiri <-> menu bawah)
         const baru = l.sasaran();
-        if (baru) { elemen = baru; p.sorot(baru, !!l.tekan); }
+        if (baru) { elemen = baru; p.sorot(baru, !!l.tekan, l.serta); }
       }
       if (l.sasaran && p.hilang()) jawab('hilang');   // mis. jendelanya ditutup dengan tombol Kembali
       if (!l.tekan && !l.pilihan && performance.now() - diamSejak > 25000) { diamSejak = Infinity; p.rasa('ngantuk'); }

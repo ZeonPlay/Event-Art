@@ -18,7 +18,7 @@ import { berkasFoto, berkasPoster, berkasQris, berkasStruk, kodeTerakhir, koment
 import { bolehOtomatis, cari, isiAlasan, jalankanTutorial, permintaanTutorial, semua, tampak, terlihat } from './pemandu.js';
 
 const modalBuka = id => () => document.getElementById(id).classList.contains('open');
-const diAcara = modalBuka('eventModal');
+const diAcara = () => !!cari('#detail:not([hidden]) .ac');
 const diFormAcara = modalBuka('createEventModal');
 const diFormDaftar = modalBuka('registerModal');
 
@@ -27,7 +27,12 @@ function kartuContoh() {
   const kartu = semua('#exploreEventGrid .xp-card').filter(terlihat);
   return kartu.find(k => k.classList.contains('is-open')) || kartu[0] || null;
 }
-const tombolDaftar = () => tampak('#eventModalContent .registration-choice .button-primary');
+/** Baris pertama daftar acara, supaya hasil saringan kategori ikut terlihat. */
+function barisPertama() {
+  const kartu = semua('#exploreEventGrid .xp-card').filter(terlihat);
+  return kartu.filter(k => k.offsetTop === kartu[0].offsetTop);
+}
+const tombolDaftar = () => tampak('#detail .karcis .button-primary');
 const tiketPertama = () => tampak('[data-view-panel="tickets"] .tk');
 const tiketTerbuka = () => cari('#ticketModal .tk-qrwrap');
 const diDetail = () => !!cari('[data-view-panel="post"]:not([hidden]) .d-post .post');
@@ -48,9 +53,9 @@ const langkahUmum = () => {
     { emosi: 'sapa', teks: `Halo${depan ? `, ${depan}` : ''}! Selamat datang di EventArt!`, sebelum: keAcara },
     { emosi: 'senang', teks: 'Di sini kamu bisa menemukan acara seru, ikut lomba, menyewa stan, sampai dapat tiketnya.' },
     { emosi: 'semangat', teks: 'Yuk, kita coba langsung! Semua isinya cuma data latihan, jadi tekan saja. Tidak ada yang sungguhan.' },
-    { sasaran: () => tampak('#acaraUtama'), tunggu: 4000, emosi: 'senang', teks: 'Ini halaman Acara. Yang paling dekat waktunya selalu tampil paling atas.' },
+    { sasaran: () => tampak('#acaraUtama .sp'), tunggu: 4000, emosi: 'senang', teks: 'Ini halaman Acara. Yang paling atas rekomendasi: acara yang sedang banyak disukai.' },
     {
-      sasaran: () => tampak('#categories'), teks: 'Bingung mau ke mana? Saring dari kategorinya. Sini, aku contohkan.', tunggu: 4000,
+      sasaran: () => tampak('#categories'), serta: barisPertama, teks: 'Bingung mau ke mana? Saring dari kategorinya. Sini, aku contohkan.', tunggu: 4000,
       async aksi(bantu) {
         const kembali = () => cari('[data-filter="all"]').click();
         const kartu = kartuContoh();
@@ -60,10 +65,10 @@ const langkahUmum = () => {
       }
     },
     { sasaran: kartuContoh, tekan: true, tunggu: 4000, teks: 'Yang ini kelihatannya seru. Coba buka!' },
-    { kalau: diAcara, sasaran: () => cari('#eventModalContent #eventTitle') && tampak('#eventModalContent .meta-line'), tunggu: 8000, teks: 'Tanggal, jam, dan tempatnya ada di sini. Cek dulu sebelum berangkat.' },
+    { kalau: diAcara, sasaran: () => cari('#detail .ac-komentar') && tampak('#detail .ac-baris'), tunggu: 8000, teks: 'Tanggal, jam, dan tempatnya ada di sini. Cek dulu sebelum berangkat.' },
 
     // Mendaftar lomba berbayar sampai bukti bayarnya terkirim.
-    { kalau: () => diAcara() && ikut, sasaran: () => semua('#eventModalContent .registration-choice').find(el => el.querySelector('button:disabled')), emosi: 'bingung', teks: 'Bagaimana kalau tempatnya habis? Tombolnya mati seperti ini. Makanya daftar lebih awal, ya!' },
+    { kalau: () => diAcara() && ikut, sasaran: () => semua('#detail .karcis').find(el => el.querySelector('button:disabled')), emosi: 'bingung', teks: 'Bagaimana kalau tempatnya habis? Tombolnya mati seperti ini. Makanya daftar lebih awal, ya!' },
     { kalau: () => diAcara() && tombolDaftar(), sasaran: tombolDaftar, tekan: true, emosi: 'semangat', teks: 'Ada lomba cosplay! Kita coba ikut, yuk. Tekan Daftar!' },
     {
       kalau: () => cari('#registrationForm'), sasaran: () => tampak('#registrationForm .field'), emosi: 'ide', teks: 'Isi formulir dari penyelenggara. Biar cepat, aku yang isikan contohnya!',
@@ -83,9 +88,9 @@ const langkahUmum = () => {
     },
     { kalau: () => cari('#paySend'), sasaran: () => tampak('#paySend'), tekan: true, teks: 'Tinggal kirim! Tekan tombolnya.' },
 
-    // Tanpa mendaftar (akun admin, atau jendelanya ditutup duluan): langsung lihat tiket contoh.
-    { kalau: () => diAcara() && !ikut, sasaran: () => tampak('#eventModalContent .event-registration'), teks: 'Peserta mendaftar lomba, stan, dan tiket dari sini. Akun admin tidak bisa ikut mendaftar.' },
-    { kalau: diAcara, sasaran: () => tampak('#eventModal .modal-close'), tekan: true, teks: 'Sekarang tutup dulu jendelanya.' },
+    // Tanpa mendaftar (akun admin, atau kembali duluan): langsung lihat tiket contoh.
+    { kalau: () => diAcara() && !ikut, sasaran: () => tampak('#detail .ac-daftar'), teks: 'Peserta mendaftar lomba, stan, dan tiket dari sini. Akun admin tidak bisa ikut mendaftar.' },
+    { kalau: () => diAcara() && !diFormDaftar() && !ikut, sasaran: () => tampak('#dBack'), tekan: true, teks: 'Sekarang kembali dulu ke daftar acaranya.' },
     { kalau: () => cari('[data-view-panel="tickets"]').hidden && !diFormDaftar(), sasaran: () => tampak('[data-nav="tickets"]'), tekan: true, teks: 'Lalu tiketnya ke mana? Tekan yang ini!' },
 
     { usai: () => !diFormDaftar(), kalau: () => ikut, sasaran: () => tampak('[data-view-panel="tickets"] .tk-item .tk-status.wait'), tunggu: 8000, emosi: 'mikir', teks: 'Terkirim! Sekarang penyelenggara memeriksa pembayaranmu dulu. Statusnya bisa kamu pantau di sini.' },
@@ -114,7 +119,7 @@ const langkahUmum = () => {
     { kalau: tiketTerbuka, sebelum: pindaiTiketku, sasaran: () => cari('#ticketModal .tk-cekin') && tampak('#ticketModal .tk-qrwrap'), tunggu: 5000, emosi: 'senang', pesta: true, teks: 'Cek-in berhasil! Tandanya langsung muncul di tiketmu, dan kamu boleh masuk.' },
     { kalau: () => cari('#ticketModal'), sasaran: () => tampak('#ticketModal .tk-close'), tekan: true, teks: 'Oke, tutup tiketnya.' },
     { sasaran: () => semua('[data-view-panel="tickets"] .tk').find(el => el.textContent.includes('Acara dibatalkan')), emosi: 'bingung', teks: 'Bagaimana kalau acaranya batal? Tiketnya jadi Hangus dan tidak bisa dipakai, seperti yang ini.' },
-    { kalau: () => cari('[data-view-panel="tickets"] .tk-item'), emosi: 'ide', teks: 'Uangnya dikembalikan penyelenggara sesuai aturan refund. Kalau tidak kunjung kembali, laporkan postingan acaranya ke admin.' },
+    { kalau: () => cari('[data-view-panel="tickets"] .tk-item'), emosi: 'ide', teks: 'Uangnya dikembalikan penyelenggara sesuai aturan refund. Kalau tidak kunjung kembali, buka acaranya, tekan titik tiga, lalu laporkan.' },
 
     // Obrolan: bertanya dan berbagi pengalaman soal acara.
     { sasaran: () => tampak('[data-nav="obrolan"]'), tekan: true, emosi: 'ide', teks: 'Masih ragu acaranya bagus atau tidak? Tanya saja di Obrolan. Tekan ini!' },
@@ -184,7 +189,7 @@ const langkahUmum = () => {
     { usai: () => !modalPosting(), kalau: () => !modalPosting(), sasaran: () => postinganTerakhir() && tampak(`#obrolanList .post[data-post-id="${postinganTerakhir()}"]`), tunggu: 5000, emosi: 'senang', teks: 'Terbit! Postinganmu juga muncul di halaman acaranya, jadi orang yang melihat acara itu bisa ikut menjawab.' },
 
     { sasaran: () => tampak('.mobile-bottom [data-nav="profile"], .left-rail [data-nav="profile"]'), tekan: true, teks: 'Terakhir, tekan profilmu.' },
-    { sasaran: () => tampak('.profile-overview:not(.is-memuat)'), tunggu: 5000, teks: `Ini profilmu${tamu ? ' nanti' : ''}. Ganti foto dan bio, atau lihat lagi postinganmu dari sini.` },
+    { sasaran: () => tampak('.profile-overview:not(.is-memuat)'), serta: () => [cari('#profileAvatar')], tunggu: 5000, teks: `Ini profilmu${tamu ? ' nanti' : ''}. Ganti foto dan bio, atau lihat lagi postinganmu dari sini.` },
     { sasaran: () => tampak('[data-profile-tab="saved"]'), tekan: true, teks: 'Ingat postingan yang kamu simpan tadi? Tekan Tersimpan!' },
     { kalau: () => cari('[data-profile-tab="saved"].active'), sasaran: () => tampak('#profileContent .post'), tunggu: 4000, emosi: 'senang', teks: 'Nah, ini dia! Cuma kamu yang bisa melihat daftar ini.' },
     { kalau: adalahAdmin, sasaran: () => tampak('[data-role-admin]'), emosi: 'ide', teks: 'Kamu juga admin! Area admin dibuka dari sini. Nanti aku pandu juga di sana.' },
@@ -375,7 +380,7 @@ function gantiData() {
   lupakanAcaraku();
   lupakanTiket();
   lupakanProfil();
-  ['obrolanList', 'acaraUtama', 'eventModalContent', 'registerContent', 'createEventForm', 'detail'].forEach(id => document.getElementById(id)?.replaceChildren());
+  ['obrolanList', 'acaraUtama', 'registerContent', 'createEventForm', 'detail'].forEach(id => document.getElementById(id)?.replaceChildren());
   return window.EventArt.refresh();
 }
 

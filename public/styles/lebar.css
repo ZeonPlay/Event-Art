@@ -1,0 +1,49 @@
+/* ---------- Layar lebar ----------
+   Halaman kerja (tiket, kelola, pengaturan) memenuhi layar; halaman sosial berupa satu kolom di tengah. */
+@media (min-width: 1100px) {
+  /* 4 + 16 = 20px, jadi tulisan tab pertama mulai di garis yang sama dengan judul */
+  .profile-tabs, .og-tabs { display: flex; padding: 0 4px; gap: 8px; }
+  .profile-tab, .og-tab { flex: none; padding: 0 16px; }
+  .profile-tab.active::after, .og-tab.active::after { width: calc(100% - 32px); }
+
+  /* Obrolan, postingan, dan profil: satu kolom di tengah, supaya fotonya besar dan mata cukup bergerak ke bawah */
+  .page-view:is([data-view-panel="obrolan"], [data-view-panel="profile"]), #detail:not(.is-acara) { max-width: 720px; margin-inline: auto; }
+  .post-list, .d-post, .profile-post-list, .profile-saved-list { padding: 0 20px; }
+  .post:not(.ac) { --tepi: 20px; margin-bottom: 16px; padding-block: 16px 12px; border: 0; border-radius: 16px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+  .post .post-media { aspect-ratio: max(var(--r), 1.1); }
+  .post .post-media img { object-fit: contain; }
+  .feed-tabs { padding-inline: 20px; }
+  .feed-tabs::before { inset-inline: 20px; }
+  .feed-tabs::after { left: 24px; width: calc((100% - 48px) / 3); }
+  .hantu-post { --tepi: 20px; margin-bottom: 16px; padding-block: 16px 20px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+  .composer { width: calc(100% - 40px); margin: 8px 20px 16px; padding: 12px 20px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+  .profile-post-list, .profile-saved-list { padding-top: 16px; }
+
+  /* Komentar tepat di bawah postingannya, kolom menulisnya menempel di bawah layar */
+  #detail > .d-post { padding-top: 16px; }
+  #detail > #cList { margin: 0 20px 8px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+  #detail > #cForm { padding: 12px 20px 16px; border-top: 0; }
+  #detail > #cList :is(.c-thread, .c-empty) { padding-inline: 20px; }
+  #detail > #cList .c-thread:last-child { border-bottom: 0; }
+
+  .ticket-list { grid-template-columns: repeat(auto-fill, minmax(480px, 1fr)); gap: 20px; }
+  .tk { height: 100%; }
+  .ticket-empty { min-height: calc(100vh / var(--z) - 240px); }
+  .st-blokir { max-width: 720px; }
+  .if-siapa, .if-langkah, .if-baris { max-width: 760px; }
+
+  .page-view[data-view-panel="settings"] { columns: 2; column-gap: 0; }
+  .page-view[data-view-panel="settings"] > .hl-kepala, .page-view[data-view-panel="settings"] > .st-akhir { column-span: all; }
+  .st-grup { break-inside: avoid; }
+  .st-akhir > .st-keluar, .st-tamu { max-width: 320px; }
+
+  .og-regs, .og-types { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .og-reg { display: flex; flex-direction: column; }
+  .og-reg-actions { margin-top: auto; }
+  .og-reg-body { margin-bottom: 12px; }
+  .og-reg-actions small { flex: 1 1 100%; }
+  /* Cek-in: memindai di kiri, kemajuan dan yang baru masuk di kanan */
+  .og-checkin { grid-template-columns: minmax(0, 1fr) 400px; grid-template-rows: auto auto 1fr; gap: 16px 40px; align-items: start; }
+  .og-checkin > * { grid-column: 2; }
+  .og-checkin > .og-scan { grid-column: 1; grid-row: 1 / -1; }
+}

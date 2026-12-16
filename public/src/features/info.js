@@ -30,7 +30,7 @@ const TENTANG = `
 <h2>Dari lihat poster sampai cek-in</h2>
 <ol class="if-langkah">
   <li><strong>Ketemu acaranya</strong><span>Di halaman Acara: musik, seni, pop culture, komunitas, sampai pasar kreatif.</span></li>
-  <li><strong>Isi formulirnya</strong><span>Masih ragu? Tanya dulu di Obrolan. Pertanyaan di formulirnya dibuat penyelenggara. Kalau acaranya bebas datang, langkah ini tidak ada.</span></li>
+  <li><strong>Isi formulirnya</strong><span>Masih ragu? Tanya dulu di kolom komentar acaranya. Pertanyaan di formulirnya dibuat penyelenggara. Kalau acaranya bebas datang, langkah ini tidak ada.</span></li>
   <li><strong>Bayar kalau ada biayanya</strong><span>Scan QRIS penyelenggara, lalu unggah bukti bayarnya.</span></li>
   <li><strong>Tunggu dicek</strong><span>Penyelenggara memeriksa pendaftar satu per satu, jadi tidak langsung disetujui.</span></li>
   <li><strong>Tunjukkan QR-nya</strong><span>Tiketmu muncul di Tiket saya. Satu tiket untuk sekali cek-in.</span></li>
@@ -65,7 +65,7 @@ ${daftar([
     'Pakai jawaban dan berkas peserta untuk acara itu saja'
   ])}
 <h2>Lihat yang melanggar?</h2>
-<p>Ketuk titik tiga di postingannya, pilih <strong>Laporkan postingan</strong>, lalu tulis alasannya. Acara dilaporkan lewat postingan acaranya. Kalau cuma tidak mau melihat seseorang, blokir dari profilnya.</p>
+<p>Ketuk titik tiga di postingannya, pilih <strong>Laporkan postingan</strong>, lalu tulis alasannya. Acara juga begitu: titik tiganya ada di halaman acaranya. Kalau cuma tidak mau melihat seseorang, blokir dari profilnya.</p>
 <p>Admin bisa menyembunyikan atau menghapus postingan, dan menonaktifkan akun. Setiap tindakan admin dicatat beserta alasannya.</p>`;
 
 const privasi = () => `
@@ -80,12 +80,12 @@ const privasi = () => `
 <h2>Yang tersimpan di browsermu</h2>
 <p>Satu cookie supaya kamu tetap masuk, paling lama 30 hari, pilihan tema gelap atau terang, catatan bahwa tutorialnya sudah pernah kamu lihat, dan pilihan suaranya.</p>
 <h2>Layanan lain yang ikut terlibat</h2>
-<p>Situs ini lewat jaringan Cloudflare dan memakai huruf dari Google Fonts. Keduanya menerima alamat IP-mu saat halaman dibuka.${window.dataLayer ? ' Google Analytics menghitung kunjungan dan memasang cookie-nya sendiri.' : ''}</p>
+<p>Situs ini lewat jaringan Cloudflare dan memakai huruf dari Google Fonts. Keduanya menerima alamat IP-mu saat halaman dibuka. Dari situ Cloudflare memperkirakan provinsimu, dan kami memakainya bersama lokasi acara yang pernah kamu ikuti untuk mendahulukan acara terdekat. Perkiraan itu tidak disimpan.${window.dataLayer ? ' Google Analytics menghitung kunjungan dan memasang cookie-nya sendiri.' : ''}</p>
 <h2>Berapa lama disimpan</h2>
 <p>Selama akunmu ada. Postingan yang kamu hapus hilang beserta fotonya, tapi salinannya bisa tertinggal di backup. Data pendaftaran dan bukti bayar tetap disimpan setelah acara selesai, untuk jaga-jaga kalau ada masalah pembayaran.</p>
 <h2>Mengubah atau menghapus datamu</h2>
 <p>Profil bisa diubah lewat Edit profil, dan postingan serta komentar bisa kamu hapus sendiri. Tombol hapus akun belum ada. Untuk itu, atau untuk meminta salinan datamu, ${KONTAK ? `hubungi ${KONTAK}.` : 'hubungi kontak resmi EventArt. Kontaknya sedang disiapkan dan akan ditulis di sini.'}</p>
-<p class="if-tanggal">Berlaku sejak 15 Desember 2026</p>`;
+<p class="if-tanggal">Berlaku sejak 16 Desember 2026</p>`;
 
 const HALAMAN = {
   tentang: ['Tentang EventArt', () => TENTANG],

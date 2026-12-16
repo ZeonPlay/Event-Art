@@ -202,9 +202,11 @@ export function isiAvatar(node, user) {
  * supaya sampul tidak jadi abu-abu kalau fotonya berlatar polos.
  */
 const cacheWarna = new Map();
-function warnaDominan(src) {
+/** `cerah`: utamakan warna yang hidup (poster berlatar putih tidak jadi abu-abu), kecuali kuning, karena kalau digelapkan jadi cokelat kusam. */
+export function warnaDominan(src, cerah = false) {
   if (!src) return Promise.resolve(null);
-  if (cacheWarna.has(src)) return cacheWarna.get(src);
+  const kunciCache = `${cerah}:${src}`;
+  if (cacheWarna.has(kunciCache)) return cacheWarna.get(kunciCache);
   const janji = new Promise(resolve => {
     const image = new Image();
     image.onerror = () => resolve(null);
@@ -222,7 +224,9 @@ function warnaDominan(src) {
           const [r, g, b] = [data[i], data[i + 1], data[i + 2]];
           const maks = Math.max(r, g, b), min = Math.min(r, g, b);
           const saturasi = maks ? (maks - min) / maks : 0;
-          const bobot = 0.15 + saturasi * (maks > 30 && maks < 245 ? 1 : 0.3);
+          const bobot = cerah
+            ? 0.02 + (saturasi > .35 && maks > 50 && !(r >= g && g > b && g > r * .6) ? saturasi : 0)
+            : 0.15 + saturasi * (maks > 30 && maks < 245 ? 1 : 0.3);
           const kunci = (r >> 5) << 6 | (g >> 5) << 3 | (b >> 5);
           const k = kelompok.get(kunci) || { r: 0, g: 0, b: 0, n: 0, skor: 0 };
           k.r += r; k.g += g; k.b += b; k.n += 1; k.skor += bobot;
@@ -237,7 +241,7 @@ function warnaDominan(src) {
     };
     image.src = src;
   });
-  cacheWarna.set(src, janji);
+  cacheWarna.set(kunciCache, janji);
   return janji;
 }
 
@@ -321,7 +325,9 @@ export function fitMedia(image) {
   if (!image?.naturalWidth || !image?.naturalHeight) return;
   const ratio = rasioFoto(image);
   rasioMedia.set(image.getAttribute('src'), ratio);
-  image.parentElement?.style.setProperty('--r', ratio.toFixed(4));
+  const bingkai = image.parentElement;
+  bingkai?.style.setProperty('--r', ratio.toFixed(4));
+  if (bingkai?.matches('.post-media')) warnaDominan(image.currentSrc || image.src, true).then(rgb => { if (rgb) bingkai.style.setProperty('--st', `rgb(${rgb})`); });
 }
 
 /** Atribut style untuk kotak foto postingan kalau rasionya sudah diketahui. */

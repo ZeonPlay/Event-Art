@@ -65,7 +65,8 @@ export function petaAcara(row) {
     harga: row.harga_min === null || row.harga_min === undefined ? null : { min: Number(row.harga_min), maks: Number(row.harga_maks) },
     // Masih bisa mendaftar: ada jenis yang belum ditutup, belum lewat batas waktu, dan belum penuh.
     pendaftaran_dibuka: !row.dibatalkan_pada && !!row.ada_yang_buka,
-    postingan_id: row.postingan_id ?? null
+    postingan_id: row.postingan_id ?? null,
+    jumlah_suka: row.jumlah_suka ?? 0
   };
 }
 
@@ -111,7 +112,7 @@ export const KOLOM_POSTINGAN = `
   EXISTS (SELECT 1 FROM suka_postingan s WHERE s.postingan_id = p.id AND s.pengguna_id = ?) AS disukai,
   EXISTS (SELECT 1 FROM simpanan s WHERE s.postingan_id = p.id AND s.pengguna_id = ?) AS disimpan,
   EXISTS (SELECT 1 FROM mengikuti m WHERE m.diikuti_id = p.pengguna_id AND m.pengikut_id = ?) AS mengikuti_penulis,
-  ba.id AS bahas_id, ba.judul AS bahas_judul, ba.poster_path AS bahas_poster_path, ba.mulai_pada AS bahas_mulai_pada,
+  ba.id AS bahas_id, bp.id AS bahas_postingan_id, ba.judul AS bahas_judul, ba.poster_path AS bahas_poster_path, ba.mulai_pada AS bahas_mulai_pada,
   ba.zona_waktu AS bahas_zona_waktu, ba.dibatalkan_pada AS bahas_dibatalkan_pada,
   bk.kode AS bahas_kategori_kode, bk.nama AS bahas_kategori_nama,
   (ba.dihapus_pada IS NULL AND bu.aktif AND bp.disembunyikan_pada IS NULL AND ${tanpaBlokir('ba.penyelenggara_id')}) AS bahas_terlihat,
@@ -134,6 +135,7 @@ export const GABUNG_POSTINGAN = `
 /** Acara yang dibahas sebuah postingan Obrolan, atau null kalau tidak ada atau tidak boleh dilihat penonton. */
 const petaBahas = row => !row.bahas_id || !row.bahas_terlihat ? null : {
   id: row.bahas_id,
+  postingan_id: row.bahas_postingan_id,
   judul: row.bahas_judul,
   poster: urlBerkas(row.bahas_poster_path),
   mulai_pada: row.bahas_mulai_pada,

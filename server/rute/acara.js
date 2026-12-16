@@ -1,4 +1,5 @@
 /** Acara: daftar, detail, buat, edit, batalkan, hapus, dan halaman Penyelenggara. */
+import { provinsiDekat } from '../lokasi.js';
 import { Router } from 'express';
 import { query, satu, transaksi } from '../db.js';
 import { galat, teks, idDari } from '../galat.js';
@@ -38,14 +39,15 @@ r.get('/provinsi/:id/kota', async (req, res) => {
  */
 r.get('/acara', async (req, res) => {
   const tampil = syaratAcara(req.pengguna?.id || 0);
-  const rows = await query(
-    `SELECT ${KOLOM_ACARA}, p.id AS postingan_id
+  const [dekat, rows] = await Promise.all([provinsiDekat(req), query(
+    `SELECT ${KOLOM_ACARA}, p.id AS postingan_id,
+            (SELECT COUNT(*) FROM suka_postingan s WHERE s.postingan_id = p.id) AS jumlah_suka
        FROM acara a ${GABUNG_ACARA}
        LEFT JOIN postingan p ON p.acara_id = a.id
       WHERE ${tampil.sql} AND a.mulai_pada >= UTC_TIMESTAMP() - INTERVAL 1 DAY
       ORDER BY a.mulai_pada ASC LIMIT 200`, tampil.params
-  );
-  res.json({ acara: rows.map(petaAcara) });
+  )]);
+  res.json({ acara: rows.map(petaAcara), dekat });
 });
 
 /** Pilihan "acara yang dibahas" saat menulis di Obrolan: juga yang sudah lewat, supaya pengalamannya bisa diceritakan. */

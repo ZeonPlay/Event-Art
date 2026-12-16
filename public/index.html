@@ -91,13 +91,16 @@
         <section class="page-view" data-view-panel="home">
           <header class="kepala-cari">
             <h1>Acara</h1>
-            <form class="search-wrap" role="search" data-cari-akun>
+            <form class="cari" role="search" data-cari="acara">
               <svg class="material-icon"><use href="assets/ikon.svg#mi-search"/></svg>
-              <input id="cariAcara" type="search" placeholder="Cari acara atau @akun" autocomplete="off" aria-label="Cari acara, atau akun dengan awalan @" role="combobox" aria-controls="cariAcaraAkun" aria-autocomplete="list" aria-expanded="false">
-              <div class="ak-pop" hidden><p class="ak-head">Akun</p><div class="ak-list" id="cariAcaraAkun" role="listbox" aria-label="Akun"></div></div>
+              <input id="cariAcara" type="search" enterkeyhint="search" placeholder="Cari acara, orang, atau obrolan" autocomplete="off" maxlength="80" aria-label="Cari acara, orang, atau obrolan" role="combobox" aria-controls="cariAcaraHasil" aria-autocomplete="list" aria-expanded="false">
+              <button class="cr-hapus" type="button" aria-label="Hapus pencarian" hidden><svg class="material-icon"><use href="assets/ikon.svg#mi-close"/></svg></button>
+              <div class="cr-hasil" id="cariAcaraHasil" role="listbox" aria-label="Hasil pencarian" hidden></div>
             </form>
           </header>
+          <p class="kenalan" data-role-guest hidden>Temukan konser, lomba, dan pasar kreatif, lalu daftar dan simpan tiketnya di sini</p>
           <div id="acaraUtama" hidden></div>
+          <div class="xp-kepala"><h2 id="kepalaDaftar" aria-live="polite">Semua acara</h2><button id="hapusCari" type="button" hidden>Hapus pencarian</button></div>
           <div class="category-strip xp-chips" id="categories" role="group" aria-label="Kategori acara">
             <button class="category-button selected" data-filter="all">Semua</button>
             <button class="category-button" data-filter="musik">Musik</button>
@@ -114,10 +117,11 @@
         <section class="page-view" data-view-panel="obrolan" hidden>
           <header class="kepala-cari">
             <h1>Obrolan</h1>
-            <form class="search-wrap" role="search" data-cari-akun>
+            <form class="cari" role="search" data-cari="obrolan">
               <svg class="material-icon"><use href="assets/ikon.svg#mi-search"/></svg>
-              <input id="cariObrolan" type="search" placeholder="Cari obrolan atau @akun" autocomplete="off" aria-label="Cari obrolan, atau akun dengan awalan @" role="combobox" aria-controls="cariObrolanAkun" aria-autocomplete="list" aria-expanded="false">
-              <div class="ak-pop" hidden><p class="ak-head">Akun</p><div class="ak-list" id="cariObrolanAkun" role="listbox" aria-label="Akun"></div></div>
+              <input id="cariObrolan" type="search" enterkeyhint="search" placeholder="Cari acara, orang, atau obrolan" autocomplete="off" maxlength="80" aria-label="Cari acara, orang, atau obrolan" role="combobox" aria-controls="cariObrolanHasil" aria-autocomplete="list" aria-expanded="false">
+              <button class="cr-hapus" type="button" aria-label="Hapus pencarian" hidden><svg class="material-icon"><use href="assets/ikon.svg#mi-close"/></svg></button>
+              <div class="cr-hasil" id="cariObrolanHasil" role="listbox" aria-label="Hasil pencarian" hidden></div>
             </form>
           </header>
           <div class="feed-tabs" role="tablist" aria-label="Urutan obrolan">
@@ -126,6 +130,7 @@
             <button class="feed-tab" role="tab" aria-selected="false" data-feed-tab="following">Mengikuti</button>
           </div>
           <div class="ob-saring" id="obrolanSaring" hidden><span>Membahas <strong></strong></span><button type="button" aria-label="Tampilkan semua obrolan"><svg class="material-icon"><use href="assets/ikon.svg#mi-close"/></svg></button></div>
+          <div class="ob-saring" id="obrolanCari" hidden><span>Hasil untuk <strong></strong></span><button type="button" aria-label="Hapus pencarian"><svg class="material-icon"><use href="assets/ikon.svg#mi-close"/></svg></button></div>
           <button class="composer" onclick="window.EventArt.openPostModal()" aria-label="Buat postingan">
             <span class="avatar a4" data-user-initials></span><span class="composer-open">Tanya atau ceritakan soal acara</span>
             <span class="composer-add" aria-hidden="true"><svg class="material-icon"><use href="assets/ikon.svg#mi-add"/></svg></span>
@@ -193,7 +198,6 @@
     <button data-nav="profile" onclick="window.EventArt.navigate('profile')"><svg class="material-icon"><use href="assets/ikon.svg#mi-person"/></svg><span>Profil</span></button>
   </nav>
 
-  <div class="modal-backdrop" id="eventModal"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="eventTitle"><div id="eventModalContent"></div></div></div>
   <div class="modal-backdrop" id="registerModal"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="registerTitle"><div class="modal-head"><h3 id="registerTitle">Pendaftaran kegiatan</h3><button class="modal-close" onclick="window.EventArt.closeModal('registerModal')" aria-label="Tutup"><svg class="material-icon"><use href="assets/ikon.svg#mi-close"/></svg></button></div><div class="modal-body" id="registerContent"></div></div></div>
   <div class="modal-backdrop" id="postModal"><div class="modal sheet" role="dialog" aria-modal="true" aria-labelledby="postTitle">
     <div class="sheet-head"><button class="sheet-text-btn" type="button" onclick="window.EventArt.closeModal('postModal')">Batal</button><h3 id="postTitle">Postingan baru</h3><span class="sheet-head-end"></span></div>
