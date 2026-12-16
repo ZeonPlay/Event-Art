@@ -6,7 +6,7 @@
 
 ![Halaman Acara: spanduk acara terdekat, saringan kategori, dan kartu acara](docs/tangkapan-layar/acara.png)
 
-EventArt adalah aplikasi web untuk acara kreatif di Indonesia: musik, seni, pop culture, komunitas, dan pasar kreatif. Dibuat untuk mata kuliah Rekayasa Perangkat Lunak oleh Kelompok 17.
+EventArt adalah aplikasi web untuk acara kreatif di Indonesia: musik, seni, pop culture, komunitas, dan pasar kreatif. Dibuat untuk tugas mata kuliah Sistem Basis Data, Universitas Lampung.
 
 **Masalah yang diselesaikan:** promosi acara, formulir lomba, bukti bayar, dan daftar hadir biasanya tersebar di media sosial, Google Form, dan catatan manual. Keaslian penyelenggaranya pun sulit dipastikan. EventArt menyatukan semuanya, dan penyelenggara harus diverifikasi admin dulu.
 
@@ -158,7 +158,7 @@ uploads/            berkas unggahan (dibuat otomatis, tidak masuk git)
 
 ## Pembuat
 
-Kelompok 17, Rekayasa Perangkat Lunak, Universitas Lampung:
+Program Studi Sistem Informasi, Universitas Lampung:
 
 - Muhammad Ibnu Pratama Putra
 - Muhammad Naufal Rofiqurrohim

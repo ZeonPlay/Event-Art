@@ -30,7 +30,7 @@ Catatan apa saja yang sudah dikerjakan, dari yang terbaru. Tambahkan bagian baru
 
 ### Acara jadi halaman utama
 
-Dari catatan dosen RPL: sidebar kanan terlalu ramai, dan tujuan utama EventArt adalah acaranya, bukan media sosialnya.
+Dari catatan dosen: sidebar kanan terlalu ramai, dan tujuan utama EventArt adalah acaranya, bukan media sosialnya.
 
 - Sidebar kanan dihapus. Kolom cari pindah ke atas halaman Acara dan Obrolan; Tentang, Panduan, dan Privasi ada di Pengaturan.
 - Halaman utama (`/`) sekarang **Acara**, bekas Jelajahi: acara terdekat di atas, lalu kategori dan kartu acara. Tautan lama `/explore` tetap jalan.

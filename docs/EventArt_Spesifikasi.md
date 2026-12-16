@@ -1,6 +1,6 @@
-# EventArt: Spesifikasi Produk (Kelompok 17)
+# EventArt: Spesifikasi Produk
 
-Versi dokumen: 1 Desember 2026. Proyek tugas Rekayasa Perangkat Lunak.
+Versi dokumen: 1 Desember 2026. Proyek tugas mata kuliah Sistem Basis Data.
 
 ## 0. Cara membaca (juga untuk sesi chat baru)
 
