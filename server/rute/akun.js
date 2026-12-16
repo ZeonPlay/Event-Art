@@ -5,6 +5,7 @@ import { galat, galatIsian, teks, idDari } from '../galat.js';
 import { hashSandi, cocokSandi, cocokSandiAkun, cekSandiBaru, buatSesi, hapusSesi, wajibLogin, ambilJatah, kembalikanJatah } from '../auth.js';
 import { denganBerkas, hapusBerkas, urlBerkas } from '../berkas.js';
 import { polaCari } from '../kueri.js';
+import { googleAktif } from './google.js';
 
 const r = Router();
 
@@ -14,7 +15,8 @@ const POLA_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export function dataSaya(p) {
   return p && {
     id: p.id, nama: p.nama, username: p.username, email: p.email, bio: p.bio, foto: urlBerkas(p.foto_path),
-    peran: p.peran, aktif: p.aktif, wajib_ganti_sandi: p.wajib_ganti_sandi
+    peran: p.peran, aktif: p.aktif, wajib_ganti_sandi: p.wajib_ganti_sandi,
+    google: p.google, punya_sandi: p.punya_sandi
   };
 }
 
@@ -38,7 +40,7 @@ function galatDuplikat(error) {
 /* ---------- Autentikasi ---------- */
 
 r.get('/auth/saya', (req, res) => {
-  res.json({ pengguna: dataSaya(req.pengguna) });
+  res.json({ pengguna: dataSaya(req.pengguna), google: googleAktif });
 });
 
 r.post('/auth/daftar', async (req, res) => {
@@ -112,7 +114,8 @@ r.post('/auth/ganti-sandi', wajibLogin, async (req, res) => {
   const kunci = 'sandi:' + req.pengguna.id;
   ambilJatah(kunci, 10, 15);
   const p = await satu('SELECT kata_sandi_hash FROM pengguna WHERE id = ?', [req.pengguna.id]);
-  if (!(await cocokSandi(String(req.body.sandi_lama || ''), p.kata_sandi_hash))) {
+  // Akun yang dibuat lewat Google belum punya kata sandi: langsung membuat yang pertama.
+  if (p.kata_sandi_hash && !(await cocokSandi(String(req.body.sandi_lama || ''), p.kata_sandi_hash))) {
     throw galatIsian(400, { sandi_lama: 'Kata sandi saat ini salah' });
   }
   kembalikanJatah(kunci);

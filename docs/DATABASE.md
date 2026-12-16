@@ -106,7 +106,8 @@ PK = kunci primer, FK = kunci asing, UQ = unik.
 | `id` PK | |
 | `nama`, `username` UQ, `email` UQ, `bio` | Data profil. Username dicek dengan pola `^[a-z0-9._]{3,24}$`. |
 | `foto_path` | Path foto profil di folder unggahan (`publik/avatar/...`), diisi lewat Edit profil. NULL berarti avatar memakai inisial nama. Warna sampul profil diambil dari warna dominan foto ini di browser, jadi tidak perlu kolom warna. |
-| `kata_sandi_hash` | Hasil hash scrypt, bukan kata sandi asli. |
+| `kata_sandi_hash` | Hasil hash scrypt, bukan kata sandi asli. NULL = akun dibuat lewat Google dan belum membuat kata sandi. |
+| `google_id` UQ | Id akun dari Google (`sub`), untuk Masuk dengan Google. Dipakai sebagai pengenal karena email Google bisa berubah. NULL = belum disambungkan. Salah satu dari `kata_sandi_hash` dan `google_id` wajib terisi (CHECK). |
 | `peran` | `pengguna`, `penyelenggara`, `admin`, `super_admin` (empat peran yang sama dengan tombol peran di dummy). Satu akun hanya punya satu peran, jadi cukup satu kolom dan tidak perlu tabel peran. |
 | `aktif` | FALSE = dinonaktifkan admin. |
 | `wajib_ganti_sandi` | TRUE selama akun memakai kata sandi sementara: Super Admin pertama (skrip `super-admin`) atau pengguna yang sandinya direset (skrip `reset-sandi`). Kembali FALSE setelah pengguna mengganti sandi. |

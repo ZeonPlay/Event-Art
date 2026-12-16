@@ -11,6 +11,7 @@ import { FOLDER_UNGGAHAN } from './berkas.js';
 import { pratinjauPostingan, pratinjauProfil, tagPratinjau } from './pratinjau.js';
 import { idPostingan, usernameProfil } from '../public/src/core/alamat.js';
 import ruteAkun from './rute/akun.js';
+import ruteGoogle from './rute/google.js';
 import rutePostingan from './rute/postingan.js';
 import ruteAcara from './rute/acara.js';
 import rutePendaftaran from './rute/pendaftaran.js';
@@ -163,7 +164,7 @@ api.use((req, res, next) => {
   if (baca !== jsonKecil && !req.pengguna) throw galat(401, 'Silakan masuk terlebih dahulu', 'BELUM_MASUK');
   baca(req, res, next);
 });
-api.use(ruteAkun, rutePostingan, ruteAcara, rutePendaftaran, ruteAdmin, ruteBerkas);
+api.use(ruteAkun, ruteGoogle, rutePostingan, ruteAcara, rutePendaftaran, ruteAdmin, ruteBerkas);
 api.use(() => { throw galat(404, 'Alamat API tidak ditemukan'); });
 
 app.use('/api', api);

@@ -18,8 +18,9 @@ export const sesi = {
 };
 
 export async function muatSesi() {
-  const { pengguna } = await api('/auth/saya');
+  const { pengguna, google } = await api('/auth/saya');
   sesi.pengguna = pengguna;
+  sesi.google = google;   // tombol Google hanya tampil kalau servernya sudah disetel
   return pengguna;
 }
 

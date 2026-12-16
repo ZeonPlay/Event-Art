@@ -14,6 +14,7 @@ import { navigate, handleRoute, kerangkaHalaman, kembali, syncWarnaBrowser } fro
 import { usernameProfil } from './core/alamat.js';
 import { formatAcaraPendek } from './core/waktu.js';
 import { openAuth, requireLogin, handleSessionError } from './features/auth.js';
+import { pesanGoogle } from './features/google.js';
 import { pasangTutorial } from './features/tutorial.js';
 
 // Jembatan untuk atribut onclick di HTML dan template: hanya fungsi yang benar-benar dipanggil dari sana.
@@ -316,6 +317,7 @@ async function initialise() {
   if (sesi.pengguna?.wajib_ganti_sandi) handleSessionError({ kode: 'GANTI_SANDI' });
   syncFeedTabs();
   handleRoute();
+  pesanGoogle(openAuth);
   await Promise.all([loadEvents(), renderPosts()]);
   pasangTutorial();
 }

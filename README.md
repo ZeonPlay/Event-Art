@@ -114,6 +114,16 @@ Setelah situs online di domain sendiri:
 2. Google Analytics: buat properti GA4 di analytics.google.com, salin Measurement ID (`G-…`) ke `GA_ID` di `.env`, lalu jalankan ulang server. Halaman admin tidak ikut dilacak.
 3. Supaya muncul di Google: buka search.google.com/search-console, tambahkan domain, verifikasi, lalu kirim alamat `https://domainmu/sitemap.xml` di menu Sitemaps.
 
+## Masuk dengan Google
+
+1. Buka console.cloud.google.com, buat proyek, lalu isi **Google Auth Platform** (nama aplikasi EventArt, jenis pengguna External).
+2. Di **Clients**, buat client berjenis **Web application**. Di **Authorized redirect URIs**, isi:
+   - `https://eventart.my.id/api/auth/google/kembali`
+   - `http://localhost:3000/api/auth/google/kembali` (untuk mencoba di laptop, dengan `SITE_URL` kosong)
+3. Salin Client ID dan Client secret ke `GOOGLE_CLIENT_ID` dan `GOOGLE_CLIENT_SECRET` di `.env`. Jangan dimasukkan ke git.
+4. Di **Audience**, tekan **Publish app**, supaya semua orang bisa masuk dan bukan hanya akun penguji.
+5. Jalankan `npm install`, `npm run db:perbarui`, lalu nyalakan ulang server.
+
 ## Online-kan dari laptop (gratis)
 
 Alamat situs: **https://eventart.my.id**, disambungkan ke laptop lewat Cloudflare Tunnel bernama `eventart`. Persiapan sekali per laptop ada di awal `scripts/online.sh`.

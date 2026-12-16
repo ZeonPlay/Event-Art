@@ -35,7 +35,8 @@ CREATE TABLE pengguna (
   nama              VARCHAR(60)  NOT NULL,
   username          VARCHAR(24)  NOT NULL,
   email             VARCHAR(120) NOT NULL,
-  kata_sandi_hash   VARCHAR(255) NOT NULL,
+  kata_sandi_hash   VARCHAR(255) NULL,      -- NULL = akun dibuat lewat Google dan belum punya kata sandi
+  google_id         VARCHAR(255) CHARACTER SET ascii COLLATE ascii_bin NULL,   -- id tetap dari Google (sub); NULL = belum disambungkan
   bio               VARCHAR(160) NULL,
   foto_path         VARCHAR(255) NULL,      -- foto profil; NULL = avatar inisial
   peran             ENUM('pengguna','penyelenggara','admin','super_admin') NOT NULL DEFAULT 'pengguna',
@@ -44,6 +45,8 @@ CREATE TABLE pengguna (
   dibuat_pada       DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT uq_pengguna_username UNIQUE (username),
   CONSTRAINT uq_pengguna_email    UNIQUE (email),
+  CONSTRAINT uq_pengguna_google   UNIQUE (google_id),
+  CONSTRAINT ck_pengguna_masuk    CHECK (kata_sandi_hash IS NOT NULL OR google_id IS NOT NULL),
   CONSTRAINT ck_pengguna_username CHECK (username REGEXP '^[a-z0-9._]{3,24}$')
 ) ENGINE=InnoDB;
 

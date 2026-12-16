@@ -11,7 +11,7 @@ export { hashSandi, cocokSandi, cocokSandiAkun, cekSandiBaru } from './sandi.js'
 
 const hashToken = token => createHash('sha256').update(token).digest('hex');
 
-function bacaCookie(header = '') {
+export function bacaCookie(header = '') {
   const hasil = {};
   for (const bagian of header.split(';')) {
     const i = bagian.indexOf('=');
@@ -51,14 +51,14 @@ export async function muatPengguna(req, res, next) {
   const token = bacaCookie(req.headers.cookie)[NAMA_COOKIE];
   if (token) {
     req.pengguna = await satu(
-      `SELECT p.id, p.nama, p.username, p.email, p.bio, p.foto_path, p.peran, p.aktif, p.wajib_ganti_sandi
+      `SELECT p.id, p.nama, p.username, p.email, p.bio, p.foto_path, p.peran, p.aktif, p.wajib_ganti_sandi,
+              p.google_id IS NOT NULL AS google, p.kata_sandi_hash IS NOT NULL AS punya_sandi
          FROM sesi s JOIN pengguna p ON p.id = s.pengguna_id
         WHERE s.token_hash = ? AND s.kedaluwarsa_pada > UTC_TIMESTAMP()`,
       [hashToken(token)]
     );
     if (req.pengguna) {
-      req.pengguna.aktif = !!req.pengguna.aktif;
-      req.pengguna.wajib_ganti_sandi = !!req.pengguna.wajib_ganti_sandi;
+      for (const kolom of ['aktif', 'wajib_ganti_sandi', 'google', 'punya_sandi']) req.pengguna[kolom] = !!req.pengguna[kolom];
     }
   }
   next();

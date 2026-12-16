@@ -1,22 +1,32 @@
 /** Halaman Pengaturan (/settings) dan daftar akun yang diblokir (/blokir). */
 import { api, hapus } from '../core/api.js';
 import { sesi, adalahAdmin } from '../core/store.js';
-import { escapeHtml, icon, createElement, toast, isiAvatar } from '../core/dom.js';
+import { escapeHtml, icon, createElement, toast, confirmDialog, isiAvatar } from '../core/dom.js';
 import { kerangka, gagalMuat } from '../core/kerangka.js';
 import { openProfileEdit } from './profile.js';
 import { logout, openGantiSandi, requireLogin } from './auth.js';
+import { sambungkanGoogle } from './google.js';
 import { aturTema, kepalaHalaman } from './navigation.js';
 import { mulaiTutorial } from './tutorial.js';
 
 const panah = icon('chevron', 'material-icon st-panah');
 const ikon = nama => icon(nama, 'material-icon st-ikon');
 const tautan = (halaman, gambar, label, isi = '') => `<li><a class="st-row" href="/${halaman}" data-buka="${halaman}">${ikon(gambar)}<span class="st-label">${label}</span>${isi}${panah}</a></li>`;
-const aksi = (nama, gambar, label) => `<li><button class="st-row" type="button" data-aksi="${nama}">${ikon(gambar)}<span class="st-label">${label}</span>${panah}</button></li>`;
+const aksi = (nama, gambar, label, nilai = '') => `<li><button class="st-row" type="button" data-aksi="${nama}">${ikon(gambar)}<span class="st-label">${label}</span>${nilai && `<span class="st-nilai">${nilai}</span>`}${panah}</button></li>`;
 const grup = (judul, isi) => `<section class="st-grup" aria-label="${judul}"><h2>${judul}</h2><ul>${isi}</ul></section>`;
 
 const AKSI = {
   edit: openProfileEdit,
   sandi: () => openGantiSandi(false),
+  google: async () => {
+    if (!sesi.pengguna.google) return sambungkanGoogle();
+    if (!sesi.pengguna.punya_sandi) return toast('Buat kata sandi dulu, supaya kamu tetap bisa masuk');
+    if (!await confirmDialog({ title: 'Putuskan Google', message: 'Setelah ini kamu masuk dengan email dan kata sandi.', confirmLabel: 'Putuskan' })) return;
+    try { await hapus('/auth/google'); } catch (error) { return toast(error.message); }
+    sesi.pengguna.google = false;
+    renderPengaturan();
+    toast('Google diputuskan');
+  },
   verifikasi: () => window.EventArt.openVerification(),
   tutorial: () => mulaiTutorial('umum'),
   tutorialAcaraku: () => mulaiTutorial('penyelenggara'),
@@ -24,13 +34,17 @@ const AKSI = {
   keluar: logout
 };
 
+// Kata sandi pertama baru dibuat: labelnya ikut berubah.
+document.addEventListener('eventart:akun', () => renderPengaturan());
+
 export function renderPengaturan() {
   const root = document.querySelector('[data-view-panel="settings"]');
   const p = sesi.pengguna;
   const tema = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
   const pilihan = (nilai, label) => `<label><input class="visually-hidden" type="radio" name="tema" value="${nilai}" ${tema === nilai ? 'checked' : ''}><span>${label}</span></label>`;
   root.innerHTML = kepalaHalaman('Pengaturan', 'profile')
-    + (p ? grup('Akun', aksi('edit', 'edit', 'Edit profil') + aksi('sandi', 'lock', 'Ganti kata sandi')
+    + (p ? grup('Akun', aksi('edit', 'edit', 'Edit profil') + aksi('sandi', 'lock', p.punya_sandi ? 'Ganti kata sandi' : 'Buat kata sandi')
+        + (sesi.google ? aksi('google', 'person', 'Masuk dengan Google', p.google ? 'Tersambung' : 'Sambungkan') : '')
         + tautan('blokir', 'block', 'Akun yang diblokir', '<span class="st-nilai" id="stBlokir"></span>')
         + (p.peran === 'pengguna' ? aksi('verifikasi', 'check-circle', 'Jadi penyelenggara') : '')) : '')
     + grup('Tampilan', `<li class="st-row">${ikon('moon')}<span class="st-label" id="stTema">Tema</span><div class="st-pilih" role="radiogroup" aria-labelledby="stTema">${pilihan('dark', 'Gelap')}${pilihan('light', 'Terang')}</div></li>`)

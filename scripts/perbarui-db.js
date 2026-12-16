@@ -29,6 +29,17 @@ try {
     berubah = true;
   }
 
+  // 16 Desember 2026: masuk dengan Google.
+  if (!(await conn.query("SHOW COLUMNS FROM pengguna LIKE 'google_id'")).length) {
+    await conn.query(`ALTER TABLE pengguna
+      MODIFY kata_sandi_hash VARCHAR(255) NULL,
+      ADD COLUMN google_id VARCHAR(255) CHARACTER SET ascii COLLATE ascii_bin NULL AFTER kata_sandi_hash,
+      ADD CONSTRAINT uq_pengguna_google UNIQUE (google_id),
+      ADD CONSTRAINT ck_pengguna_masuk CHECK (kata_sandi_hash IS NOT NULL OR google_id IS NOT NULL)`);
+    console.log('✓ pengguna sekarang punya kolom google_id.');
+    berubah = true;
+  }
+
   console.log(berubah ? 'Database sudah diperbarui. Nyalakan ulang servernya.' : '✓ Database sudah sesuai, tidak ada yang diubah.');
 } finally {
   await conn.end();

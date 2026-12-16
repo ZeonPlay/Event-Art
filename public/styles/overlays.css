@@ -49,6 +49,11 @@
 .is-auth .modal-body { padding: 4px 24px 24px; }
 .auth-pesan { margin: 0; color: var(--muted); font-size: 14px; }
 .is-auth form { margin-top: 16px; }
+.auth-google { min-height: 44px; margin-top: 16px; display: flex; align-items: center; justify-content: center; gap: 12px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); font-size: 15px; font-weight: 500; text-decoration: none; }
+.auth-google:hover { background: var(--surface-soft); }
+.auth-atau { margin: 16px 0 0; display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 13px; }
+.auth-atau::before, .auth-atau::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.auth-atau + form { margin-top: 8px; }
 .field[data-kolom] { gap: 4px; margin-bottom: 8px; }
 .field-isi { position: relative; }
 .field-isi input { height: 44px; font-size: 16px; }

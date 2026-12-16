@@ -1,6 +1,7 @@
 /** Masuk, daftar akun, ganti kata sandi, dan keluar. */
 import { kirim } from '../core/api.js';
 import { sesi } from '../core/store.js';
+import { tombolGoogle } from './google.js';
 import { escapeHtml, icon, toast } from '../core/dom.js';
 
 function modal(id, title, bodyHtml, { closable = true } = {}) {
@@ -118,7 +119,7 @@ const FORM = {
 
 export function openAuth(mode = 'masuk', pesan = '') {
   const { judul, alamat, aturan, isi } = FORM[mode] || FORM.masuk;
-  const box = modal('authModal', judul, `${pesan ? `<p class="auth-pesan">${escapeHtml(pesan)}</p>` : ''}<form>${isi}</form>`);
+  const box = modal('authModal', judul, `${pesan ? `<p class="auth-pesan">${escapeHtml(pesan)}</p>` : ''}${tombolGoogle()}<form>${isi}</form>`);
   box.querySelector('.modal').classList.add('is-auth');
   box.querySelector('.modal-head').insertAdjacentHTML('afterbegin', '<img src="/assets/logo.svg" alt="" width="32" height="32">');
   box.querySelector('[data-switch]').addEventListener('click', event => openAuth(event.target.dataset.switch));
@@ -127,9 +128,10 @@ export function openAuth(mode = 'masuk', pesan = '') {
 }
 
 export function openGantiSandi(wajibGanti = false) {
-  const box = modal('passwordModal', wajibGanti ? 'Ganti kata sandi sementara' : 'Ganti kata sandi', `<form>
+  const punya = sesi.pengguna?.punya_sandi !== false;   // akun dari Google belum tentu punya
+  const box = modal('passwordModal', wajibGanti ? 'Ganti kata sandi sementara' : punya ? 'Ganti kata sandi' : 'Buat kata sandi', `<form>
     ${wajibGanti ? '<div class="notice">Akun ini memakai kata sandi sementara. Ganti dulu sebelum melanjutkan.</div>' : ''}
-    ${kolom('sandi_lama', 'Kata sandi saat ini', 'type="password" autocomplete="current-password"')}
+    ${punya ? kolom('sandi_lama', 'Kata sandi saat ini', 'type="password" autocomplete="current-password"') : ''}
     ${kolom('sandi_baru', 'Kata sandi baru', 'type="password" maxlength="200" autocomplete="new-password"', 'Minimal 8 karakter')}
     ${kolom('ulang', 'Ulangi kata sandi baru', 'type="password" maxlength="200" autocomplete="new-password"')}
     ${SALAH_UMUM}<div class="form-actions">${wajibGanti ? '<button class="button-secondary" type="button" data-logout>Keluar</button>' : ''}<button class="button-primary" type="submit">Simpan</button></div>
@@ -137,11 +139,13 @@ export function openGantiSandi(wajibGanti = false) {
   box.querySelector('[data-logout]')?.addEventListener('click', logout);
   const form = box.querySelector('form');
   const ulang = nilai => !nilai ? 'Ketik sekali lagi kata sandi barunya' : nilai !== form.elements.sandi_baru.value ? 'Belum sama dengan kata sandi baru' : '';
-  pasangFormulir(form, { ...pilihAturan('sandi_lama', 'sandi_baru'), ulang }, async ({ sandi_lama, sandi_baru }) => {
+  pasangFormulir(form, { ...pilihAturan(...(punya ? ['sandi_lama'] : []), 'sandi_baru'), ulang }, async ({ sandi_lama, sandi_baru }) => {
     await kirim('/auth/ganti-sandi', { sandi_lama, sandi_baru });
-    toast('Kata sandi diganti');
-    if (wajibGanti) location.reload();
-    else box.remove();
+    toast(punya ? 'Kata sandi diganti' : 'Kata sandi dibuat');
+    if (wajibGanti) return location.reload();
+    sesi.pengguna.punya_sandi = true;
+    box.remove();
+    document.dispatchEvent(new CustomEvent('eventart:akun'));
   });
   box.querySelector('input').focus();
 }
