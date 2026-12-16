@@ -43,13 +43,15 @@
 @supports (color: oklch(from red l c h)) { .sp { background: oklch(from var(--st) .36 min(c, .13) h); } }
 .is-banyak .sp { flex-basis: calc(100% - 96px); }
 .sp .xp-cover { height: 100%; aspect-ratio: auto; border-radius: 0; }
-.sp-isi { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 4px; padding: 24px 32px 24px 40px; }
+.sp-isi { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 32px 32px 32px 40px; }
+.sp-isi > * { flex: none; }
 .sp-kapan { font-size: 16px; font-weight: 500; }
 .sp-judul { margin: 4px 0 12px; padding-bottom: 4px; font-size: 40px; font-weight: 600; line-height: 1.1; letter-spacing: -.02em; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .sp-baris { max-width: 100%; display: flex; align-items: flex-start; gap: 8px; font-size: 15px; line-height: 24px; }
 .sp-baris .small-icon { width: 18px; height: 18px; margin-top: 3px; flex: none; }
 .sp-baris > span { min-width: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.sp-tombol { margin-top: 16px; padding: 0 20px; border-radius: 8px; background: #fff; color: #0f1114; font-size: 15px; font-weight: 600; line-height: 44px; }
+/* Tombol selalu di dasar spanduk, supaya tidak naik turun mengikuti panjang judul. */
+.sp-tombol { margin-top: auto; white-space: nowrap; padding: 0 20px; border-radius: 8px; background: #fff; color: #0f1114; font-size: 15px; font-weight: 600; line-height: 44px; }
 .sp:hover .sp-tombol { background: #e9ebef; }
 .sp:focus-visible { outline: 3px solid var(--brand); outline-offset: -3px; }
 /* Panah di kiri dan kanan spanduk, di tengah tingginya */
@@ -126,9 +128,9 @@
   .sp-kapan { font-size: 13px; }
   .sp-judul { margin: 0 0 6px; padding-bottom: 2px; font-size: 20px; line-height: 1.15; letter-spacing: -.01em; -webkit-line-clamp: 3; }
   .sp-baris { gap: 6px; font-size: 13px; line-height: 20px; }
-  .sp-baris > span { -webkit-line-clamp: 2; }
+  .sp-baris > span { -webkit-line-clamp: 1; }
   .sp-baris .small-icon { width: 15px; height: 15px; margin-top: 2px; }
-  .sp-tombol { margin-top: 10px; padding: 0 14px; font-size: 13px; line-height: 36px; }
+  .sp-tombol { padding: 0 14px; font-size: 13px; line-height: 36px; }
   .sp-panah { display: none; }   /* di HP cukup digeser dengan jari */
   .xp-kepala { margin: 20px 16px 8px; }
   .xp-kepala h2 { font-size: 18px; }
