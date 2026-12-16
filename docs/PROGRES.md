@@ -45,6 +45,7 @@ Dari catatan dosen RPL: sidebar kanan terlalu ramai, dan tujuan utama EventArt a
 
 ### Tutorial dan Area admin
 
+- Tombol Auto di dialog maskot: tutorialnya jalan sendiri, maskot yang melanjutkan dan menekan tombolnya setelah kalimatnya sempat dibaca. Berhenti di langkah terakhir dan selama tabnya tidak dilihat.
 - Laporan di Area admin: postingan atau acara yang keliru disembunyikan bisa dikembalikan lewat tombol **Tampilkan lagi** di laporannya. Wajib beralasan dan tercatat di Log moderasi; foto dan posternya ikut bisa dibuka lagi.
 - Kolom `log_moderasi.tindakan` bertambah nilai `postingan_ditampilkan`. Database yang sudah berisi data cukup menjalankan `npm run db:perbarui` (tidak menghapus apa pun), lalu server dinyalakan ulang.
 - Musik latar tutorial (`public/src/features/musik.js`), disusun dan direkam oleh browser sendiri. Ikut mati lewat ikon speaker, dan berhenti saat pindah tab.

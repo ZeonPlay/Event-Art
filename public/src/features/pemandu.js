@@ -1,6 +1,7 @@
 /**
  * Mesin tutorial yang dipandu maskot, seperti tutorial awal game: layar digelapkan, hanya bagian yang dibahas
  * yang tetap terang, dan di langkah "tekan" hanya tombol yang ditunjuk yang bisa ditekan.
+ * Tombol Auto menjalankannya sendiri: setelah kalimatnya sempat dibaca, maskot yang melanjutkan dan menekan tombolnya.
  * Isi tutorialnya di tutorial.js (situs utama) dan tutorial-admin.js (Area admin).
  */
 import { createElement, escapeHtml, skalaLayar, tutupModalHalaman } from '../core/dom.js';
@@ -49,6 +50,7 @@ function buatPanggung() {
     <div class="tur-lubang"><button class="tur-tekan" type="button" hidden></button></div>
     <section class="tur-dialog">
       <b class="tur-nama">EventArt</b>
+      <button class="tur-auto" type="button" aria-pressed="false" title="Jalan sendiri tanpa ditekan"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="tur-auto-mulai" d="M8 5.5v13l10.5-6.5z"/><path class="tur-auto-jeda" d="M8 6v12M16 6v12"/></svg>Auto</button>
       <button class="tur-suara" type="button" aria-label="Suara" title="Suara"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5z"/><path class="tur-suara-nyala" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/><path class="tur-suara-mati" d="M16 9.5l5 5m0-5l-5 5"/></svg></button>
       <button class="tur-lewati" type="button">Lewati</button>
       <p class="tur-teks" aria-hidden="true"><span></span><span class="tur-sisa"></span></p>
@@ -301,6 +303,9 @@ function buatPanggung() {
 /* ---------- Jalannya tutorial ---------- */
 let berjalan = false;
 
+/** Mode Auto: jeda (ms) setelah kalimatnya selesai ditulis, supaya sempat dibaca. Maskot yang sudah selesai mengisi contoh cukup sebentar. */
+const jedaBaca = l => l.aksi ? 1400 : (l.tekan ? 900 : 1200) + l.teks.length * (kurangGerak() ? 45 : 20);
+
 const OMELAN = [
   ['kaget', 'Eh, bukan yang itu! Tekan yang aku tunjuk, ya.'],
   ['bingung', 'Hmm, yang menyala itu, lho. Coba tekan yang terang.'],
@@ -320,7 +325,15 @@ export async function jalankanTutorial(nama, susun, { siapkan, bereskan, ulang =
   // Penutupan modal membuang entri riwayatnya sesudah ini; tunggu dulu sebelum pindah halaman.
   await jeda(60);
   const p = buatPanggung();
-  let berhenti = false, jawab = null, setelahTutup = null;
+  let berhenti = false, jawab = null, setelahTutup = null, auto = false;
+
+  const tombolAuto = p.el.querySelector('.tur-auto');
+  tombolAuto.addEventListener('click', event => {
+    event.stopPropagation();   // bukan ketukan untuk lanjut
+    auto = !auto;
+    tombolAuto.setAttribute('aria-pressed', String(auto));
+    bunyi('lanjut');
+  });
 
   const lewati = () => { if (berhenti) return; berhenti = true; jawab?.('lewati'); };
   p.el.querySelector('.tur-lewati').addEventListener('click', event => { event.stopPropagation(); lewati(); });
@@ -349,7 +362,7 @@ export async function jalankanTutorial(nama, susun, { siapkan, bereskan, ulang =
     const sasaran = l.sasaran ? await tunggu(l.sasaran, l.tunggu ?? 1200) : null;
     if (berhenti || (l.sasaran && !sasaran)) return;
     const rasa = l.emosi || (l.sasaran ? 'tunjuk' : 'senang');
-    let elemen = sasaran, salah = 0, redaOmelan, masih = true, pulihkan, diamSejak = performance.now();
+    let elemen = sasaran, salah = 0, redaOmelan, masih = true, pulihkan, diamSejak = performance.now(), siapSejak = 0;
 
     p.tombol.innerHTML = l.tekan ? '' : (l.pilihan || [['Lanjut']])
       .map(([label], i, daftar) => `<button type="button" class="${i === daftar.length - 1 ? 'is-utama' : ''}" data-pilih="${i}">${escapeHtml(label)}</button>`).join('');
@@ -428,6 +441,7 @@ export async function jalankanTutorial(nama, susun, { siapkan, bereskan, ulang =
       if (pilih) { setelahTutup = l.pilihan?.[pilih.dataset.pilih]?.[1] || null; bunyi('lanjut'); return jawab('lanjut'); }
       if (l.pilihan) return;
       if (!l.tekan) { bunyi('lanjut'); return jawab('lanjut'); }
+      if (auto) return;   // maskot yang akan menekannya
       const [marah, teks] = OMELAN[Math.min(salah++, OMELAN.length - 1)];
       p.rasa(marah);
       p.tulis(teks);
@@ -441,6 +455,9 @@ export async function jalankanTutorial(nama, susun, { siapkan, bereskan, ulang =
         if (baru) { elemen = baru; p.sorot(baru, !!l.tekan, l.serta); }
       }
       if (l.sasaran && p.hilang()) jawab('hilang');   // mis. jendelanya ditutup dengan tombol Kembali
+      // Auto berhenti di langkah yang punya pilihan, dan menunggu selama tabnya tidak dilihat.
+      if (!auto || document.hidden || sibuk || l.pilihan || p.mengetik()) siapSejak = 0;
+      else if (performance.now() - (siapSejak ||= performance.now()) > jedaBaca(l)) { bunyi(l.tekan ? 'tekan' : 'lanjut'); return jawab(l.tekan ? 'tekan' : 'lanjut'); }
       if (!l.tekan && !l.pilihan && performance.now() - diamSejak > 25000) { diamSejak = Infinity; p.rasa('ngantuk'); }
     }, 120);
 
@@ -481,7 +498,7 @@ export async function jalankanTutorial(nama, susun, { siapkan, bereskan, ulang =
       tutupModalHalaman();
       p.sorot(null);
       p.tombol.innerHTML = '';
-      p.el.querySelector('.tur-lewati').hidden = true;
+      p.el.querySelector('.tur-lewati').hidden = tombolAuto.hidden = true;
       p.dialog(true);
       p.rasa('sapa', false);
       bunyi('pamit');
