@@ -83,6 +83,14 @@ export const EMOSI = {
     pose: t => { const k = sin(t * 11); return { y: -abs(k) * 6, r: k * 6, sx: 1.04, sy: 1.03, lx: 44 + max(0, k) * 8, rx: 156 - max(0, -k) * 8, ly: 112 - max(0, k) * 52, ry: 112 - max(0, -k) * 52, p: 1.25 }; },
     simbol: taruh(62, 44, 'bara', isi(API, ORANYE), { skala: .8 }) + taruh(138, 44, 'bara', isi(API, ORANYE), { skala: .8, tunda: .15 }) + taruh(100, 34, 'bara', isi(API, MERAH) + `<path d="M0-5C3 1 7 3 7 9A7 7 0 0 1-7 9C-7 4-2 2 0-5Z" fill="${KUNING}"/>`, { skala: 1.15, tunda: .3 })
   },
+  /* Menekan sesuatu di arah `arah`: tangannya ditarik dulu, lalu menjulur dan menahan. */
+  tekan: {
+    pose: (t, arah = 0) => {
+      const j = t < .28 ? 52 : 108, dorong = t < .28 ? -8 : 14, tx = 100 + cos(arah) * j, ty = 112 + sin(arah) * j;
+      const badan = { x: cos(arah) * dorong, y: sin(arah) * dorong, r: cos(arah) * dorong, p: 1.2 };
+      return cos(arah) < 0 ? { ...badan, lx: tx, ly: ty, rx: 154, ry: 136 } : { ...badan, rx: tx, ry: ty, lx: 46, ly: 136 };
+    }
+  },
   /* `arah` dalam radian: 0 = kanan, PI/2 = bawah. Tangan terdekat menjulur dan mengetuk-ngetuk ke sana. */
   tunjuk: {
     pose: (t, arah = 0) => {

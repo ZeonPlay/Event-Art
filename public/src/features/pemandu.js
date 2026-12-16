@@ -89,7 +89,7 @@ function buatPanggung() {
   dialog.before(maskot.el);
 
   let sasaran = null, emosi = 'tenang', bingkai = 0, lalu = performance.now(), ketik = 0, hilangSejak = 0;
-  let sorot = null, tertata = '', dialogTampil = false, pasangan = null, pembungkus = [], batas = { atas: 4, bawah: 4 };
+  let sorot = null, tertata = '', dialogTampil = false, melihat = false, pasangan = null, pembungkus = [], batas = { atas: 4, bawah: 4 };
   const layar = () => ({ w: el.clientWidth, h: el.clientHeight });
   const awal = layar();
   maskot.ke(awal.w / 2, awal.h + 160, true);
@@ -131,6 +131,7 @@ function buatPanggung() {
 
   /** Susun dialog dan maskot supaya tidak menutupi sorotan, di ukuran layar mana pun. */
   function tata() {
+    if (melihat) return void maskot.emosi(emosi);   // hasil tekanannya jangan ditutupi maskot yang terbang ke tengah
     const { w, h } = layar();
     let k = kotakSasaran(true);
     const ukuran = k ? jepit(Math.min(w * .42, h * .24), 96, 200) : jepit(Math.min(w * .6, h * .36), 130, 290);
@@ -262,6 +263,10 @@ function buatPanggung() {
     },
     /** Ganti emosi dan susun ulang di frame berikutnya. */
     rasa(baru, bersuara = true) { emosi = baru; tertata = ''; if (bersuara) bunyi(baru); },
+    /** Sorotannya ikut tertekan selama tombolnya ditahan. */
+    pencet(ya) { lubang.classList.toggle('is-pencet', ya); },
+    /** Terangkan layar sebentar untuk memperlihatkan hasil tekanan. */
+    terang(ya) { melihat = ya; tertata = ''; lubang.classList.toggle('is-terang', ya); },
     riak(elemen) {
       const z = skalaLayar(), r = elemen.getBoundingClientRect(), titik = createElement('i', 'tur-riak');
       titik.style.left = `${(r.left + r.width / 2) / z}px`;
@@ -301,6 +306,11 @@ function buatPanggung() {
 }
 
 /* ---------- Jalannya tutorial ---------- */
+/** Jeda di sekitar satu tekanan (ms), supaya kelihatan apa yang ditekan dan apa yang terjadi setelahnya. */
+const AYUN = 340;      // maskot menarik tangannya sebelum menekan
+const TAHAN = 380;     // tombolnya terlihat tertekan, halamannya belum berubah
+const LIHAT = 950;     // layar diterangkan sebelum maskot bicara lagi
+
 let berjalan = false;
 
 /** Mode Auto: jeda (ms) setelah kalimatnya selesai ditulis, supaya sempat dibaca. Maskot yang sudah selesai mengisi contoh cukup sebentar. */
@@ -362,7 +372,7 @@ export async function jalankanTutorial(nama, susun, { siapkan, bereskan, ulang =
     const sasaran = l.sasaran ? await tunggu(l.sasaran, l.tunggu ?? 1200) : null;
     if (berhenti || (l.sasaran && !sasaran)) return;
     const rasa = l.emosi || (l.sasaran ? 'tunjuk' : 'senang');
-    let elemen = sasaran, salah = 0, redaOmelan, masih = true, pulihkan, diamSejak = performance.now(), siapSejak = 0;
+    let elemen = sasaran, salah = 0, redaOmelan, masih = true, pulihkan, olehMaskot = false, diamSejak = performance.now(), siapSejak = 0;
 
     p.tombol.innerHTML = l.tekan ? '' : (l.pilihan || [['Lanjut']])
       .map(([label], i, daftar) => `<button type="button" class="${i === daftar.length - 1 ? 'is-utama' : ''}" data-pilih="${i}">${escapeHtml(label)}</button>`).join('');
@@ -404,9 +414,12 @@ export async function jalankanTutorial(nama, susun, { siapkan, bereskan, ulang =
       async klik(pemilih) {
         if (!cari(pemilih) || berhenti) return;
         if (santai()) { elemen = cari(pemilih); p.sorot(elemen); await bantu.jeda(1100); }
-        if (santai() && !berhenti) { p.riak(cari(pemilih) || elemen); bunyi('tekan'); }
+        if (santai() && !berhenti) { p.rasa('tekan', false); await bantu.jeda(AYUN); }
+        if (santai() && !berhenti) { p.pencet(true); p.riak(cari(pemilih) || elemen); bunyi('tekan'); await bantu.jeda(TAHAN); }
+        p.pencet(false);
         if (!berhenti) cari(pemilih)?.click();
-        await bantu.jeda(800);
+        if (masih) p.rasa(rasa, false);
+        await bantu.jeda(LIHAT);
       },
       /** Pasang berkas contoh ke kolom unggah. */
       async berkas(pemilih, file) {
@@ -420,7 +433,7 @@ export async function jalankanTutorial(nama, susun, { siapkan, bereskan, ulang =
         bunyi('tekan');
         await bantu.jeda(1200);
       },
-      async ketuk(el) { if (!masih || berhenti || !terlihat(el)) return; p.riak(el); bunyi('tekan'); await jeda(160); if (masih && !berhenti) el.click(); }
+      async ketuk(el) { if (!masih || berhenti || !terlihat(el)) return; p.riak(el); bunyi('tekan'); await bantu.jeda(TAHAN); if (masih && !berhenti) el.click(); }
     };
     const jalankanAksi = async () => {
       while (p.mengetik() && masih) await jeda(80);   // kalimatnya dibaca dulu, baru contohnya
@@ -457,7 +470,11 @@ export async function jalankanTutorial(nama, susun, { siapkan, bereskan, ulang =
       if (l.sasaran && p.hilang()) jawab('hilang');   // mis. jendelanya ditutup dengan tombol Kembali
       // Auto berhenti di langkah yang punya pilihan, dan menunggu selama tabnya tidak dilihat.
       if (!auto || document.hidden || sibuk || l.pilihan || p.mengetik()) siapSejak = 0;
-      else if (performance.now() - (siapSejak ||= performance.now()) > jedaBaca(l)) { bunyi(l.tekan ? 'tekan' : 'lanjut'); return jawab(l.tekan ? 'tekan' : 'lanjut'); }
+      else if (performance.now() - (siapSejak ||= performance.now()) > jedaBaca(l)) {
+        if (l.tekan) { olehMaskot = true; return jawab('tekan'); }
+        bunyi('lanjut');
+        return jawab('lanjut');
+      }
       if (!l.tekan && !l.pilihan && performance.now() - diamSejak > 25000) { diamSejak = Infinity; p.rasa('ngantuk'); }
     }, 120);
 
@@ -470,12 +487,21 @@ export async function jalankanTutorial(nama, susun, { siapkan, bereskan, ulang =
     // Aksi yang sudah selesai dipulihkan sebelum langkah berikutnya mencari sasarannya; yang belum, menyusul.
     if (aksi) await Promise.race([aksi.then(() => pulihkan?.()), jeda(0)]);
     if (hasil === 'tekan') {
+      p.rasa('tekan', false);
+      if (olehMaskot) { await jeda(AYUN); bunyi('tekan'); }   // ditekan pengguna: bunyinya sudah di ketukannya
+      p.pencet(true);
       p.riak(elemen);
+      await jeda(TAHAN);
+      p.pencet(false);
+      if (berhenti) return;   // dilewati selagi tombolnya ditahan
+      if (!elemen.isConnected) elemen = l.sasaran?.() || elemen;
       p.sorot(null);
       p.dialog(false);
+      p.terang(true);
       p.rasa('senang', false);
       elemen.click();
-      await jeda(kurangGerak() ? 0 : 420);
+      await jeda(LIHAT);
+      p.terang(false);
     }
   }
 
