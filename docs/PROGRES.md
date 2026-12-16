@@ -2,18 +2,17 @@
 
 Catatan apa saja yang sudah dikerjakan, dari yang terbaru. Tambahkan bagian baru di atas setiap kali ada perubahan besar. Rincian tiap perubahan ada di `git log`.
 
-## Keadaan sekarang (15 Desember 2026)
+## Keadaan sekarang (17 Desember 2026)
 
 - Situs: https://eventart.my.id, jalan dari laptop lewat Cloudflare Tunnel.
-- Cara menyalakan masih manual: `npm start` dan `npm run online` di dua terminal.
+- Server dan sambungannya menyala sendiri saat laptop dihidupkan (`npm run pasang`).
 - Database: MariaDB di laptop yang sama. Backup manual dengan `npm run backup`.
 
 ## Belum dikerjakan
 
 - [ ] Isi kontak resmi di halaman Kebijakan privasi (`KONTAK` di `public/src/features/info.js`).
 - [ ] Nyalakan "Add visitor location headers" di Cloudflare (Rules, Settings, Managed Transforms), supaya lokasi pengunjung terbaca.
-- [ ] Pasang Cloudflare Worker, supaya pengunjung baru juga melihat halaman "sedang istirahat" (langkahnya di README).
-- [ ] Server dan tunnel menyala otomatis saat laptop dihidupkan.
+- [ ] Pasang Cloudflare Worker, supaya pengunjung baru juga melihat halaman "sedang istirahat" (langkahnya di OPERASIONAL.md).
 - [ ] Coba di HP sungguhan: scan QR dengan kamera, unggah foto dari Safari/iPhone.
 - [ ] Versi berikutnya: verifikasi email, lupa kata sandi lewat email, pembayaran otomatis.
 

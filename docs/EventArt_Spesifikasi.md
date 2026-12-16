@@ -33,7 +33,7 @@ EventArt adalah media sosial untuk acara: orang menemukan, membuat, dan mendafta
 | Pengguna | Akun biasa |
 | Penyelenggara | Pengguna yang sudah diverifikasi (bertanda centang). Akunnya sama |
 | Admin | Pengelola EventArt yang ditambahkan Super Admin |
-| Super Admin | Zeon, developer (zeonplaychannel@gmail.com) |
+| Super Admin | Zeon, developer |
 | Pengunjung | Orang yang datang melihat-lihat ke acara |
 | Peserta | Orang yang mendaftar pada acara |
 | Tenant | Penjual yang mendaftar stan, termasuk circle/kreator |

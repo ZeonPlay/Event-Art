@@ -2,7 +2,7 @@
  * Buat cloudflare/worker.js dari halaman "situs sedang mati" (server/galat.html).
  *   npm run worker
  * Worker ini berjalan di Cloudflare, jadi pengunjung baru pun melihat halaman kita saat laptop mati.
- * Jalankan lagi (lalu pasang ulang, lihat README) setiap kali server/galat.html diubah.
+ * Jalankan lagi (lalu pasang ulang, lihat docs/OPERASIONAL.md) setiap kali server/galat.html diubah.
  */
 import { writeFile } from 'node:fs/promises';
 import { halamanMati } from '../server/halaman-galat.js';

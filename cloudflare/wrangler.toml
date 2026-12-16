@@ -1,4 +1,4 @@
-# Halaman "situs sedang mati" untuk eventart.my.id. Cara pasang ada di README.
+# Halaman "situs sedang mati" untuk eventart.my.id. Cara pasang ada di docs/OPERASIONAL.md.
 name = "eventart-mati"
 main = "worker.js"
 compatibility_date = "2026-12-01"
