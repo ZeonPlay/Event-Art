@@ -434,7 +434,7 @@ export function openPost(id, push = true, acara = null) {
   document.querySelectorAll('[data-nav]').forEach(item => item.classList.toggle('active', !!detailAcara && item.dataset.nav === 'home'));
   // `acara` ikut disimpan supaya Muat ulang tetap bisa membuka acara yang postingannya disembunyikan (peserta dan penyelenggaranya masih boleh melihat).
   if (push && idPostingan(location.pathname) !== String(id)) tambahRiwayat({ view: 'post', acara: detailAcara?.id }, alamatPost(id));
-  document.title = `EventArt — ${detailAcara?.judul || 'Postingan'}`;
+  document.title = detailAcara?.judul ? `${detailAcara.judul} — EventArt` : 'EventArt — Postingan';
   // Langsung ke atas tanpa animasi (html memakai scroll-behavior: smooth).
   window.scrollTo({ top: 0, behavior: 'instant' });
   renderDetail();
@@ -654,7 +654,7 @@ async function renderAcara(box, id, postingan) {
   }
   const { acara } = rinci.value;
   detailAcara = acara;
-  document.title = `EventArt — ${acara.judul}`;
+  document.title = `${acara.judul} — EventArt`;
   isiHalamanAcara(box, acara, openLightbox, pasangFormKomentar);
   const article = box.querySelector('.ac');
   // Postingan resminya disembunyikan admin atau penyelenggaranya memblokir: rincian acara tetap tampil untuk peserta, tanpa aksi.

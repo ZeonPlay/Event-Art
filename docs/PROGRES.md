@@ -17,6 +17,16 @@ Catatan apa saja yang sudah dikerjakan, dari yang terbaru. Tambahkan bagian baru
 - [ ] Coba di HP sungguhan: scan QR dengan kamera, unggah foto dari Safari/iPhone.
 - [ ] Versi berikutnya: verifikasi email, lupa kata sandi lewat email, pembayaran otomatis.
 
+## 17 Desember 2026
+
+### Bisa ditemukan di Google
+
+- `robots.txt` tidak lagi melarang `/api/`. Sebelumnya Google tidak bisa memuat isi halaman.
+- Tutorial maskot dilewati untuk mesin pencari, yang tadinya melihat acara latihan di halaman utama.
+- Sitemap berisi semua acara yang boleh dilihat umum, dan halaman acara punya data terstruktur `Event`.
+- Obrolan, Tentang, Panduan, dan Privasi punya judul, deskripsi, dan alamat kanonis sendiri. Halaman akun ditandai `noindex`.
+- Domain diverifikasi di Google Search Console dan sitemap dikirim. Catatan TXT `google-site-verification` di DNS Cloudflare jangan dihapus.
+
 ## 16 Desember 2026
 
 ### Acara jadi halaman utama

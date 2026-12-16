@@ -402,7 +402,11 @@ export const mulaiTutorial = (nama = 'umum') => {
   });
 };
 
+/** Mesin pencari selalu dianggap pengunjung baru. Tanpa ini, yang tercatat di Google adalah acara latihan, bukan yang asli. */
+const PERAYAP = /bot|crawl|spider|slurp|lighthouse|google-inspectiontool|facebookexternalhit/i.test(navigator.userAgent);
+
 function cobaOtomatis(halaman) {
+  if (PERAYAP) return;
   const nama = halaman === 'home' ? 'umum' : halaman === 'organizer' && location.pathname === '/organizer' ? 'penyelenggara' : null;
   if (nama && bolehOtomatis(nama) && !sesi.pengguna?.wajib_ganti_sandi) mulaiTutorial(nama);
 }

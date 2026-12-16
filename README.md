@@ -106,13 +106,24 @@ Sesuai spesifikasi, ini masih Versi 1. Yang belum ada: verifikasi email, lupa ka
 
 ## SEO, Google Analytics, dan Google Search
 
-Sudah disiapkan: judul dan deskripsi halaman, pratinjau saat tautan dibagikan (`public/assets/og.png`; profil dan postingan punya pratinjau sendiri dari `server/pratinjau.js`), data terstruktur schema.org, `/robots.txt`, `/sitemap.xml`, dan `/llms.txt` (ringkasan situs untuk mesin AI seperti ChatGPT dan Perplexity).
+Sudah disiapkan:
 
-Setelah situs online di domain sendiri:
+- Judul, deskripsi, dan pratinjau saat tautan dibagikan (`public/assets/og.png`). Acara, profil, postingan, dan halaman tetap punya sendiri-sendiri (`server/pratinjau.js`).
+- Data terstruktur schema.org. Halaman acara memakai jenis `Event` (tanggal, tempat, harga), supaya bisa tampil sebagai acara di Google.
+- `/sitemap.xml` berisi halaman tetap dan semua acara yang boleh dilihat umum, diperbarui sendiri. Halaman akun dan jawaban API ditandai `noindex`.
+- `/robots.txt` sengaja tidak melarang `/api/`: Google menjalankan JavaScript halaman, dan isinya dimuat dari sana.
+- Tutorial maskot tidak jalan untuk mesin pencari, supaya yang tercatat acara asli, bukan acara latihan.
+- `/llms.txt`, ringkasan situs untuk mesin AI seperti ChatGPT dan Perplexity.
 
-1. Isi `SITE_URL` di `.env` dengan alamat situs, misalnya `https://eventart.id`.
-2. Google Analytics: buat properti GA4 di analytics.google.com, salin Measurement ID (`G-…`) ke `GA_ID` di `.env`, lalu jalankan ulang server. Halaman admin tidak ikut dilacak.
-3. Supaya muncul di Google: buka search.google.com/search-console, tambahkan domain, verifikasi, lalu kirim alamat `https://domainmu/sitemap.xml` di menu Sitemaps.
+Setelah situs online di domain sendiri, isi `SITE_URL` di `.env`, lalu:
+
+1. **Google Search Console** (supaya muncul di Google): buka search.google.com/search-console, pilih **Domain**, isi `eventart.my.id`. Salin kode TXT yang diberikan, lalu tambahkan di Cloudflare: DNS, Add record, Type `TXT`, Name `@`, Content kode tadi. Kembali ke Search Console dan tekan Verify.
+2. Di menu **Sitemaps**, kirim `https://eventart.my.id/sitemap.xml`.
+3. Di kolom **URL inspection**, tempel alamat halaman utama dan beberapa acara, lalu tekan **Request indexing**.
+4. **Bing** (dipakai juga oleh mesin pencari lain): buka bing.com/webmasters, lalu pilih impor dari Google Search Console.
+5. **Google Analytics** (opsional, hanya untuk menghitung pengunjung): buat properti GA4 di analytics.google.com, salin Measurement ID (`G-…`) ke `GA_ID` di `.env`, lalu nyalakan ulang server. Halaman admin tidak ikut dilacak, dan Kebijakan privasi menyebutkannya sendiri.
+
+Untuk memeriksa data acara: search.google.com/test/rich-results. Selama laptop mati, Google tidak bisa membuka situsnya; kalau terlalu sering, halamannya bisa turun atau hilang dari hasil pencarian.
 
 ## Masuk dengan Google
 

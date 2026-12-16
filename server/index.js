@@ -8,7 +8,7 @@ import { GalatHttp, galat } from './galat.js';
 import { muatPengguna, bersihkanSesi } from './auth.js';
 import { halamanGalat, halamanMati } from './halaman-galat.js';
 import { FOLDER_UNGGAHAN } from './berkas.js';
-import { pratinjauPostingan, pratinjauProfil, tagPratinjau } from './pratinjau.js';
+import { pratinjauPostingan, pratinjauProfil, pratinjauHalaman, tagPratinjau, daftarAcara, tautanAcara } from './pratinjau.js';
 import { idPostingan, usernameProfil } from '../public/src/core/alamat.js';
 import ruteAkun from './rute/akun.js';
 import ruteGoogle from './rute/google.js';
@@ -66,15 +66,23 @@ async function bacaHalaman(berkas) {
 }
 
 /** Kirim aplikasinya. `pratinjau` (server/pratinjau.js) mengganti judul dan gambar saat tautan dibagikan. */
-async function kirimAplikasi(req, res, pratinjau) {
-  let html = (await bacaHalaman('index.html')).replaceAll('%SITUS%', situs(req)).replace('<!--GA-->', () => SKRIP_GA);
+async function kirimAplikasi(req, res, pratinjau, tautan = '') {
+  let html = (await bacaHalaman('index.html')).replaceAll('%SITUS%', situs(req)).replace('<!--GA-->', () => SKRIP_GA).replace('<!--TAUTAN-->', () => tautan);
   // Pengganti ditulis sebagai fungsi: tanda $ di teks pengguna tidak boleh dibaca sebagai pola.
   if (pratinjau) html = html.replace(/<!--PRATINJAU-->[^]*<!--\/PRATINJAU-->/, () => tagPratinjau(situs(req), pratinjau));
   res.type('html').set('Cache-Control', 'no-cache').send(html);
 }
 // Halaman yang alamatnya diatur browser (public/src/features/navigation.js).
-app.get(['/', '/index.html', /^\/(home|explore|obrolan|tickets|profile|settings|blokir|tentang|panduan|privasi)\/?$/, /^\/organizer(\/\d+(\/(pendaftar|cekin|pengaturan))?)?\/?$/],
-  (req, res) => kirimAplikasi(req, res));
+app.get(['/', '/index.html', /^\/(home|explore)\/?$/], async (req, res) => {
+  const acara = await daftarAcara().catch(error => { console.error('[EventArt] Tautan acara gagal dimuat:', error.message); return []; });
+  await kirimAplikasi(req, res, null, tautanAcara(acara.filter(a => a.mendatang).reverse()));
+});
+app.get(/^\/(obrolan|tentang|panduan|privasi)\/?$/, (req, res) => kirimAplikasi(req, res, pratinjauHalaman(req.params[0])));
+// Halaman akun: isinya berbeda untuk tiap orang, jadi tidak untuk mesin pencari.
+app.get([/^\/(tickets|profile|settings|blokir)\/?$/, /^\/organizer(\/\d+(\/(pendaftar|cekin|pengaturan))?)?\/?$/], (req, res) => {
+  res.set('X-Robots-Tag', 'noindex');
+  return kirimAplikasi(req, res);
+});
 
 // Profil (/@zeon) dan postingan (/@zeon/62, /@zeon/judul-acara-62, /post/62).
 app.get(/^\/(@|%40|post\/)/i, async (req, res, next) => {
@@ -98,13 +106,16 @@ app.get('/admin/', async (req, res, next) => {
   if (!req.path.endsWith('/')) return next();   // /admin dialihkan ke /admin/ oleh express.static
   res.type('html').set('Cache-Control', 'private, no-cache').send(await bacaHalaman('admin/index.html'));
 });
+// /api/ sengaja tidak dilarang: Google menjalankan JavaScript halaman, dan isinya dimuat dari sana.
+// Supaya jawaban API tidak ikut muncul di pencarian, dipakai X-Robots-Tag di bawah.
 app.get('/robots.txt', (req, res) => {
-  res.type('text/plain').send(`User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /api/\n\nSitemap: ${situs(req)}/sitemap.xml\n`);
+  res.type('text/plain').send(`User-agent: *\nAllow: /\nDisallow: /admin/\n\nSitemap: ${situs(req)}/sitemap.xml\n`);
 });
-app.get('/sitemap.xml', (req, res) => {
+app.get('/sitemap.xml', async (req, res) => {
+  const alamat = ['/', '/obrolan', '/tentang', '/panduan', '/privasi', ...(await daftarAcara()).map(a => a.alamat)];
   res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>${situs(req)}/</loc><changefreq>daily</changefreq><priority>1.0</priority></url>
+${alamat.map(a => `  <url><loc>${situs(req)}${a}</loc></url>`).join('\n')}
 </urlset>
 `);
 });
@@ -138,6 +149,7 @@ app.get('/offline.html', (req, res) => res.set('Cache-Control', 'private, no-cac
 
 /* ---------- API ---------- */
 const api = express.Router();
+api.use((req, res, next) => { res.set('X-Robots-Tag', 'noindex'); next(); });
 
 // Perlindungan CSRF: permintaan yang mengubah data wajib JSON dan berasal dari situs ini.
 api.use((req, res, next) => {
