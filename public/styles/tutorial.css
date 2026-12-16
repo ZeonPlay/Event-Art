@@ -8,11 +8,12 @@ html:has(.tur) { overflow: hidden; }
 .tur-lubang { position: absolute; top: 0; left: 0; box-shadow: 0 0 0 250vmax rgba(0, 0, 0, .7); pointer-events: none; transition: box-shadow .3s ease; }
 .tur-lubang.is-terang { box-shadow: 0 0 0 250vmax rgba(0, 0, 0, .22); }
 .tur-lubang::before, .tur-lubang::after { content: ""; position: absolute; inset: 0; border-radius: inherit; opacity: 0; }
-.tur-lubang::before { box-shadow: 0 0 0 3px #fff; transition: opacity .2s ease, inset .14s ease, box-shadow .14s ease; }
+.tur-lubang::before { box-shadow: 0 0 0 3px #fff; transition: opacity .12s ease, inset .14s ease; }
 .tur-lubang.is-sorot::before { opacity: 1; }
-/* Sedang ditekan: garisnya mengecil dan menguning, denyutnya berhenti. */
-.tur-lubang.is-pencet::before { inset: 5px; box-shadow: 0 0 0 5px #ffd24d; }
-.tur-lubang.is-pencet::after { visibility: hidden; }
+/* Ditekan maskot: garisnya mengecil sedikit, warnanya tetap. */
+.tur-lubang.is-pencet::before { inset: 3px; }
+/* Elemennya sedang tidak tampil: garisnya disembunyikan, bukan menciut jadi titik. */
+.tur-lubang.is-kosong::before, .tur-lubang.is-kosong::after { opacity: 0; visibility: hidden; }
 .tur-lubang.is-tekan::after { border: 3px solid #fff; animation: tur-denyut 1.3s ease-out infinite; }
 @keyframes tur-denyut { 0% { inset: 0; opacity: .9; } 100% { inset: -16px; opacity: 0; } }
 .tur-tekan { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; border-radius: inherit; background: transparent; pointer-events: auto; touch-action: manipulation; }
@@ -52,7 +53,7 @@ html:has(.tur) { overflow: hidden; }
 .tur-dialog button:focus-visible { outline-color: #1f5fd6; }
 .tur:not(.is-papan) button:focus-visible { outline: 0; }
 
-.tur-riak { position: absolute; width: 56px; height: 56px; margin: -28px 0 0 -28px; border: 4px solid #ffd24d; border-radius: 50%; pointer-events: none; animation: tur-riak .7s ease-out both; }
+.tur-riak { position: absolute; width: 56px; height: 56px; margin: -28px 0 0 -28px; border: 4px solid #fff; border-radius: 50%; pointer-events: none; animation: tur-riak .7s ease-out both; }
 @keyframes tur-riak { from { transform: scale(.15); } to { transform: scale(1.5); opacity: 0; } }
 .tur-kertas { position: absolute; top: 0; left: 0; width: 10px; height: 14px; border-radius: 2px; pointer-events: none; }
 

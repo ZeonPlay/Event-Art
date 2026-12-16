@@ -207,6 +207,7 @@ function buatPanggung() {
     const dt = Math.min(.05, (sekarang - lalu) / 1000);
     lalu = sekarang;
     const k = kotakSasaran();
+    lubang.classList.toggle('is-kosong', !k);
     if (k || !sasaran) hilangSejak = 0; else hilangSejak ||= sekarang;
     const { w, h } = layar();
     const sekejap = hilangSejak && sekarang - hilangSejak < 250 && sorot;   // elemennya sedang digambar ulang: sorotannya ditahan
@@ -248,6 +249,14 @@ function buatPanggung() {
     },
     dialog(tampil) { dialogTampil = tampil; dialog.classList.toggle('is-tampil', tampil); dialog.inert = !tampil; },
     progres(ke, jumlah) { el.querySelector('.tur-progres i').style.transform = `scaleX(${ke / jumlah})`; },
+    /** Elemen yang sama, digambar ulang oleh halaman: sorotannya pindah tanpa bunyi dan tanpa menggulir. */
+    ganti(elemen) {
+      sasaran = elemen;
+      pembungkus = [];
+      for (let n = elemen.parentElement; n && n !== document.body; n = n.parentElement) if (getComputedStyle(n).overflow !== 'visible') pembungkus.push(n);
+    },
+    /** Sudah ditekan: denyutnya berhenti dan tidak bisa ditekan lagi, garisnya tetap. */
+    redam() { tekan.hidden = true; lubang.classList.remove('is-tekan'); },
     sorot(elemen, bisaTekan = false, serta = null) {
       if (elemen && elemen !== sasaran) bunyi('sorot');
       sasaran = elemen;
@@ -308,8 +317,36 @@ function buatPanggung() {
 /* ---------- Jalannya tutorial ---------- */
 /** Jeda di sekitar satu tekanan (ms), supaya kelihatan apa yang ditekan dan apa yang terjadi setelahnya. */
 const AYUN = 340;      // maskot menarik tangannya sebelum menekan
-const TAHAN = 380;     // tombolnya terlihat tertekan, halamannya belum berubah
-const LIHAT = 950;     // layar diterangkan sebelum maskot bicara lagi
+const TAHAN = 260;     // sorotannya mengecil saat ditekan maskot, halamannya belum berubah
+const LIHAT = 950;     // paling sebentar memperlihatkan hasilnya sebelum maskot bicara lagi
+
+/** Tanda pengenal elemen, supaya tetap dikenali setelah halaman menggambarnya ulang (mis. tombol suka komentar). */
+const kelasTetap = el => [...el.classList].find(k => k !== 'on' && k !== 'active' && !k.startsWith('is-')) || '';   // tanpa kelas keadaan
+const tandaElemen = el => {
+  const induk = el.parentElement?.closest('[data-cid], [data-post-id], [data-reg], [data-type], [data-ti]');
+  return JSON.stringify([el.tagName, kelasTetap(el), { ...el.dataset }, induk && { ...induk.dataset }]);
+};
+const kembaran = (el, tanda) => semua(el.tagName).find(n => terlihat(n) && tandaElemen(n) === tanda);
+/** Tampil dan tidak tertutup jendela yang baru terbuka di atasnya. */
+const tidakTertutup = el => terlihat(el) && (semua('.modal-backdrop').filter(terlihat).at(-1)?.contains(el) ?? true);
+/** Sisa waktu (ms) animasi milik elemennya sendiri; yang berulang terus tidak dihitung. */
+const sisaAnimasi = el => Math.max(0, ...el.getAnimations({ subtree: true })
+  .map(a => a.playState === 'running' ? a.effect.getComputedTiming().endTime - a.currentTime : 0).filter(Number.isFinite));
+
+/** Setelah `el` ditekan: layar diterangkan dan sorotannya tetap di situ sampai animasinya selesai. Dilepas kalau elemennya sudah tidak ada. */
+async function lihatHasil(p, el, tanda, lanjut) {
+  const mulai = performance.now(), lewat = () => performance.now() - mulai;
+  let batas = LIHAT, lepas = false;
+  while (lewat() < batas && lanjut()) {
+    await jeda(40);
+    if (lepas) continue;
+    const kini = tidakTertutup(el) ? el : !el.isConnected && kembaran(el, tanda);
+    if (!kini || !tidakTertutup(kini)) { lepas = true; p.sorot(null); batas = Math.max(batas, lewat() + 700); continue; }
+    if (kini !== el) p.ganti(el = kini);
+    const sisa = sisaAnimasi(el);
+    if (sisa) batas = Math.min(2000, Math.max(batas, lewat() + sisa + 350));
+  }
+}
 
 let berjalan = false;
 
@@ -372,7 +409,7 @@ export async function jalankanTutorial(nama, susun, { siapkan, bereskan, ulang =
     const sasaran = l.sasaran ? await tunggu(l.sasaran, l.tunggu ?? 1200) : null;
     if (berhenti || (l.sasaran && !sasaran)) return;
     const rasa = l.emosi || (l.sasaran ? 'tunjuk' : 'senang');
-    let elemen = sasaran, salah = 0, redaOmelan, masih = true, pulihkan, olehMaskot = false, diamSejak = performance.now(), siapSejak = 0;
+    let elemen = sasaran, salah = 0, redaOmelan, masih = true, pulihkan, olehMaskot = false, segar = null, diamSejak = performance.now(), siapSejak = 0;
 
     p.tombol.innerHTML = l.tekan ? '' : (l.pilihan || [['Lanjut']])
       .map(([label], i, daftar) => `<button type="button" class="${i === daftar.length - 1 ? 'is-utama' : ''}" data-pilih="${i}">${escapeHtml(label)}</button>`).join('');
@@ -401,6 +438,7 @@ export async function jalankanTutorial(nama, susun, { siapkan, bereskan, ulang =
       async isi(pemilih, nilai) {
         const el = cari(pemilih);
         if (!el || berhenti) return;
+        segar = () => cari(pemilih)?.closest('.field') || cari(pemilih);
         if (santai()) { elemen = el.closest('.field') || el; p.sorot(elemen); await bantu.jeda(900); }
         const beri = isi => { if (el.type === 'checkbox') el.checked = isi; else el.value = isi; el.dispatchEvent(new Event('input', { bubbles: true })); };
         if (el.matches('textarea, input:not([type]), input[type="text"], input[type="number"]')) {
@@ -413,13 +451,18 @@ export async function jalankanTutorial(nama, susun, { siapkan, bereskan, ulang =
       /** Tekan tombol yang dibutuhkan isian berikutnya. Tetap ditekan walau pengguna sudah lanjut, supaya formulirnya lengkap. */
       async klik(pemilih) {
         if (!cari(pemilih) || berhenti) return;
+        segar = null;
         if (santai()) { elemen = cari(pemilih); p.sorot(elemen); await bantu.jeda(1100); }
         if (santai() && !berhenti) { p.rasa('tekan', false); await bantu.jeda(AYUN); }
-        if (santai() && !berhenti) { p.pencet(true); p.riak(cari(pemilih) || elemen); bunyi('tekan'); await bantu.jeda(TAHAN); }
+        if (santai() && !berhenti) { p.pencet(true); bunyi('tekan'); await bantu.jeda(TAHAN); }
         p.pencet(false);
-        if (!berhenti) cari(pemilih)?.click();
-        if (masih) p.rasa(rasa, false);
-        await bantu.jeda(LIHAT);
+        const tombol = cari(pemilih), tanda = tombol && tandaElemen(tombol);
+        if (!berhenti) tombol?.click();
+        if (!santai() || berhenti || !tombol) return;
+        p.rasa(rasa, false);
+        p.terang(true);
+        await lihatHasil(p, tombol, tanda, () => santai() && !berhenti);
+        p.terang(false);
       },
       /** Pasang berkas contoh ke kolom unggah. */
       async berkas(pemilih, file) {
@@ -464,8 +507,8 @@ export async function jalankanTutorial(nama, susun, { siapkan, bereskan, ulang =
 
     const pantau = setInterval(() => {
       if (l.sasaran && !terlihat(elemen)) {   // digambar ulang, atau layar diputar (menu kiri <-> menu bawah)
-        const baru = l.sasaran();
-        if (baru) { elemen = baru; p.sorot(baru, !!l.tekan, l.serta); }
+        const baru = sibuk ? segar?.() : l.sasaran();   // selagi mengisi, sorotannya tidak kembali ke awal langkah
+        if (baru && terlihat(baru)) { elemen = baru; if (sibuk) p.ganti(baru); else p.sorot(baru, !!l.tekan, l.serta); }
       }
       if (l.sasaran && p.hilang()) jawab('hilang');   // mis. jendelanya ditutup dengan tombol Kembali
       // Auto berhenti di langkah yang punya pilihan, dan menunggu selama tabnya tidak dilihat.
@@ -487,20 +530,24 @@ export async function jalankanTutorial(nama, susun, { siapkan, bereskan, ulang =
     // Aksi yang sudah selesai dipulihkan sebelum langkah berikutnya mencari sasarannya; yang belum, menyusul.
     if (aksi) await Promise.race([aksi.then(() => pulihkan?.()), jeda(0)]);
     if (hasil === 'tekan') {
-      p.rasa('tekan', false);
-      if (olehMaskot) { await jeda(AYUN); bunyi('tekan'); }   // ditekan pengguna: bunyinya sudah di ketukannya
-      p.pencet(true);
-      p.riak(elemen);
-      await jeda(TAHAN);
-      p.pencet(false);
+      p.redam();
+      if (olehMaskot) {   // maskot mengayun dan menekan; kalau pengguna yang menekan, langsung jalan
+        p.rasa('tekan', false);
+        await jeda(AYUN);
+        bunyi('tekan');
+        p.pencet(true);
+        await jeda(TAHAN);
+        p.pencet(false);
+      }
       if (berhenti) return;   // dilewati selagi tombolnya ditahan
       if (!elemen.isConnected) elemen = l.sasaran?.() || elemen;
-      p.sorot(null);
+      const tanda = tandaElemen(elemen);
       p.dialog(false);
       p.terang(true);
       p.rasa('senang', false);
       elemen.click();
-      await jeda(LIHAT);
+      await lihatHasil(p, elemen, tanda, () => !berhenti);
+      p.sorot(null);
       p.terang(false);
     }
   }

@@ -27,6 +27,7 @@
 .qris-demo strong { font-size: 16px; }
 .upload-box { padding: 13px; border: 1px dashed var(--line); border-radius: 8px; color: var(--muted); font-size: 13px; }
 .upload-box input { display: block; margin-top: 8px; width: 100%; font-size: 13px; }
+.upload-box + .button-block { margin-top: 14px; }
 .form-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
 .toast { position: fixed; z-index: 80; left: 50%; bottom: 28px; transform: translate(-50%, 12px); opacity: 0; pointer-events: none; padding: 10px 15px; max-width: calc(100vw - 30px); border-radius: 8px; background: #242a32; color: #fff; font-size: 14px; box-shadow: 0 8px 28px rgba(0,0,0,.25); transition: opacity .18s ease, transform .18s ease; }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
