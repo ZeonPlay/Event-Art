@@ -43,6 +43,10 @@ Dari catatan dosen RPL: sidebar kanan terlalu ramai, dan tujuan utama EventArt a
 - Tutorial maskot disusun ulang: acara, pendaftaran, dan tiket dulu, baru Obrolan.
 - Tabel `postingan` bertambah kolom `bahas_acara_id`. Database yang sudah berisi data cukup menjalankan `npm run db:perbarui`, lalu server dinyalakan ulang.
 
+### Formulir acara
+
+- Perbaikan: gambar QRIS tidak lagi terlihat hilang saat menambah pertanyaan, kuota, atau jam. Gambar yang dipilih sekarang punya pratinjau.
+
 ### Tutorial dan Area admin
 
 - Tombol Auto di dialog maskot: tutorialnya jalan sendiri, maskot yang melanjutkan dan menekan tombolnya setelah kalimatnya sempat dibaca. Berhenti di langkah terakhir dan selama tabnya tidak dilihat.

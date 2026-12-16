@@ -670,7 +670,26 @@ function feeIsi(fee, labelTutup = 'Tutup pendaftaran') {
       <div class="field"><label>Biaya (Rp)</label><input data-t="price" type="number" inputmode="numeric" min="1" max="1000000000" step="1" required placeholder="Contoh: 35000" value="${escapeHtml(fee.price)}"></div>
       <div class="field"><label>${labelTutup}</label><div class="ce-suffix"><input data-t="closeHours" type="number" inputmode="numeric" min="1" max="720" step="1" required value="${escapeHtml(fee.closeHours)}"><span>jam sebelum acara</span></div></div>
     </div>
-    <div class="field"><label>Gambar QRIS untuk pembayaran</label><input data-t="qris" type="file" accept="image/*"${fee.qrisFile ? '' : ' required'}><small class="ce-help">${fee.qrisFile ? 'Dipilih: ' + escapeHtml(fee.qrisFile.name) : 'Peserta membayar lewat QRIS ini di luar EventArt, lalu mengunggah buktinya.'}</small></div>`;
+    <div class="field"><label>Gambar QRIS untuk pembayaran</label><input data-t="qris" type="file" accept="image/*" required><div class="ce-qris" hidden><img alt="Pratinjau QRIS"><span></span></div><small class="ce-help">Peserta membayar lewat QRIS ini di luar EventArt, lalu mengunggah buktinya.</small></div>`;
+}
+
+const alamatQris = new WeakMap();   // alamat pratinjau tiap berkas, dipakai lagi setiap formulirnya digambar ulang
+
+/** Samakan kolom QRIS dengan berkas di draf: isi kolomnya (yang kosong setelah digambar ulang) dan pratinjaunya. */
+function tampilkanQris(input, file) {
+  if (file && !input.files.length) {
+    const isi = new DataTransfer();
+    isi.items.add(file);
+    input.files = isi.files;
+  }
+  const kotak = input.parentElement.querySelector('.ce-qris'), gambar = kotak.querySelector('img'), teks = kotak.querySelector('span');
+  kotak.hidden = !file;
+  if (!file) return gambar.removeAttribute('src');
+  if (!alamatQris.has(file)) alamatQris.set(file, URL.createObjectURL(file));
+  gambar.hidden = false;
+  gambar.onerror = () => { gambar.hidden = true; teks.textContent = 'Gambar ini tidak bisa dibuka. Pilih gambar lain.'; };
+  teks.textContent = 'QRIS ini yang akan dilihat peserta. Pastikan kodenya jelas.';
+  gambar.src = alamatQris.get(file);
 }
 
 const feeHtml = (type, index) => panel('Biaya pendaftaran', 'remove-fee', 'Hapus biaya, jadikan gratis', index, feeIsi(type.fee));
@@ -755,6 +774,7 @@ function renderTypes() {
   if (!box || !draft) return;
   box.innerHTML = draft.types.map(typeHtml).join('');
   document.getElementById('ceTiket').innerHTML = tiketHtml();
+  document.querySelectorAll('#createEventForm [data-t="qris"]').forEach(input => tampilkanQris(input, jenisDari(input.closest('[data-ti]').dataset.ti).fee.qrisFile));
   const hasFee = draft.types.some(type => type.fee) || !!draft.tiket?.fee || draft.editHasFee;
   document.getElementById('ceRefundWrap').hidden = !hasFee;
   document.getElementById('ceRefund').required = hasFee;
@@ -825,7 +845,7 @@ function onDraftInput(event) {
 
   if (input.dataset.t) {
     const key = input.dataset.t;
-    if (key === 'qris') { if (type.fee) type.fee.qrisFile = input.files?.[0] || null; }
+    if (key === 'qris') { if (type.fee) { type.fee.qrisFile = input.files?.[0] || null; tampilkanQris(input, type.fee.qrisFile); } }
     else if ((key === 'price' || key === 'closeHours') && type.fee) type.fee[key] = input.value;
     else if ((key === 'start' || key === 'end') && type.schedule) type.schedule[key] = input.value;
     else if (key === 'name' || key === 'quota') type[key] = input.value;
