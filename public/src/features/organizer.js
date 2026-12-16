@@ -311,8 +311,10 @@ export async function renderOrganizer() {
 export function lupakanAcaraku() {
   myEvents = [];
   manageData = pemilikDaftar = null;
-  if (manageId) { setOrganizerRoute(null); syncAlamat(false); }
-  delete document.getElementById('organizerRoot')?.dataset.tampil;
+  const root = document.getElementById('organizerRoot'), tampil = root && !root.closest('[data-view-panel]').hidden;
+  if (manageId) { setOrganizerRoute(null); if (tampil) syncAlamat(false); }
+  delete root?.dataset.tampil;
+  if (!tampil) root?.replaceChildren();
 }
 
 const selectedEvent = () => myEvents.find(item => item.id === manageId) || null;

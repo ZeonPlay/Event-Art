@@ -30,6 +30,8 @@ export const berkasFoto = () => berkasGambar(PASAR, 'foto-contoh.svg');
 export const berkasQris = async () => berkasGambar((await (await fetch(QR)).text()).replace('<svg', '<svg width="580" height="580"'), 'qris-contoh.svg');
 
 /* ---------- Isi ---------- */
+const PENIPUAN = 'HADIAH GRATIS!!! Klik tautan di bio dan kirim kode OTP kamu ke admin kami sekarang juga!';
+const BURAM = isi => isi.replace('<svg', '<svg style="filter:blur(14px)"');
 const KATEGORI = { musik: 'Musik', seni: 'Seni', pop: 'Pop culture', komunitas: 'Komunitas', pasar: 'Pasar kreatif' };
 const DASAR = 900000000;   // jauh di atas id sungguhan, supaya tidak pernah tertukar
 let nomor = DASAR;
@@ -47,7 +49,7 @@ function susunData() {
   const nara = orang('Nara Kinasih', 'naragaris', 'penyelenggara'), otaku = orang('Panitia Otaku Parade', 'otakuparade', 'penyelenggara');
   const bima = orang('Bima Kolektif', 'bimakolektif', 'penyelenggara'), sasa = orang('Sasa Anindya', 'sasa.png'), dimas = orang('Dimas Pratama', 'dimaspratama');
   const rani = orang('Rani Ayu', 'raniayu'), ara = orang('Ara Saturn', 'ara.saturn'), kevin = orang('Kevin R.', 'kevin.r');
-  const promo = orang('Promo Kilat', 'promo.kilat'), tari = orang('Tari Lestari', 'tarilestari', 'admin');
+  const promo = orang('Promo Kilat', 'promo.kilat'), tari = orang('Tari Lestari', 'tarilestari', 'admin'), lala = orang('Lala Kirana', 'lalakirana', 'pengguna', false);
 
   const acara = (penyelenggara, kode, judul, deskripsi, tempat, mulai, jenis = [], lain = {}) => ({
     id: id(), postingan_id: id(), judul, deskripsi, poster: null, tempat, kota: 'Bandar Lampung', provinsi_id: 0, provinsi: 'Lampung',
@@ -63,8 +65,9 @@ function susunData() {
   const REFUND = { aturan_refund: 'Jika acara dibatalkan, biaya pendaftaran dikembalikan penuh dalam 7 hari.' };
 
   const parade = acara(otaku, 'pop', 'Otaku Parade Fest', 'Sehari penuh untuk cosplay, ilustrasi, dan pertunjukan komunitas. Pengunjung bebas datang, yang ikut lomba atau buka stan mendaftar dulu.', 'PKOR Way Halim', pada(12, 9),
-    [lomba(), jenis('Stan komunitas', null, 20, 12)], REFUND);
+    [lomba(), jenis('Stan komunitas', null, 20, 20)], REFUND);
   const pameran = acara(nara, 'seni', 'Pameran Cat Air', 'Karya cat air dari dua belas perupa muda.', 'Taman Budaya Lampung', pada(-20, 10), [jenis('Tiket masuk', null, 100, 81)]);
+  const batal = acara(bima, 'musik', 'Konser Senja', 'Konser kecil di tepi pantai.', 'Pantai Mutun', pada(5, 16), [jenis('Tiket masuk', 40000, 80, 46)], { ...REFUND, dibatalkan: true });
   const daftarAcara = [
     parade,
     acara(bima, 'musik', 'Ruang Tengah Festival', 'Ruang temu untuk musik lokal, instalasi, dan komunitas kreatif.', 'Taman Budaya Lampung', pada(7, 16)),
@@ -87,12 +90,13 @@ function susunData() {
     const [a] = punyaku, [cosplay, masuk] = a.jenis;
     const jawab = (karakter, kelas) => cosplay.pertanyaan.map((q, i) => ({ label: q.label, tipe: q.tipe, nilai: [karakter, kelas, 'Ya'][i], berkas: null }));
     daftar(a, cosplay, sasa, 8, { jawaban: jawab('Penyihir Bulan', 'Solo') });
-    daftar(a, masuk, dimas, 35);
-    daftar(a, cosplay, kevin, 300, { status: 'ditolak', alasan_penolakan: 'Bukti pembayaran tidak terbaca', jawaban: jawab('Ksatria Besi', 'Tim') });
+    daftar(a, cosplay, dimas, 35, { bukti: alamatGambar(BURAM(STRUK)), jawaban: jawab('Naga Laut', 'Tim') });
+    daftar(a, cosplay, kevin, 300, { status: 'ditolak', alasan_penolakan: 'Pembayaran belum masuk', jawaban: jawab('Ksatria Besi', 'Tim') });
     daftar(a, masuk, rani, 600, { status: 'disetujui', kode: 'RAN7YU', cekin_pada: lalu(22) });
     daftar(a, masuk, ara, 900, { status: 'disetujui', kode: 'ARA5TN', cekin_pada: lalu(40) });
   }
   daftar(pameran, pameran.jenis[0], saya, 40000, { status: 'disetujui', kode: 'CAT8AR', cekin_pada: pada(-20, 11) });
+  daftar(batal, batal.jenis[0], saya, 41000, { status: 'disetujui', kode: 'SNJ4KP' });
   // Akun admin tidak bisa mendaftar, jadi tiketnya sudah disediakan untuk dilihat.
   if (saya.peran === 'admin') daftar(parade, parade.jenis[0], saya, 60, { status: 'disetujui', kode: 'CNT6HX' });
 
@@ -100,6 +104,7 @@ function susunData() {
   const pos = (penulis, isi, menit, suka, komentar, lain = {}) =>
     postingan.push({ id: id(), isi, gambar: null, dibuat_pada: lalu(menit), penulis, topik: null, jumlah_suka: suka, jumlah_komentar: komentar, disukai: false, disimpan: false, mengikuti_penulis: false, acara: null, ...lain });
   pos(nara, 'Sketsa suasana pasar sore tadi. Paling suka bagian atap lapaknya! #sketsa', 12, 48, 3, { gambar: alamatGambar(PASAR), topik: 'Seni' });
+  pos(promo, PENIPUAN, 25, 0, 0);
   pos(otaku, null, 45, 32, 4, { id: parade.postingan_id, acara: parade });
   pos(sasa, 'Kostum buat Otaku Parade akhirnya jadi. Tiga minggu menjahit, semoga juri suka.', 90, 27, 9, { topik: 'Pop culture' });
   pos(ara, 'Ada yang mau bareng ke Zine Market? Aku bawa beberapa zine buat ditukar.', 200, 15, 3, { topik: 'Komunitas' });
@@ -113,14 +118,17 @@ function susunData() {
   /* Antrean admin */
   const pengajuan = [
     [rani, 'Aku mengelola Komunitas Gambar Sore, rutin bikin sesi sketsa tiap bulan. Dokumentasinya ada di foto ini.', 50, 'menunggu'],
-    [dimas, 'Panitia konser kecil di kampus. Sudah tiga kali jalan dan mau pakai tiket QR.', 400, 'menunggu'],
+    [dimas, 'Mau bikin acara di kampus.', 400, 'menunggu', null, BURAM(PANGGUNG)],
+    [promo, 'Bagi-bagi hadiah jutaan rupiah! Peserta cukup kirim kode OTP ke kami.', 500, 'menunggu', null, PASAR],
     [bima, 'Kolektif musik lokal, sudah lima tahun mengadakan festival.', 9000, 'disetujui', 'Bukti kegiatannya jelas dan konsisten']
-  ].map(([p, deskripsi, menit, status, alasan]) => ({
-    id: id(), deskripsi, status, dibuat_pada: lalu(menit), pengguna_id: p.id, nama: p.nama, username: p.username, bukti: alamatGambar(PANGGUNG),
+  ].map(([p, deskripsi, menit, status, alasan, bukti]) => ({
+    id: id(), deskripsi, status, dibuat_pada: lalu(menit), pengguna_id: p.id, nama: p.nama, username: p.username, bukti: alamatGambar(bukti || PANGGUNG),
     peninjau: alasan ? tari.nama : null, alasan_tinjauan: alasan || null, ditinjau_pada: alasan ? lalu(menit - 300) : null
   }));
   const laporan = [
-    [sasa, promo, 'HADIAH GRATIS!!! Klik tautan di bio dan kirim kode OTP kamu ke admin kami sekarang juga!', 'Penipuan, meminta kode OTP', 25, 'baru'],
+    [sasa, promo, PENIPUAN, 'Penipuan, meminta kode OTP', 25, 'baru'],
+    [kevin, nara, 'Sketsa suasana pasar sore tadi. Paling suka bagian atap lapaknya! #sketsa', 'Gambarnya jelek', 60, 'baru'],
+    [dimas, sasa, 'Kostum buat Otaku Parade akhirnya jadi. Pedangnya dari busa, tenang saja!', 'Membawa senjata tajam', 80, 'baru'],
     [kevin, ara, 'Ada yang mau bareng ke Zine Market? Aku bawa beberapa zine buat ditukar.', 'Salah tekan', 5000, 'ditutup']
   ].map(([pelapor, p, cuplikan, alasan, menit, status]) => ({
     id: id(), alasan, status, dibuat_pada: lalu(menit), postingan_id: id(), pelapor: pelapor.username, penulis_id: p.id, penulis_nama: p.nama, penulis_username: p.username,
@@ -130,7 +138,7 @@ function susunData() {
     ['laporan_ditutup', 'ara.saturn', 'Postingannya tidak melanggar, pelapor salah tekan', 4900],
     ['verifikasi_disetujui', 'bimakolektif', 'Bukti kegiatannya jelas dan konsisten', 8700]
   ].map(([tindakan, sasaran_username, alasan, menit]) => ({ id: id(), tindakan, alasan, dibuat_pada: lalu(menit), admin_nama: tari.nama, admin_peran: tari.peran, sasaran_username }));
-  const akun = [promo, sasa, dimas, rani, ara, kevin, nara, otaku, bima, tari, { ...saya, aktif: true, dibuat_pada: lalu(200000) }];
+  const akun = [promo, lala, sasa, dimas, rani, ara, kevin, nara, otaku, bima, tari, { ...saya, aktif: true, dibuat_pada: lalu(200000) }];
 
   return { acara: daftarAcara, punyaku, pendaftaran, postingan, komentar, pengajuan, laporan, log, akun };
 }
@@ -146,12 +154,12 @@ const pos = p => ({ ...p, acara: p.acara && ringkas(p.acara) });
 const punyaSaya = p => p.pengguna.id === sesi.pengguna.id;
 const rinci = a => ({
   ...ringkas(a), milik_saya: a.penyelenggara.id === sesi.pengguna.id,
-  jenis: a.jenis.map(j => ({ ...j, tutup_pada: tutupPada(a, j), alasan_tutup: bisaDaftar(a, j) ? '' : 'Ditutup', status_saya: data.pendaftaran.find(p => p.jenis === j && punyaSaya(p) && p.status !== 'ditolak')?.status || null }))
+  jenis: a.jenis.map(j => ({ ...j, tutup_pada: tutupPada(a, j), alasan_tutup: bisaDaftar(a, j) ? '' : j.terisi >= j.kuota ? 'Penuh' : 'Ditutup', status_saya: data.pendaftaran.find(p => p.jenis === j && punyaSaya(p) && p.status !== 'ditolak')?.status || null }))
 });
 const tiketSaya = p => ({
   id: p.id, nama_tampil: p.nama_tampil, status: p.status, harga: p.jenis.harga, alasan_penolakan: p.alasan_penolakan, dibuat_pada: p.dibuat_pada, jenis: p.jenis.nama,
   jam_mulai: p.jenis.jam_mulai, jam_selesai: p.jenis.jam_selesai, acara: p.acara,
-  tiket: p.kode ? { kode: p.kode, status: p.cekin_pada ? 'terpakai' : 'valid', cekin_pada: p.cekin_pada, qr: QR } : null
+  tiket: p.kode ? { kode: p.kode, status: p.acara.dibatalkan ? 'hangus' : p.cekin_pada ? 'terpakai' : 'valid', cekin_pada: p.cekin_pada, qr: QR } : null
 });
 const barisPendaftar = p => ({
   id: p.id, jenis_pendaftaran_id: p.jenis.id, nama_tampil: p.nama_tampil, status: p.status, harga: p.jenis.harga, alasan_penolakan: p.alasan_penolakan, dibuat_pada: p.dibuat_pada,
@@ -169,6 +177,12 @@ const dari = (daftar, nilai) => {
 const catat = (tindakan, sasaran_username, alasan) =>
   data.log.unshift({ id: id(), tindakan, alasan, dibuat_pada: lalu(0), admin_nama: sesi.pengguna.nama, admin_peran: sesi.pengguna.peran, sasaran_username });
 const OK = { ok: true };
+/** Isi formulir acara -> data acara, dipakai saat membuat dan mengedit. */
+const infoAcara = body => ({
+  judul: body.judul, deskripsi: body.deskripsi, tempat: body.tempat, kota: body.kota, provinsi_id: body.provinsi_id, provinsi: '',
+  mulai_pada: new Date(Date.parse(`${body.tanggal}T${body.jam}:00Z`) - ({ WIB: 7, WITA: 8, WIT: 9 }[body.zona] ?? 7) * 60 * MENIT).toISOString(),
+  zona_waktu: body.zona, aturan_refund: body.aturan_refund || null, kategori: { kode: body.kategori, nama: KATEGORI[body.kategori] || body.kategori }
+});
 
 /** [cara, pola alamat, jawaban]. Yang tidak ada di sini dibaca dari server kalau GET, dan ditolak kalau mengubah data. */
 const RUTE = [
@@ -195,6 +209,14 @@ const RUTE = [
     data.komentarTerakhir = baru.id;
     return { id: baru.id };
   }],
+  ['DELETE', /^\/komentar\/(\d+)$/, ({ nilai }) => {
+    const k = dari(data.komentar, nilai);
+    data.komentar.splice(data.komentar.indexOf(k), 1);
+    dari(data.postingan, k.postingan_id).jumlah_komentar -= 1;
+    return OK;
+  }],
+  ['POST', /^\/postingan\/(\d+)\/laporan$/, () => OK],
+  ['POST', /^\/pengguna\/(\d+)\/blokir$/, ({ nilai }) => { data.postingan = data.postingan.filter(p => p.penulis.id !== Number(nilai)); return OK; }],
   ['POST', /^\/komentar\/(\d+)\/suka$/, ({ nilai }) => { const k = dari(data.komentar, nilai); k.disukai = true; k.jumlah_suka += 1; return OK; }],
   ['POST', /^\/postingan\/(\d+)\/simpan$/, ({ nilai }) => { dari(data.postingan, nilai).disimpan = true; return OK; }],
   ['GET', /^\/saya\/simpanan$/, () => ({ postingan: data.postingan.filter(p => p.disimpan).map(pos), ada_lagi: false })],
@@ -218,6 +240,23 @@ const RUTE = [
   ['GET', /^\/penyelenggara\/acara$/, () => ({ acara: data.punyaku.map(a => ({ ...ringkas(a), jumlah_menunggu: data.pendaftaran.filter(p => p.acara === a && p.status === 'menunggu_approval').length })) })],
   ['GET', /^\/acara\/(\d+)\/pendaftar$/, ({ nilai }) => { const a = dari(data.punyaku, nilai); return { jenis: a.jenis, pendaftar: data.pendaftaran.filter(p => p.acara === a).map(barisPendaftar) }; }],
   ['POST', /^\/pendaftaran\/(\d+)\/setujui$/, ({ nilai }) => { terbitkan(dari(data.pendaftaran, nilai)); return OK; }],
+  ['POST', /^\/pendaftaran\/(\d+)\/tolak$/, ({ nilai, body }) => { Object.assign(dari(data.pendaftaran, nilai), { status: 'ditolak', alasan_penolakan: body.alasan }); return OK; }],
+  ['PATCH', /^\/jenis\/(\d+)$/, ({ nilai, body }) => {
+    const jenis = dari(data.punyaku.flatMap(a => a.jenis), nilai);
+    Object.assign(jenis, 'jam_mulai' in body ? { jam_mulai: body.jam_mulai || null, jam_selesai: body.jam_selesai || null } : { ditutup: body.ditutup });
+    return OK;
+  }],
+  ['PUT', /^\/acara\/(\d+)$/, ({ nilai, body }) => {
+    const a = dari(data.punyaku, nilai);
+    Object.assign(a, { ...infoAcara(body), poster: body.poster || a.poster });
+    return OK;
+  }],
+  ['POST', /^\/acara\/(\d+)\/batal$/, ({ nilai }) => { dari(data.punyaku, nilai).dibatalkan = true; return OK; }],
+  ['DELETE', /^\/acara\/(\d+)$/, ({ nilai }) => {
+    const a = dari(data.punyaku, nilai);
+    for (const daftar of [data.punyaku, data.acara]) if (daftar.includes(a)) daftar.splice(daftar.indexOf(a), 1);
+    return { ok: true, hasil: data.pendaftaran.some(p => p.acara === a) ? 'disembunyikan' : 'dihapus' };
+  }],
   ['POST', /^\/acara\/(\d+)\/cekin$/, ({ nilai, body }) => {
     const p = data.pendaftaran.find(x => x.acara.id === Number(nilai) && x.kode === String(body.kode).trim().toUpperCase());
     if (!p) return { hasil: 'tidak_dikenal', tiket: null };
@@ -226,11 +265,8 @@ const RUTE = [
     return { hasil, tiket: { nama_tampil: p.nama_tampil, jenis: p.jenis.nama, cekin_pada: p.cekin_pada } };
   }],
   ['POST', /^\/acara$/, ({ body }) => {
-    const selisih = { WIB: 7, WITA: 8, WIT: 9 }[body.zona] ?? 7;
     const baru = {
-      id: id(), postingan_id: id(), judul: body.judul, deskripsi: body.deskripsi, poster: body.poster, tempat: body.tempat, kota: body.kota, provinsi_id: body.provinsi_id, provinsi: '',
-      mulai_pada: new Date(Date.parse(`${body.tanggal}T${body.jam}:00Z`) - selisih * 60 * MENIT).toISOString(), zona_waktu: body.zona, aturan_refund: body.aturan_refund || null, dibatalkan: false,
-      kategori: { kode: body.kategori, nama: KATEGORI[body.kategori] || body.kategori }, penyelenggara: { ...sesi.pengguna, terverifikasi: true },
+      id: id(), postingan_id: id(), ...infoAcara(body), poster: body.poster, dibatalkan: false, penyelenggara: { ...sesi.pengguna, terverifikasi: true },
       jenis: body.jenis.map(j => ({ ...j, id: id(), kuota: j.kuota ? Number(j.kuota) : null, terisi: 0, tutup_jam_sebelum: j.tutup_jam_sebelum ?? 24, ditutup: false, pertanyaan: j.pertanyaan.map(q => ({ ...q, id: id(), opsi: q.opsi.map(teks => ({ id: id(), teks })) })) }))
     };
     data.punyaku.push(baru);
@@ -265,7 +301,9 @@ const RUTE = [
     return OK;
   }],
   ['GET', /^\/admin\/log$/, () => ({ log: data.log })],
-  ['GET', /^\/admin\/admin$/, () => ({ admin: data.akun.filter(p => ['admin', 'super_admin'].includes(p.peran)) })]
+  ['GET', /^\/admin\/admin$/, () => ({ admin: data.akun.filter(p => ['admin', 'super_admin'].includes(p.peran)) })],
+  ['POST', /^\/admin\/admin\/(\d+)$/, ({ nilai, body }) => { const p = dari(data.akun, nilai); p.peran = 'admin'; catat('admin_ditambahkan', p.username, body.alasan); return OK; }],
+  ['POST', /^\/admin\/admin\/(\d+)\/cabut$/, ({ nilai, body }) => { const p = dari(data.akun, nilai); p.peran = 'pengguna'; catat('admin_dicabut', p.username, body.alasan); return OK; }]
 ];
 
 async function jawab(method, path, body) {
@@ -306,9 +344,11 @@ export const komentarTerakhir = () => data?.komentarTerakhir;
 export const postinganTerakhir = () => data?.postinganTerakhir;
 
 /* Peran "pihak lain" di dalam cerita, dimainkan maskot. */
-const tiketku = () => data?.pendaftaran.find(p => punyaSaya(p) && !p.cekin_pada);
+const tiketku = () => data?.pendaftaran.find(p => punyaSaya(p) && !p.cekin_pada && !p.acara.dibatalkan);
 /** Penyelenggara menyetujui pendaftaran yang baru dikirim. */
 export function setujuiTiketku() { const p = tiketku(); if (p?.status === 'menunggu_approval') terbitkan(p); }
+/** Penyelenggara menolak pendaftaran yang baru dikirim. */
+export function tolakTiketku() { const p = tiketku(); if (p?.status === 'menunggu_approval') Object.assign(p, { status: 'ditolak', alasan_penolakan: 'Bukti pembayaran tidak terbaca' }); }
 /** Penyelenggara memindai tiketnya. */
 export function pindaiTiketku() { const p = tiketku(); if (p?.kode) p.cekin_pada = lalu(0); }
 /** Kode tiket peserta yang terakhir disetujui. */

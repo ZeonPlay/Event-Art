@@ -19,6 +19,7 @@ const kurangGerak = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 /* ---------- Bentuk satu langkah ----------
  * teks     dialog maskot                        emosi    lihat EMOSI di maskot.js (bawaan: tunjuk kalau ada sasaran)
  * sasaran  fungsi pencari elemen yang disorot; langkah dilewati kalau elemennya tidak ada
+ * usai     ditunggu benar dulu (maksimal 8 detik) sebelum kalau dan sasaran diperiksa
  * tekan    pengguna harus menekan sasarannya    kalau    langkah hanya tampil kalau fungsi ini benar
  * sebelum  dijalankan dulu, mis. pindah halaman tunggu   batas menunggu sasaran (ms), untuk isi yang masih dimuat
  * aksi     maskot menggerakkan halaman sendiri; boleh mengembalikan fungsi untuk memulihkan keadaannya
@@ -78,6 +79,7 @@ function buatPanggung() {
     bunyi('lanjut');
   });
   el.addEventListener('click', bukaSuara, true);
+  el.addEventListener('click', event => event.stopPropagation());   // halaman tidak menganggapnya klik di luar menu, lalu menutup menunya
   mulaiSuara();
   dialog.before(maskot.el);
 
@@ -190,7 +192,10 @@ function buatPanggung() {
       const z = skalaLayar(), r = elemen.getBoundingClientRect(), { h } = layar();
       const atas = r.top / z, bawah = r.bottom / z, ruang = h * .1;
       const tinggi = bawah - atas > h * .46;
-      if (atas >= ruang * .4 && (tinggi ? atas <= ruang * 1.5 : bawah <= h - 4)) return;   // sudah terlihat
+      // Di HP menu bawah menutupi isi halaman, kecuali jendela yang tampil di atasnya.
+      const menu = cari('.mobile-bottom');
+      const batas = terlihat(menu) && !elemen.closest('.mobile-bottom, .modal-backdrop') ? menu.getBoundingClientRect().top / z : h;
+      if (atas >= ruang * .4 && (tinggi ? atas <= ruang * 1.5 : bawah <= batas - 4)) return;   // sudah terlihat
       elemen.style.scrollMarginTop = tinggi ? `${ruang}px` : '';
       elemen.scrollIntoView({ block: tinggi ? 'start' : 'center', inline: 'nearest', behavior: kurangGerak() ? 'instant' : 'smooth' });
       elemen.style.scrollMarginTop = '';
@@ -299,51 +304,69 @@ export async function jalankanTutorial(nama, susun, { siapkan, bereskan, ulang =
     (l.tekan ? p.tekan : p.tombol.lastElementChild).focus({ preventScroll: true });
 
     const selesai = new Promise(resolve => { jawab = resolve; });
+    // Selama maskot mengisi contoh, tombolnya "Percepat": sisanya langsung terisi, tapi langkahnya belum berganti.
+    let sibuk = !!l.aksi, ngebut = false, percepat;
+    const dipercepat = new Promise(resolve => { percepat = () => { ngebut = true; resolve(); }; });
+    const santai = () => masih && !ngebut;
+    const tombolLanjut = p.tombol.lastElementChild;
+    if (sibuk) tombolLanjut.textContent = 'Percepat';
+    tombolLanjut?.classList.toggle('is-utama', !sibuk);
     const bantu = {
-      /** Menunggu, tapi langsung lanjut kalau pengguna sudah pindah langkah. */
-      jeda: ms => Promise.race([jeda(kurangGerak() ? ms / 2 : ms), selesai]),
-      /** Isi formulir seperti diketik, sorotannya mengikuti. Kalau pengguna sudah lanjut, sisanya langsung terisi. */
+      /** Menunggu, kecuali pengguna menekan Percepat atau langkahnya sudah berganti. */
+      jeda: ms => Promise.race([jeda(kurangGerak() ? ms / 2 : ms), selesai, dipercepat]),
+      /** Menunggu elemen yang baru muncul setelah halaman selesai memproses. */
+      async tunggu(pemilih) { for (let i = 0; i < 60 && !berhenti && !cari(pemilih); i++) await jeda(50); },
+      /** Isi formulir pelan-pelan seperti diketik, sorotannya mengikuti. */
       async isi(pemilih, nilai) {
         const el = cari(pemilih);
         if (!el || berhenti) return;
-        if (masih) { elemen = el.closest('.field') || el; p.sorot(elemen); await bantu.jeda(450); }
+        if (santai()) { elemen = el.closest('.field') || el; p.sorot(elemen); await bantu.jeda(900); }
         const beri = isi => { if (el.type === 'checkbox') el.checked = isi; else el.value = isi; el.dispatchEvent(new Event('input', { bubbles: true })); };
-        if (el.matches('textarea, input:not([type]), input[type="text"]')) {
-          for (let n = 1; n < nilai.length && masih && !kurangGerak(); n++) { beri(nilai.slice(0, n)); if (n % 2) bunyi('ketik'); await bantu.jeda(28); }
+        if (el.matches('textarea, input:not([type]), input[type="text"], input[type="number"]')) {
+          for (let n = 1; n < nilai.length && santai() && !kurangGerak(); n++) { beri(nilai.slice(0, n)); if (n % 2) bunyi('ketik'); await bantu.jeda(55); }
         }
         beri(nilai);
         el.dispatchEvent(new Event('change', { bubbles: true }));
-        await bantu.jeda(250);
+        await bantu.jeda(1000);   // sempat dibaca dulu
       },
       /** Tekan tombol yang dibutuhkan isian berikutnya. Tetap ditekan walau pengguna sudah lanjut, supaya formulirnya lengkap. */
       async klik(pemilih) {
         if (!cari(pemilih) || berhenti) return;
-        if (masih) { elemen = cari(pemilih); p.sorot(elemen); await bantu.jeda(650); }
-        if (masih && !berhenti) { p.riak(cari(pemilih) || elemen); bunyi('tekan'); }
+        if (santai()) { elemen = cari(pemilih); p.sorot(elemen); await bantu.jeda(1100); }
+        if (santai() && !berhenti) { p.riak(cari(pemilih) || elemen); bunyi('tekan'); }
         if (!berhenti) cari(pemilih)?.click();
-        await bantu.jeda(450);
+        await bantu.jeda(800);
       },
       /** Pasang berkas contoh ke kolom unggah. */
       async berkas(pemilih, file) {
         const el = cari(pemilih);
         if (!el || berhenti) return;
-        if (masih) { elemen = el.closest('.field, .upload-box, .pc') || el; p.sorot(elemen); await bantu.jeda(700); }
+        if (santai()) { elemen = el.closest('.field, .upload-box, .pc') || el; p.sorot(elemen); await bantu.jeda(1000); }
         const isi = new DataTransfer();
         isi.items.add(file);
         el.files = isi.files;
         for (const jenis of ['input', 'change']) el.dispatchEvent(new Event(jenis, { bubbles: true }));
         bunyi('tekan');
-        await bantu.jeda(500);
+        await bantu.jeda(1200);
       },
       async ketuk(el) { if (!masih || berhenti || !terlihat(el)) return; p.riak(el); bunyi('tekan'); await jeda(160); if (masih && !berhenti) el.click(); }
     };
-    const aksi = l.aksi?.(bantu).then(f => { pulihkan = f; });
+    const jalankanAksi = async () => {
+      while (p.mengetik() && masih) await jeda(80);   // kalimatnya dibaca dulu, baru contohnya
+      try { pulihkan = await l.aksi(bantu); } finally {
+        sibuk = false;
+        diamSejak = performance.now();
+        if (masih) { tombolLanjut.textContent = 'Lanjut'; tombolLanjut.classList.add('is-utama'); }
+      }
+    };
+    const aksi = l.aksi && jalankanAksi();
 
     p.el.onclick = event => {
       diamSejak = performance.now();
       const pilih = event.target.closest('[data-pilih]');
       if (event.target.closest('.tur-tekan')) { bunyi('tekan'); return jawab('tekan'); }
       if (p.mengetik() && !l.pilihan) return p.selesaikanKetikan();   // ketukan pertama: tampilkan seluruh teks
+      if (sibuk) { if (pilih) { bunyi('lanjut'); percepat(); } return; }
       if (pilih) { setelahTutup = l.pilihan?.[pilih.dataset.pilih]?.[1] || null; bunyi('lanjut'); return jawab('lanjut'); }
       if (l.pilihan) return;
       if (!l.tekan) { bunyi('lanjut'); return jawab('lanjut'); }
@@ -386,6 +409,9 @@ export async function jalankanTutorial(nama, susun, { siapkan, bereskan, ulang =
     const langkah = susun();
     for (let i = 0; i < langkah.length && !berhenti; i++) {
       const l = langkah[i];
+      // Tombol sebelumnya mungkin masih diproses halaman (mengirim, memuat): syaratnya dicek setelah itu selesai.
+      for (let t = 0; l.usai && !l.usai() && t < 8000 && !berhenti; t += 60) await jeda(60);
+      if (berhenti) break;
       if (l.kalau && !l.kalau()) continue;
       p.progres(i + 1, langkah.length);
       l.sebelum?.();
@@ -421,6 +447,17 @@ export async function jalankanTutorial(nama, susun, { siapkan, bereskan, ulang =
   }
   setelahTutup?.();
 }
+
+/* ---------- Langkah yang dipakai di beberapa tutorial ---------- */
+const dialogAlasan = () => cari('#reasonText');
+/** Dua langkah setelah tombol yang meminta alasan: alasannya diisikan maskot, lalu pengguna menekan konfirmasinya. */
+export const isiAlasan = (alasan, teks, tombol) => [
+  {
+    kalau: dialogAlasan, sasaran: () => dialogAlasan()?.closest('.modal'), emosi: 'ide', teks,
+    async aksi(bantu) { await bantu.jeda(500); await bantu.isi('#reasonText', alasan); }
+  },
+  { kalau: () => dialogAlasan()?.value, sasaran: () => dialogAlasan()?.closest('form').querySelector('[type="submit"]'), tekan: true, teks: tombol }
+];
 
 /* ---------- Kapan tutorial muncul sendiri ---------- */
 const BOT = /bot|crawl|spider|slurp|lighthouse|preview|facebookexternalhit/i;

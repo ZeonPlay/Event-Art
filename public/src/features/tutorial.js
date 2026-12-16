@@ -14,8 +14,8 @@ import { getDetailId } from './feed.js';
 import { lupakanAcaraku } from './organizer.js';
 import { lupakanProfil } from './profile.js';
 import { renderTickets, lupakanTiket } from './tickets.js';
-import { berkasFoto, berkasPoster, berkasQris, berkasStruk, kodeTerakhir, komentarTerakhir, postinganTerakhir, latihanTamu, mulaiLatihan, pindaiTiketku, selesaiLatihan, setujuiTiketku } from './latihan.js';
-import { bolehOtomatis, cari, jalankanTutorial, permintaanTutorial, semua, tampak, terlihat } from './pemandu.js';
+import { berkasFoto, berkasPoster, berkasQris, berkasStruk, kodeTerakhir, komentarTerakhir, postinganTerakhir, latihanTamu, mulaiLatihan, pindaiTiketku, selesaiLatihan, setujuiTiketku, tolakTiketku } from './latihan.js';
+import { bolehOtomatis, cari, isiAlasan, jalankanTutorial, permintaanTutorial, semua, tampak, terlihat } from './pemandu.js';
 
 const modalBuka = id => () => document.getElementById(id).classList.contains('open');
 const diAcara = modalBuka('eventModal');
@@ -34,6 +34,9 @@ const diDetail = () => !!cari('[data-view-panel="post"]:not([hidden]) .d-post .p
 const komentarku = () => komentarTerakhir() && tampak(`#cList [data-cid="${komentarTerakhir()}"]`);
 /** Komentar pertama yang bukan milik pengguna. */
 const komentarOrang = () => semua('#cList .c-row:not(.is-reply)').find(el => Number(el.dataset.cid) !== komentarTerakhir() && terlihat(el));
+const postinganPenipu = () => semua('#homePostPreview .post').find(el => el.textContent.includes('HADIAH GRATIS')) || null;
+const menuPenipu = pemilih => () => postinganPenipu()?.querySelector(`.report-menu.show ${pemilih}`) || null;
+const diFormLagi = () => cari('#registrationForm');
 const modalPosting = modalBuka('postModal');
 const keBeranda = () => { navigate('home'); window.scrollTo({ top: 0, behavior: 'instant' }); };
 
@@ -49,7 +52,7 @@ const langkahUmum = () => {
       sasaran: () => tampak('.feed-tabs'), teks: 'Ini Beranda. Kabar dan acara baru muncul di sini. Lihat, aku pindahkan ke Terbaru!',
       async aksi(bantu) {
         const semula = cari('.feed-tab.active');
-        await bantu.jeda(1500);
+        await bantu.jeda(500);
         await bantu.ketuk(cari('[data-feed-tab="latest"]'));
         return () => { if (semula && !semula.classList.contains('active')) semula.click(); };
       }
@@ -58,41 +61,54 @@ const langkahUmum = () => {
 
     // Di dalam postingan: komentar, balas, simpan, bagikan, ikuti.
     { sasaran: () => tampak('#homePostPreview [data-act="chat"]'), tekan: true, teks: 'Mau ikut mengobrol? Tekan ikon komentar untuk membuka postingannya!' },
-    { kalau: diDetail, sasaran: komentarOrang, tunggu: 5000, teks: 'Semua komentar ada di sini. Yang terbaru paling atas.' },
+    { usai: diDetail, kalau: diDetail, sasaran: komentarOrang, tunggu: 5000, teks: 'Semua komentar ada di sini. Yang terbaru paling atas.' },
     { kalau: diDetail, sasaran: () => { const el = komentarOrang()?.querySelector('.c-like:not(.on)'); return el && terlihat(el) ? el : null; }, tekan: true, emosi: 'sayang', teks: 'Komentar juga bisa disukai. Coba tekan hatinya!' },
     {
       kalau: diDetail, sasaran: () => tampak('#cForm'), emosi: 'ide', teks: 'Sekarang giliranmu berkomentar. Aku tuliskan contohnya, ya!',
-      async aksi(bantu) { await bantu.jeda(1200); await bantu.isi('#cForm input', 'Keren banget! Atap lapaknya detail sekali.'); }
+      async aksi(bantu) { await bantu.jeda(500); await bantu.isi('#cForm input', 'Keren banget! Atap lapaknya detail sekali.'); }
     },
     { kalau: () => cari('#cForm input')?.value, sasaran: () => tampak('#cForm [type="submit"]'), tekan: true, teks: 'Tekan Kirim!' },
-    { kalau: diDetail, sasaran: komentarku, tunggu: 4000, emosi: 'senang', teks: 'Komentarmu langsung muncul! Kalau salah tulis, tekan Hapus di bawahnya.' },
+    { kalau: diDetail, sasaran: komentarku, tunggu: 4000, emosi: 'senang', teks: 'Komentarmu langsung muncul!' },
     { kalau: diDetail, sasaran: () => komentarOrang()?.querySelector('.c-reply'), tekan: true, teks: 'Mau menanggapi komentar orang? Tekan ini untuk membalas.' },
     {
       kalau: () => cari('#cList .c-field'), sasaran: () => tampak('#cList .c-field'), emosi: 'ide', teks: 'Balasanmu otomatis menyebut namanya. Aku tuliskan, ya.',
-      async aksi(bantu) { await bantu.jeda(1200); await bantu.isi('#cList .c-field input', 'Setuju, aku juga penasaran!'); }
+      async aksi(bantu) { await bantu.jeda(500); await bantu.isi('#cList .c-field input', 'Setuju, aku juga penasaran!'); }
     },
     { kalau: () => cari('#cList .c-field input')?.value, sasaran: () => tampak('#cList .c-field .button-primary'), tekan: true, teks: 'Kirim balasannya!' },
-    { kalau: () => diDetail() && cari('#cList .is-reply'), sasaran: komentarku, tunggu: 4000, emosi: 'senang', teks: 'Balasanmu masuk tepat di bawah komentarnya, jadi obrolannya tidak tercampur.' },
+    { usai: () => !cari('#cList .c-field'), kalau: () => diDetail() && cari('#cList .is-reply'), sasaran: komentarku, tunggu: 4000, emosi: 'senang', teks: 'Balasanmu masuk tepat di bawah komentarnya, jadi obrolannya tidak tercampur.' },
+    { kalau: diDetail, sasaran: () => komentarku()?.querySelector('.c-delete'), tekan: true, emosi: 'bingung', teks: 'Bagaimana kalau salah tulis? Hapus saja komentarmu. Tekan Hapus!' },
+    { kalau: () => cari('[data-yes]'), sasaran: () => tampak('[data-yes]'), tekan: true, teks: 'Yang dihapus tidak bisa kembali, makanya ditanya dulu. Tekan Hapus.' },
+    { usai: () => !komentarku(), kalau: () => diDetail() && !komentarku(), sasaran: komentarOrang, tunggu: 3000, emosi: 'senang', teks: 'Sudah bersih! Komentar orang lain tidak ikut terhapus.' },
     { kalau: diDetail, sasaran: () => tampak('#detail .d-post [data-act="mark"]:not(.on)'), tekan: true, teks: 'Mau lihat lagi nanti? Tekan Simpan!' },
     { kalau: diDetail, sasaran: () => tampak('#detail .d-post [data-act="share"]'), tekan: true, teks: 'Mau kasih lihat teman? Tekan Bagikan!' },
     { kalau: diDetail, sasaran: () => tampak('#detail .d-post [data-act="share"]'), emosi: 'senang', teks: 'Di HP kamu bisa langsung memilih WhatsApp atau aplikasi lain. Di laptop, tautannya disalin dan tinggal ditempel.' },
     { kalau: diDetail, sasaran: () => tampak('#detail .d-post .s-follow'), tekan: true, emosi: 'semangat', teks: 'Suka karya-karyanya? Ikuti orangnya, dan kabarnya muncul di tab Mengikuti.' },
-    { kalau: diDetail, sasaran: () => tampak('#detail .d-post .more-btn'), teks: 'Ada postingan yang mengganggu? Laporkan atau blokir akunnya dari titik tiga ini.' },
     { kalau: diDetail, sasaran: () => tampak('#dBack'), tekan: true, teks: 'Oke, kembali ke Beranda.' },
+
+    // Kalau ketemu penipu: laporkan, lalu blokir.
+    { sasaran: postinganPenipu, tunggu: 4000, emosi: 'kaget', teks: 'Eh, postingan ini minta kode OTP! Bagaimana kalau ketemu yang begini? Jangan diikuti, ya.' },
+    { sasaran: () => postinganPenipu()?.querySelector('.more-btn'), tekan: true, teks: 'Laporkan saja. Tekan titik tiganya!' },
+    { kalau: menuPenipu('button'), sasaran: menuPenipu('button'), tekan: true, teks: 'Tekan Laporkan postingan.' },
+    ...isiAlasan('Penipuan, meminta kode OTP', 'Ceritakan masalahnya, supaya admin cepat paham. Aku tuliskan, ya.', 'Tekan Laporkan!'),
+    { sasaran: postinganPenipu, tunggu: 3000, emosi: 'senang', teks: 'Laporannya sampai ke admin. Kalau terbukti melanggar, postingannya disembunyikan.' },
+    { sasaran: () => postinganPenipu()?.querySelector('.more-btn'), tekan: true, emosi: 'marah', teks: 'Masih malas melihatnya? Blokir juga akunnya. Tekan titik tiganya lagi.' },
+    { kalau: menuPenipu('[data-block]'), sasaran: menuPenipu('[data-block]'), tekan: true, teks: 'Sekarang tekan Blokir akun.' },
+    { kalau: () => cari('[data-yes]'), sasaran: () => tampak('[data-yes]'), tekan: true, teks: 'Tekan Blokir untuk memastikan.' },
+    { kalau: () => !cari('[data-yes]'), emosi: 'senang', teks: 'Hilang! Kalian tidak bisa saling melihat lagi. Berubah pikiran? Buka blokirnya di Pengaturan.' },
 
     // Membuat postingan.
     { sasaran: () => tampak('.composer'), tunggu: 4000, tekan: true, emosi: 'ide', teks: 'Punya karya atau cerita? Coba buat postingan dari sini!' },
     {
       kalau: modalPosting, sasaran: () => tampak('#postText'), emosi: 'semangat', teks: 'Tulis ceritamu, lalu tambahkan foto dan topiknya. Aku contohkan!',
       async aksi(bantu) {
-        await bantu.jeda(1200);
+        await bantu.jeda(500);
         await bantu.isi('#postText', 'Jalan-jalan ke pasar kreatif hari ini. Seru banget!');
         await bantu.berkas('#postPhoto', berkasFoto());
         await bantu.isi('#postTopic', 'pasar');
       }
     },
     { kalau: () => modalPosting() && cari('#postText').value, sasaran: () => tampak('.pc-submit'), tekan: true, teks: 'Sudah siap. Tekan Posting!' },
-    { kalau: () => !modalPosting(), sasaran: () => postinganTerakhir() && tampak(`#homePostPreview .post[data-post-id="${postinganTerakhir()}"]`), tunggu: 5000, emosi: 'senang', teks: 'Terbit! Postinganmu bisa disukai, dikomentari, dan dibagikan juga.' },
+    { usai: () => !modalPosting(), kalau: () => !modalPosting(), sasaran: () => postinganTerakhir() && tampak(`#homePostPreview .post[data-post-id="${postinganTerakhir()}"]`), tunggu: 5000, emosi: 'senang', teks: 'Terbit! Postinganmu bisa disukai, dikomentari, dan dibagikan juga.' },
 
     { sasaran: () => tampak('#homeEventStrip') || (cari('#upcomingEvents .event-mini') && tampak('.right-block')), emosi: 'senang', teks: 'Acara yang paling dekat waktunya selalu ada di sini.' },
     { sasaran: () => tampak('[data-nav="explore"]'), tekan: true, teks: 'Mau lihat semua acara? Tekan Jelajahi!' },
@@ -101,7 +117,7 @@ const langkahUmum = () => {
       async aksi(bantu) {
         const kembali = () => cari('[data-filter="all"]').click();
         const kartu = kartuContoh();
-        await bantu.jeda(1500);
+        await bantu.jeda(500);
         if (kartu) await bantu.ketuk(cari(`[data-filter="${kartu.dataset.category}"]`));
         return kembali;
       }
@@ -110,11 +126,12 @@ const langkahUmum = () => {
     { kalau: diAcara, sasaran: () => cari('#eventModalContent #eventTitle') && tampak('#eventModalContent .meta-line'), tunggu: 8000, teks: 'Tanggal, jam, dan tempatnya ada di sini. Cek dulu sebelum berangkat.' },
 
     // Mendaftar lomba berbayar sampai bukti bayarnya terkirim.
+    { kalau: () => diAcara() && ikut, sasaran: () => semua('#eventModalContent .registration-choice').find(el => el.querySelector('button:disabled')), emosi: 'bingung', teks: 'Bagaimana kalau tempatnya habis? Tombolnya mati seperti ini. Makanya daftar lebih awal, ya!' },
     { kalau: () => diAcara() && tombolDaftar(), sasaran: tombolDaftar, tekan: true, emosi: 'semangat', teks: 'Ada lomba cosplay! Kita coba ikut, yuk. Tekan Daftar!' },
     {
       kalau: () => cari('#registrationForm'), sasaran: () => tampak('#registrationForm .field'), emosi: 'ide', teks: 'Isi formulir dari penyelenggara. Biar cepat, aku yang isikan contohnya!',
       async aksi(bantu) {
-        await bantu.jeda(1200);
+        await bantu.jeda(500);
         for (const el of semua('#registrationForm [data-q]')) await bantu.isi(`#${el.id}`, el.type === 'checkbox' ? true : el.options ? el.options[1].value : 'Penyihir Bulan');
       }
     },
@@ -123,7 +140,7 @@ const langkahUmum = () => {
     {
       kalau: () => cari('#paymentProof'), sasaran: () => tampak('#registerContent .upload-box'), emosi: 'ide', teks: 'Setelah bayar, unggah tangkapan layarnya di sini. Aku pasangkan bukti contoh, ya.',
       async aksi(bantu) {
-        await bantu.jeda(1300);
+        await bantu.jeda(500);
         await bantu.berkas('#paymentProof', berkasStruk());
       }
     },
@@ -134,14 +151,33 @@ const langkahUmum = () => {
     { kalau: diAcara, sasaran: () => tampak('#eventModal .modal-close'), tekan: true, teks: 'Sekarang tutup dulu jendelanya.' },
     { kalau: () => cari('[data-view-panel="tickets"]').hidden && !diFormDaftar(), sasaran: () => tampak('[data-nav="tickets"]'), tekan: true, teks: 'Lalu tiketnya ke mana? Tekan yang ini!' },
 
-    { kalau: () => ikut, sasaran: () => tampak('[data-view-panel="tickets"] .tk-item .tk-status.wait'), tunggu: 8000, emosi: 'mikir', teks: 'Terkirim! Sekarang penyelenggara memeriksa pembayaranmu dulu. Statusnya bisa kamu pantau di sini.' },
-    { sasaran: tiketPertama, tunggu: 5000, tekan: true, emosi: 'kaget', sebelum: () => { setujuiTiketku(); renderTickets(); }, teks: ikut ? 'Wah, sudah disetujui! Tiketmu terbit. Tekan untuk membukanya!' : 'Tiket yang sudah disetujui muncul di sini. Tekan untuk membukanya!' },
+    { usai: () => !diFormDaftar(), kalau: () => ikut, sasaran: () => tampak('[data-view-panel="tickets"] .tk-item .tk-status.wait'), tunggu: 8000, emosi: 'mikir', teks: 'Terkirim! Sekarang penyelenggara memeriksa pembayaranmu dulu. Statusnya bisa kamu pantau di sini.' },
+    // Ditolak, lalu mendaftar lagi.
+    { kalau: () => ikut, sebelum: () => { tolakTiketku(); renderTickets(); }, sasaran: () => tampak('[data-view-panel="tickets"] .tk-status.bad')?.closest('.tk'), tunggu: 4000, emosi: 'kaget', teks: 'Yah, ditolak! Bagaimana kalau begini? Tenang, baca dulu alasannya: bukti bayarnya tidak terbaca.' },
+    { kalau: () => ikut, sasaran: () => tampak('[data-nav="explore"]'), tekan: true, emosi: 'semangat', teks: 'Kamu boleh mendaftar lagi. Tekan Jelajahi!' },
+    { kalau: () => ikut, sasaran: kartuContoh, tunggu: 4000, tekan: true, teks: 'Buka lagi acaranya.' },
+    { kalau: () => diAcara() && ikut, sasaran: tombolDaftar, tunggu: 6000, tekan: true, teks: 'Tombol Daftarnya masih ada. Tekan!' },
+    {
+      kalau: diFormLagi, sasaran: () => tampak('#registrationForm .field'), emosi: 'ide', teks: 'Isinya sama seperti tadi, tapi bukti bayarnya kita ganti dengan yang jelas.',
+      async aksi(bantu) {
+        await bantu.jeda(500);
+        for (const el of semua('#registrationForm [data-q]')) await bantu.isi(`#${el.id}`, el.type === 'checkbox' ? true : el.options ? el.options[1].value : 'Penyihir Bulan');
+        await bantu.klik('#registrationForm [type="submit"]');
+        await bantu.tunggu('#paymentProof');
+        await bantu.berkas('#paymentProof', berkasStruk());
+      }
+    },
+    { kalau: () => cari('#paySend'), sasaran: () => tampak('#paySend'), tekan: true, teks: 'Kirim ulang!' },
+
+    { usai: () => !diFormDaftar(), kalau: () => !diFormDaftar() && !diAcara(), sasaran: tiketPertama, tunggu: 5000, tekan: true, emosi: 'kaget', sebelum: () => { setujuiTiketku(); renderTickets(); }, teks: ikut ? 'Wah, kali ini disetujui! Tiketmu terbit. Tekan untuk membukanya!' : 'Tiket yang sudah disetujui muncul di sini. Tekan untuk membukanya!' },
     {
       kalau: tiketTerbuka, sasaran: () => tampak('#ticketModal .tk-qrwrap'), emosi: 'semangat', teks: 'Ini QR tiketmu. Di lokasi, tunjukkan ke penyelenggara. Pura-puranya sekarang sedang dipindai...',
       async aksi(bantu) { await bantu.jeda(2200); pindaiTiketku(); }
     },
     { kalau: tiketTerbuka, sebelum: pindaiTiketku, sasaran: () => cari('#ticketModal .tk-cekin') && tampak('#ticketModal .tk-qrwrap'), tunggu: 5000, emosi: 'senang', pesta: true, teks: 'Cek-in berhasil! Tandanya langsung muncul di tiketmu, dan kamu boleh masuk.' },
     { kalau: () => cari('#ticketModal'), sasaran: () => tampak('#ticketModal .tk-close'), tekan: true, teks: 'Oke, tutup tiketnya.' },
+    { sasaran: () => semua('[data-view-panel="tickets"] .tk').find(el => el.textContent.includes('Acara dibatalkan')), emosi: 'bingung', teks: 'Bagaimana kalau acaranya batal? Tiketnya jadi Hangus dan tidak bisa dipakai, seperti yang ini.' },
+    { kalau: () => cari('[data-view-panel="tickets"] .tk-item'), emosi: 'ide', teks: 'Uangnya dikembalikan penyelenggara sesuai aturan refund. Kalau tidak kunjung kembali, laporkan postingan acaranya ke admin.' },
 
     { sasaran: () => tampak('.mobile-bottom [data-nav="profile"], .left-rail [data-nav="profile"]'), tekan: true, teks: 'Terakhir, tekan profilmu.' },
     { sasaran: () => tampak('.profile-overview:not(.is-memuat)'), tunggu: 5000, teks: `Ini profilmu${tamu ? ' nanti' : ''}. Ganti foto dan bio, atau lihat lagi postinganmu dari sini.` },
@@ -160,6 +196,10 @@ const diKelola = () => cari('#organizerRoot .og-tabs');
 const tabKelola = nama => () => tampak(`.og-tabs [data-tab="${nama}"]`);
 /** Baris pendaftar yang tadi disetujui, dikenali dari kode tiketnya. */
 const barisDisetujui = () => semua('#organizerRoot .og-reg').find(el => kodeTerakhir() && el.querySelector('.og-ticket code')?.textContent === kodeTerakhir());
+const kartuLampion = () => semua('.og-card, .xp-card').find(el => terlihat(el) && el.textContent.includes('Malam Lampion')) || null;
+/** Kotak lomba di Pengaturan (yang pertama tiket masuk). */
+const kotakLomba = isi => () => semua('#organizerRoot .og-type').find(el => el.textContent.includes('Lomba Merakit'))?.querySelector(isi) || null;
+const hasilCekin = tanda => () => tampak(`#organizerRoot .og-result.${tanda}`);
 const diFormLomba = () => diFormAcara() && cari('#ceTypes .ce-type');
 const tigaMingguLagi = () => new Date(Date.now() + 21 * 86400000).toISOString().slice(0, 10);
 
@@ -168,44 +208,66 @@ const langkahPenyelenggara = () => [
   { emosi: 'senang', teks: 'Acara dan pesertanya cuma data latihan. Acaramu yang asli aman, jadi tekan saja.' },
   { sasaran: () => tampak('.og-stats'), tunggu: 6000, teks: 'Ringkasannya di sini: acara yang akan datang dan pendaftar yang menunggu persetujuanmu.' },
 
+  { sasaran: () => tampak('.og-list'), teks: 'Di bawahnya semua acaramu. Yang sudah selesai atau dibatalkan dikumpulkan di bagian terpisah.' },
+
   // Memeriksa pendaftar.
   { sasaran: () => semua('.og-card').find(el => el.querySelector('.og-wait')), tekan: true, emosi: 'kaget', teks: 'Eh, ada yang menunggu persetujuan! Buka acaranya.' },
-  { sasaran: () => tampak('#organizerRoot .og-reg.is-wait'), tunggu: 6000, teks: 'Ini pendaftar barunya: jawaban formulir dan bukti bayarnya. Cek dulu uangnya benar-benar masuk ke rekeningmu.' },
+  { sasaran: () => tampak('#organizerRoot .og-mini'), tunggu: 6000, teks: 'Ini halaman Kelola. Jumlah pendaftar, yang menunggu, yang disetujui, dan yang sudah datang terlihat di sini.' },
+  { kalau: diKelola, sasaran: () => tampak('#organizerRoot .og-reg.is-wait'), teks: 'Ini pendaftar barunya, lengkap dengan jawaban formulir yang kamu buat.' },
+  { kalau: diKelola, sasaran: () => tampak('#organizerRoot .og-reg.is-wait .og-proof'), emosi: 'mikir', teks: 'Yang ini bukti bayarnya, tekan untuk memperbesar. Cocokkan dulu dengan uang yang masuk ke rekeningmu, ya.' },
   { kalau: diKelola, sasaran: () => tampak('#organizerRoot [data-org="approve"]'), tekan: true, teks: 'Yang ini sudah beres. Tekan Setujui!' },
   { kalau: () => cari('[data-yes]'), sasaran: () => tampak('[data-yes]'), tekan: true, teks: 'Karena berbayar, kamu ditanya sekali lagi. Tekan Setujui.' },
   { kalau: diKelola, sasaran: barisDisetujui, tunggu: 4000, emosi: 'senang', teks: 'Tiketnya langsung terbit, lengkap dengan kodenya. Pesertanya bisa melihat QR-nya di akun mereka.' },
 
+  { kalau: diKelola, sasaran: () => tampak('#organizerRoot [data-org="reject"]'), tekan: true, emosi: 'mikir', teks: 'Pendaftar berikutnya buktinya buram. Kalau ada yang tidak beres, tekan Tolak.' },
+  {
+    kalau: () => cari('#reasonText'), sasaran: () => tampak('#reasonText'), emosi: 'ide', teks: 'Alasannya wajib diisi, dan pesertanya bisa membacanya. Aku tuliskan contohnya.',
+    async aksi(bantu) { await bantu.jeda(500); await bantu.isi('#reasonText', 'Bukti pembayaran tidak terbaca'); }
+  },
+  { kalau: () => cari('#reasonText')?.value, sasaran: () => tampak('.modal-backdrop.open form:has(#reasonText) [type="submit"]'), tekan: true, teks: 'Sekarang tekan Tolak.' },
+  { kalau: diKelola, sasaran: () => tampak('#organizerRoot [data-filter="ditolak"]'), tunggu: 3000, tekan: true, teks: 'Pendaftarnya sudah banyak? Saring menurut statusnya. Coba tekan Ditolak!' },
+  { kalau: diKelola, sasaran: () => tampak('#organizerRoot .og-reg'), teks: 'Nah, yang ditolak terkumpul di sini beserta alasannya. Pesertanya masih boleh mendaftar lagi.' },
+
   // Cek-in di hari acara.
   { kalau: diKelola, sasaran: tabKelola('cekin'), tekan: true, teks: 'Sekarang bayangkan hari acaranya tiba. Tekan Cek-in!' },
-  { kalau: diKelola, sasaran: () => tampak('#organizerRoot [data-org="scan"]'), tunggu: 3000, emosi: 'ide', teks: 'Di lokasi, pindai QR peserta dengan kamera dari sini.' },
+  { kalau: diKelola, sasaran: () => tampak('#organizerRoot .og-progress'), tunggu: 3000, teks: 'Berapa orang yang sudah datang? Hitungannya bergerak sendiri setiap ada yang cek-in.' },
+  { kalau: diKelola, sasaran: () => tampak('#organizerRoot [data-org="scan"]'), emosi: 'ide', teks: 'Di lokasi, pindai QR peserta dengan kamera dari sini.' },
+  { kalau: diKelola, sasaran: () => tampak('#organizerRoot .og-photo-btn'), teks: 'Kameranya bermasalah? Foto dulu QR-nya, lalu pilih fotonya lewat tombol ini.' },
   {
-    kalau: () => cari('#checkinCode') && kodeTerakhir(), sasaran: () => tampak('#organizerRoot .og-code'), teks: 'Kameranya bermasalah? Ketik saja kode tiketnya. Aku isikan kode yang tadi, ya.',
-    async aksi(bantu) { await bantu.jeda(1300); await bantu.isi('#checkinCode', kodeTerakhir()); }
+    kalau: () => cari('#checkinCode') && kodeTerakhir(), sasaran: () => tampak('#organizerRoot .og-code'), teks: 'Atau ketik kode tiketnya. Aku isikan kode yang tadi, ya.',
+    async aksi(bantu) { await bantu.jeda(500); await bantu.isi('#checkinCode', kodeTerakhir()); }
   },
   { kalau: () => cari('#checkinCode')?.value, sasaran: () => tampak('#organizerRoot .og-code [type="submit"]'), tekan: true, teks: 'Tekan Cek-in!' },
-  { kalau: diKelola, sasaran: () => tampak('#organizerRoot .og-result'), tunggu: 3000, emosi: 'senang', teks: 'Sah! Satu tiket hanya bisa dipakai sekali, jadi tidak bisa dipinjamkan ke teman.' },
+  { kalau: diKelola, sasaran: hasilCekin('ok'), tunggu: 3000, emosi: 'senang', teks: 'Sah! Nama dan jenis tiketnya muncul, jadi kamu bisa mencocokkan orangnya.' },
+  {
+    kalau: () => cari('#checkinCode') && kodeTerakhir(), sasaran: () => tampak('#organizerRoot .og-code'), emosi: 'mikir', teks: 'Bagaimana kalau tiketnya dipinjamkan ke teman? Kita coba masukkan kode yang sama.',
+    async aksi(bantu) { await bantu.jeda(500); await bantu.isi('#checkinCode', kodeTerakhir()); }
+  },
+  { kalau: () => cari('#checkinCode')?.value, sasaran: () => tampak('#organizerRoot .og-code [type="submit"]'), tekan: true, teks: 'Tekan Cek-in lagi!' },
+  { kalau: diKelola, sasaran: hasilCekin('warn'), tunggu: 3000, emosi: 'marah', teks: 'Ketahuan! Tiket yang sudah dipakai langsung ditandai, lengkap dengan jam masuknya.' },
+  { kalau: diKelola, sasaran: () => tampak('#organizerRoot .og-recent'), teks: 'Yang baru datang tercatat di sini, jadi gampang dicek kalau ada yang bertanya.' },
   { kalau: diKelola, sasaran: () => tampak('.og-back'), tekan: true, teks: 'Kembali ke daftar acaramu dulu.' },
 
   // Membuat acara.
   { sasaran: () => tampak('.og-create'), tunggu: 6000, tekan: true, emosi: 'semangat', teks: 'Sekarang bikin acara sendiri. Tekan Buat acara!' },
   {
-    kalau: diFormAcara, sasaran: () => tampak('#createEventForm .field'), tunggu: 4000, emosi: 'ide', teks: 'Mulai dari nama, kategori, dan jadwalnya. Aku contohkan, ya!',
+    usai: diFormAcara, kalau: diFormAcara, sasaran: () => tampak('#createEventForm .field'), tunggu: 4000, emosi: 'ide', teks: 'Mulai dari nama, kategori, dan jadwalnya. Aku contohkan, ya!',
     async aksi(bantu) {
-      await bantu.jeda(1200);
+      await bantu.jeda(500);
       for (const [pemilih, nilai] of [['#ceTitle', 'Malam Lampion Kota'], ['#ceCategory', 'seni'], ['#ceDate', tigaMingguLagi()], ['#ceTime', '18:00']]) await bantu.isi(pemilih, nilai);
     }
   },
   {
     kalau: diFormAcara, sasaran: () => cari('#ceProvince')?.closest('.field'), teks: 'Lalu tempatnya. Tulis yang jelas supaya pengunjung tidak nyasar.',
     async aksi(bantu) {
-      await bantu.jeda(1000);
+      await bantu.jeda(500);
       const provinsi = [...cari('#ceProvince').options].find(o => o.textContent === 'Lampung') || cari('#ceProvince').options[1];
       for (const [pemilih, nilai] of [['#ceProvince', provinsi.value], ['#ceCity', 'Bandar Lampung'], ['#ceVenue', 'Taman Gajah'], ['#ceDesc', 'Merakit lampion, lalu menyalakannya bersama.']]) await bantu.isi(pemilih, nilai);
     }
   },
   {
     kalau: diFormAcara, sasaran: () => cari('#cePoster')?.closest('.field'), emosi: 'senang', teks: 'Pasang poster biar acaramu menarik di Jelajahi. Ini aku pilihkan satu.',
-    async aksi(bantu) { await bantu.jeda(900); await bantu.berkas('#cePoster', berkasPoster()); }
+    async aksi(bantu) { await bantu.jeda(500); await bantu.berkas('#cePoster', berkasPoster()); }
   },
 
   // Cara masuk: tiket dan kuotanya.
@@ -214,7 +276,7 @@ const langkahPenyelenggara = () => [
   {
     kalau: () => cari('#ceTiket .ce-tiket'), sasaran: () => tampak('#ceTiket .ce-tiket'), emosi: 'ide', teks: 'Tiketnya bisa gratis atau berbayar, dan jumlahnya bisa dibatasi. Aku batasi 100 orang, ya.',
     async aksi(bantu) {
-      await bantu.jeda(1500);
+      await bantu.jeda(500);
       await bantu.klik('#ceTiket [data-ce="add-quota"]');
       await bantu.isi('#ceTiket [data-t="quota"]', '100');
     }
@@ -223,9 +285,9 @@ const langkahPenyelenggara = () => [
   // Lomba: jam, kuota, biaya dengan QRIS, dan pertanyaan.
   { kalau: diFormAcara, sasaran: () => tampak('[data-ce="add-type"]'), tekan: true, emosi: 'semangat', teks: 'Ada lomba atau stan juga? Tekan Tambah lomba atau stan!' },
   {
-    kalau: diFormLomba, sasaran: () => tampak('#ceTypes .field'), emosi: 'ide', teks: 'Beri nama lombanya, lalu atur jam dan jumlah pesertanya.',
+    kalau: diFormLomba, sasaran: () => tampak('#ceTypes .field'), emosi: 'ide', teks: 'Beri nama lombanya, lalu atur jam dan jumlah pesertanya. Semuanya boleh beda dari jam acara.',
     async aksi(bantu) {
-      await bantu.jeda(1000);
+      await bantu.jeda(500);
       await bantu.isi('#ceTypes [data-t="name"]', 'Lomba Merakit Lampion');
       await bantu.klik('#ceTypes [data-ce="add-schedule"]');
       await bantu.isi('#ceTypes [data-t="start"]', '19:00');
@@ -235,19 +297,20 @@ const langkahPenyelenggara = () => [
     }
   },
   {
-    kalau: diFormLomba, sasaran: () => tampak('#ceTypes [data-ce="add-fee"]'), teks: 'Lombanya berbayar? Isi biayanya dan unggah QRIS-mu. Uangnya langsung masuk ke rekeningmu, bukan lewat EventArt.',
+    kalau: diFormLomba, sasaran: () => tampak('#ceTypes [data-ce="add-fee"]'), teks: 'Berbayar? Isi biayanya, kapan pendaftaran ditutup, dan QRIS-mu. Uangnya langsung masuk ke rekeningmu.',
     async aksi(bantu) {
       const qris = await berkasQris();
-      await bantu.jeda(1500);
+      await bantu.jeda(500);
       await bantu.klik('#ceTypes [data-ce="add-fee"]');
       await bantu.isi('#ceTypes [data-t="price"]', '25000');
+      await bantu.isi('#ceTypes [data-t="closeHours"]', '24');
       await bantu.berkas('#ceTypes [data-t="qris"]', qris);
     }
   },
   {
     kalau: diFormLomba, sasaran: () => tampak('#ceTypes .ce-suggest'), emosi: 'mikir', teks: 'Perlu data lain dari peserta? Pilih contoh cepat, atau tulis pertanyaanmu sendiri.',
     async aksi(bantu) {
-      await bantu.jeda(1500);
+      await bantu.jeda(500);
       await bantu.klik('#ceTypes [data-ce="suggest"][data-s="1"]');
       await bantu.klik('#ceTypes [data-ce="add-field"]');
       await bantu.isi('#ceTypes [data-fi="1"] [data-f="label"]', 'Ukuran lampion');
@@ -255,14 +318,48 @@ const langkahPenyelenggara = () => [
       await bantu.isi('#ceTypes [data-fi="1"] [data-f="options"]', 'Kecil, Sedang, Besar');
     }
   },
+  { kalau: diFormLomba, sasaran: () => tampak('#ceTypes [data-fi="1"] .ce-q-row') || tampak('#ceTypes .ce-q-row'), teks: 'Jawabannya bisa berupa teks, angka, pilihan, centang persetujuan, atau unggahan berkas. Kamu juga yang menentukan wajib atau tidaknya.' },
   {
     kalau: () => cari('#ceRefundWrap:not([hidden])'), sasaran: () => tampak('#ceRefundWrap'), teks: 'Karena ada yang berbayar, tulis juga aturan pengembalian uangnya.',
-    async aksi(bantu) { await bantu.jeda(1000); await bantu.isi('#ceRefund', 'Jika acara dibatalkan, biaya dikembalikan penuh dalam 7 hari.'); }
+    async aksi(bantu) { await bantu.jeda(500); await bantu.isi('#ceRefund', 'Jika acara dibatalkan, biaya dikembalikan penuh dalam 7 hari.'); }
   },
   { kalau: diFormAcara, sasaran: () => tampak('#createEventForm [type="submit"]'), tekan: true, emosi: 'semangat', teks: 'Formulirnya sudah lengkap. Terbitkan!' },
-  { kalau: () => !diFormAcara(), sasaran: () => cari('.og-hero')?.textContent.includes('Malam Lampion') && tampak('.og-hero'), tunggu: 6000, emosi: 'senang', teks: 'Terbit! Kalau sungguhan, acaranya langsung muncul di Jelajahi dan beranda.' },
-  { kalau: diKelola, sasaran: () => tampak('#organizerRoot .og-types'), teks: 'Tiket dan lombamu sudah siap menerima pendaftar. Kalau perlu, jam kegiatannya masih bisa diubah di sini.' },
-  { kalau: diKelola, sasaran: () => tampak('#organizerRoot [data-org="edit"]'), teks: 'Ada yang salah tulis? Edit acaranya dari sini, paling lambat 48 jam sebelum mulai.' },
+  { usai: () => !diFormAcara(), kalau: () => !diFormAcara(), sasaran: () => cari('.og-hero')?.textContent.includes('Malam Lampion') && tampak('.og-hero'), tunggu: 6000, emosi: 'senang', teks: 'Terbit! Sekarang kita intip dari sisi pengunjung, yuk.' },
+  { sebelum: () => navigate('explore'), sasaran: kartuLampion, tunggu: 5000, emosi: 'senang', teks: 'Acaramu langsung muncul di Jelajahi, lengkap dengan posternya. Pengikutmu juga melihatnya di Beranda.' },
+  { sasaran: () => tampak('[data-nav="organizer"]'), tekan: true, teks: 'Kembali ke Acaraku untuk mengaturnya.' },
+  { sasaran: kartuLampion, tunggu: 6000, tekan: true, teks: 'Buka acara yang baru kamu buat!' },
+
+  // Mengatur acara yang sudah terbit.
+  { usai: () => cari('#organizerRoot .og-bar-top'), kalau: () => cari('#organizerRoot .og-bar-top'), sasaran: tabKelola('pengaturan'), tunggu: 6000, tekan: true, teks: 'Semua yang bisa diubah ada di Pengaturan. Tekan!' },
+  { kalau: diKelola, sasaran: () => tampak('#organizerRoot .og-types'), teks: 'Di sini terlihat berapa tempat yang sudah terisi, untuk tiket dan setiap lomba.' },
+  { kalau: diKelola, sasaran: kotakLomba('[data-org="jam-ubah"]'), tekan: true, teks: 'Jam lombanya mundur? Tekan Ubah!' },
+  {
+    kalau: () => cari('.og-jam-form'), sasaran: () => tampak('.og-jam-form'), emosi: 'ide', teks: 'Jam baru langsung tampil di halaman acara dan tiket peserta. Aku mundurkan sedikit, ya.',
+    async aksi(bantu) {
+      await bantu.jeda(500);
+      await bantu.isi('.og-jam-form [name="mulai"]', '19:30');
+      await bantu.isi('.og-jam-form [name="selesai"]', '21:00');
+    }
+  },
+  { kalau: () => cari('.og-jam-form'), sasaran: () => tampak('.og-jam-form [type="submit"]'), tekan: true, teks: 'Tekan Simpan jam!' },
+  { kalau: diKelola, sasaran: kotakLomba('[data-org="toggle-type"]'), tunggu: 3000, tekan: true, teks: 'Pesertanya sudah cukup sebelum kuota penuh? Tekan Tutup pendaftaran.' },
+  { kalau: diKelola, sasaran: () => kotakLomba('[data-closed="1"]')()?.closest('.og-type'), tunggu: 3000, emosi: 'senang', teks: 'Sudah ditutup, dan yang lain tetap berjalan. Mau dibuka lagi? Tekan tombol yang sama.' },
+  { kalau: diKelola, sasaran: () => tampak('#organizerRoot [data-org="edit"]'), tekan: true, teks: 'Tempat atau jadwalnya berubah? Tekan Edit acara! Batasnya 48 jam sebelum mulai.' },
+  {
+    usai: diFormAcara, kalau: diFormAcara, sasaran: () => cari('#ceVenue')?.closest('.field'), tunggu: 4000, emosi: 'ide', teks: 'Info acara dan posternya bisa diganti. Jenis pendaftaran tidak bisa, jadi cek baik-baik sebelum terbit.',
+    async aksi(bantu) { await bantu.jeda(500); await bantu.isi('#ceVenue', 'Lapangan Saburai'); }
+  },
+  { kalau: diFormAcara, sasaran: () => tampak('#createEventForm [type="submit"]'), tekan: true, teks: 'Tekan Simpan perubahan!' },
+  { usai: () => !diFormAcara() && diKelola(), kalau: () => !diFormAcara() && diKelola(), sasaran: () => cari('.og-hero')?.textContent.includes('Saburai') && tampak('.og-hero'), tunggu: 5000, emosi: 'senang', teks: 'Tempatnya sudah berganti. Kabari juga pesertamu supaya tidak salah datang, ya.' },
+
+  // Membatalkan dan menghapus.
+  { kalau: diKelola, sasaran: () => tampak('#organizerRoot [data-org="cancel"]'), tekan: true, emosi: 'kaget', teks: 'Terpaksa batal? Ini cuma latihan, jadi coba tekan Batalkan acara.' },
+  { kalau: () => cari('[data-yes]'), sasaran: () => tampak('.modal-backdrop.open [role="alertdialog"]'), emosi: 'marah', teks: 'Baca dulu! Semua tiket hangus, dan kamu wajib mengembalikan uang peserta. Acara yang dibatalkan tidak bisa dipulihkan.' },
+  { kalau: () => cari('[data-yes]'), sasaran: () => tampak('[data-yes]'), tekan: true, teks: 'Karena cuma latihan, tekan Batalkan acara.' },
+  { kalau: diKelola, sasaran: () => tampak('#organizerRoot .og-notice'), tunggu: 4000, teks: 'Acaranya ditandai batal, dan pendaftarannya berhenti.' },
+  { kalau: diKelola, sasaran: () => tampak('#organizerRoot [data-org="delete"]'), tekan: true, teks: 'Setelah dibatalkan, barulah acaranya bisa dihapus. Tekan Hapus acara.' },
+  { kalau: () => cari('[data-yes]'), sasaran: () => tampak('[data-yes]'), tekan: true, teks: 'Kalau sudah ada pendaftar, data mereka tetap tersimpan. Tekan Hapus.' },
+  { usai: () => !diKelola(), kalau: () => !diKelola(), sasaran: () => tampak('.og-list'), tunggu: 5000, emosi: 'senang', teks: 'Acaranya sudah hilang dari daftarmu. Kamu sudah mencoba semuanya!' },
   { emosi: 'sayang', pesta: true, sebelum: () => navigate('organizer'), teks: 'Kamu sudah siap! Data latihannya aku bereskan. Semoga acaramu ramai!', pilihan: [['Siap']] }
 ];
 

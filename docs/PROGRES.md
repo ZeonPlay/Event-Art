@@ -23,6 +23,9 @@ Catatan apa saja yang sudah dikerjakan, dari yang terbaru. Tambahkan bagian baru
 - Musik latar tutorial (`public/src/features/musik.js`), disusun dan direkam oleh browser sendiri. Ikut mati lewat ikon speaker, dan berhenti saat pindah tab.
 - Tutorial umum sekarang mencoba isi postingan satu per satu: komentar, suka komentar, balas, simpan, bagikan, ikuti, membuat postingan berfoto, dan tab Tersimpan.
 - Tutorial penyelenggara mengisi formulir acara sampai lengkap: poster, tiket dan kuota, lomba dengan jam, biaya, QRIS, pertanyaan, sampai aturan refund.
+- Tutorial penyelenggara juga mencoba semua isi halaman Kelola: menolak pendaftar, menyaring status, jumlah kehadiran, pindai dari foto, tiket yang dipakai dua kali, ubah jam, tutup pendaftaran, edit, batalkan, dan hapus acara.
+- Tutorial umum dan admin sekarang punya skenario "bagaimana kalau". Umum: menghapus komentar, melaporkan dan memblokir penipu, kuota penuh, pendaftaran ditolak lalu daftar lagi, acara dibatalkan. Admin: menolak dan menolak permanen, laporan iseng, postingan yang keliru disembunyikan, mengaktifkan lagi akun, batas wewenang, serta mengangkat dan mencabut admin.
+- Maskot mengisi contoh lebih pelan dan baru mulai setelah kalimatnya selesai. Selama mengisi, tombolnya Percepat; setelah selesai menjadi Lanjut.
 - Musik dan efek suara tutorial dikeraskan, dengan pembatas supaya tidak pecah.
 - Perbaikan: tamu yang menekan Ulangi tutorial di Pengaturan tidak lagi tertutup form masuk.
 
