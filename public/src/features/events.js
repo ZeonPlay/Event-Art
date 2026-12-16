@@ -348,7 +348,7 @@ export function isiHalamanAcara(box, acara, bukaFoto, pasangForm) {
   const isi = box.querySelector('.ac-isi');
   isi.innerHTML = `
     ${acara.dibatalkan ? '<p class="notice notice-danger">Uang peserta yang sudah membayar dikembalikan oleh penyelenggara. Kalau tidak kunjung kembali, laporkan acara ini.</p>' : ''}
-    <ul class="ac-baris">${!acara.pakai_tiket && !acara.dibatalkan ? baris(icon('ticket'), 'Bebas datang', acara.jenis.length ? 'Menonton tidak perlu tiket. Daftar hanya kalau mau ikut kegiatannya.' : 'Masuk tanpa tiket') : ''}${baris(avatarHtml(o), `<a href="/@${escapeHtml(o.username)}">${escapeHtml(o.nama)}</a>`, 'Penyelenggara')}</ul>
+    <ul class="ac-baris">${!acara.pakai_tiket && !acara.dibatalkan ? baris(icon('ticket'), 'Bebas datang', acara.jenis.length ? 'Menonton tidak perlu tiket. Daftar hanya kalau mau ikut kegiatannya.' : 'Masuk tanpa tiket') : ''}${baris(avatarHtml(o), `<a href="/@${escapeHtml(o.username)}">${escapeHtml(o.nama)}</a> ${lencana(o.peran)}`, 'Penyelenggara')}</ul>
     ${acara.deskripsi ? `<p class="ac-ket">${escapeHtml(acara.deskripsi)}</p>` : ''}
     ${acara.jenis.length && !acara.dibatalkan ? `<section class="ac-daftar"><h2>${!acara.pakai_tiket ? 'Ikut kegiatannya' : acara.jenis.length > 1 ? 'Tiket dan pendaftaran' : 'Tiket'}</h2><ul>${acara.jenis.map(jenis => karcis(acara, jenis)).join('')}</ul></section>` : ''}
     ${acara.aturan_refund ? `<section><h2>Aturan refund</h2><p class="ac-ket">${escapeHtml(acara.aturan_refund)}</p></section>` : ''}
@@ -371,7 +371,7 @@ async function muatObrolan(acara, wadah) {
     ({ postingan } = await api(`/postingan?tab=terbaru&acara=${acara.id}`));
   } catch { return; }   // hanya tambahan; rincian acara dan komentarnya tetap tampil
   wadah.parentElement.hidden = !postingan.length;
-  wadah.innerHTML = postingan.slice(0, OBROLAN_TAMPIL).map(p => `<button class="ob-baris" type="button" data-post="${p.id}">${avatarHtml(p.penulis)}<span><strong>${escapeHtml(p.penulis.nama)}</strong> <small>${relatif(p.dibuat_pada, true)}${p.jumlah_komentar ? ` · ${p.jumlah_komentar} komentar` : ''}</small><span class="ob-isi">${escapeHtml(p.isi)}</span></span></button>`).join('')
+  wadah.innerHTML = postingan.slice(0, OBROLAN_TAMPIL).map(p => `<button class="ob-baris" type="button" data-post="${p.id}">${avatarHtml(p.penulis)}<span><strong>${escapeHtml(p.penulis.nama)}</strong> ${lencana(p.penulis.peran)} <small>${relatif(p.dibuat_pada, true)}${p.jumlah_komentar ? ` · ${p.jumlah_komentar} komentar` : ''}</small><span class="ob-isi">${escapeHtml(p.isi)}</span></span></button>`).join('')
     + (postingan.length > OBROLAN_TAMPIL ? '<button class="profile-link" type="button" data-semua>Lihat semua obrolan</button>' : '');
   wadah.onclick = event => {
     const baris = event.target.closest('[data-post]');
