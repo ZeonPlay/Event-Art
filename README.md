@@ -133,7 +133,18 @@ npm start          # terminal 1: server EventArt
 npm run online     # terminal 2: sambungkan ke eventart.my.id
 ```
 
-Tekan Ctrl+C di terminal 2 untuk mematikan. Di `.env`, isi `COOKIE_SECURE=1`, `TRUST_PROXY=1`, dan `SITE_URL=https://eventart.my.id`. Website hanya bisa dibuka selama laptop menyala dan kedua perintah itu berjalan.
+Tekan Ctrl+C di terminal 2 untuk mematikan.
+
+### Menyala sendiri, lewat aplikasi EventArt
+
+```bash
+npm run pasang             # sekali saja per laptop
+npm run pasang -- copot    # lepas lagi, kembali ke cara manual
+```
+
+Setelah dipasang, server dan sambungannya menyala sendiri saat laptop dihidupkan dan bangkit lagi kalau error. Dua perintah di atas tidak perlu dijalankan lagi. Status, tombol nyala/mati, cadangan, dan catatan error ada di aplikasi **EventArt** di menu. Setelah kode server berubah, tekan **Mulai ulang** di sana, atau jalankan `systemctl --user restart eventart`.
+
+Di `.env`, isi `COOKIE_SECURE=1`, `TRUST_PROXY=1`, dan `SITE_URL=https://eventart.my.id`. Website hanya bisa dibuka selama laptop menyala dan tersambung internet.
 
 ## Halaman error dan halaman situs mati
 

@@ -1,0 +1,13 @@
+# Server EventArt. Dipasang oleh aplikasi/pasang.sh (@FOLDER@ diganti letak folder ini).
+[Unit]
+Description=EventArt: server
+StartLimitIntervalSec=0
+
+[Service]
+WorkingDirectory=@FOLDER@
+ExecStart=@NODE@ --env-file-if-exists=.env server/index.js
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

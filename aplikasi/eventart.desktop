@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=EventArt
+Comment=Lihat status, nyalakan, atau matikan situs EventArt
+Exec=/usr/bin/python3 "@FOLDER@/aplikasi/eventart.py"
+Icon=eventart
+Terminal=false
+Categories=Network;
+StartupWMClass=eventart

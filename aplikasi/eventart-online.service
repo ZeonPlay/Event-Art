@@ -1,0 +1,15 @@
+# Sambungan eventart.my.id lewat Cloudflare Tunnel. Dipasang oleh aplikasi/pasang.sh.
+# Saat laptop baru hidup internet bisa belum siap, jadi dicoba terus sampai tersambung.
+[Unit]
+Description=EventArt: sambungan ke eventart.my.id
+Wants=eventart.service
+After=eventart.service
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=@CLOUDFLARED@ tunnel --no-autoupdate --loglevel warn run --url http://127.0.0.1:3000 eventart
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target
