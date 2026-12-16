@@ -18,7 +18,7 @@ Ada **22 tabel** dalam 5 kelompok.
 | `kategori` | Musik, Seni, Pop culture, Komunitas, Pasar kreatif | Saringan kategori di halaman Acara, formulir Buat acara, label topik postingan |
 | `provinsi`, `kota` | lokasi acara | Isian Provinsi dan Kota di formulir Buat acara |
 | `acara` | acara yang diterbitkan | Halaman Acara, detail acara, Penyelenggara → Buat acara, Batalkan, Hapus |
-| `jenis_pendaftaran` | tiket masuk dan lomba/stan dalam satu acara | Buat acara → Cara masuk "Pakai tiket" (disimpan sebagai jenis bernama "Tiket masuk", jam ikut jam acara) dan Lomba atau stan (biaya, kuota, jam kegiatan, QRIS, batas tutup), tombol Tutup pendaftaran dan Ubah jam |
+| `jenis_pendaftaran` | tiket masuk dan lomba/stan dalam satu acara | Buat acara → Cara masuk pengunjung "Pakai tiket" (disimpan sebagai jenis bernama "Tiket masuk", jam ikut jam acara) dan Lomba atau stan (biaya, kuota, jam kegiatan, QRIS, batas tutup), tombol Tutup pendaftaran dan Ubah jam |
 | `pertanyaan` | isian tambahan formulir daftar | Buat acara → Tambah pertanyaan (teks, angka, pilihan, checkbox, file) |
 | `opsi_pertanyaan` | pilihan untuk pertanyaan bertipe "pilihan" | Isian "Pilihan" di Buat acara |
 | **Pendaftaran** | | |

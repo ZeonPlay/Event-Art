@@ -5,7 +5,7 @@
  * Bentuk jawabannya sama dengan server/rute/*.js.
  */
 import { aturLatihan, ApiError } from '../core/api.js';
-import { sesi } from '../core/store.js';
+import { sesi, NAMA_TIKET } from '../core/store.js';
 
 const MENIT = 60000, HARI = 1440 * MENIT;
 const lalu = menit => new Date(Date.now() - menit * MENIT).toISOString();
@@ -148,8 +148,8 @@ function susunData() {
 const tutupPada = (a, j) => new Date(new Date(a.mulai_pada) - j.tutup_jam_sebelum * 60 * MENIT).toISOString();
 const bisaDaftar = (a, j) => !j.ditutup && tutupPada(a, j) > new Date().toISOString() && (j.kuota == null || j.terisi < j.kuota);
 const ringkas = a => {
-  const harga = a.jenis.filter(j => !j.ditutup).map(j => j.harga || 0);
-  return { ...a, jumlah_suka: data.postingan.find(p => p.acara === a)?.jumlah_suka || 0, jenis: undefined, jumlah_jenis: a.jenis.length, harga: harga.length ? { min: Math.min(...harga), maks: Math.max(...harga) } : null, pendaftaran_dibuka: a.jenis.some(j => bisaDaftar(a, j)) };
+  const tiket = a.jenis.find(j => j.nama === NAMA_TIKET);
+  return { ...a, jumlah_suka: data.postingan.find(p => p.acara === a)?.jumlah_suka || 0, jenis: undefined, jumlah_jenis: a.jenis.length, pakai_tiket: !!tiket, harga_tiket: tiket && !tiket.ditutup ? tiket.harga || 0 : null, pendaftaran_dibuka: a.jenis.some(j => bisaDaftar(a, j)) };
 };
 const pos = p => ({ ...p, acara: p.acara && ringkas(p.acara), bahas: p.bahas && ringkas(p.bahas) });
 const punyaSaya = p => p.pengguna.id === sesi.pengguna.id;

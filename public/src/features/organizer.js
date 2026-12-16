@@ -69,7 +69,7 @@ function thumbHtml(acara, className = 'og-thumb') {
 function statusAcara(acara) {
   if (acara.dibatalkan) return pill('Dibatalkan', 'bad');
   if (sudahLewat(acara)) return pill('Selesai');
-  return pill(acara.jumlah_jenis ? `${acara.jumlah_jenis} jenis pendaftaran` : 'Bebas datang');
+  return pill(acara.pakai_tiket ? 'Pakai tiket' : 'Bebas datang');
 }
 
 /* ---------- Daftar acara (Kelola acara) ---------- */
@@ -182,7 +182,7 @@ function progressHtml() {
 }
 
 function cekinHtml(acara) {
-  if (!acara.jumlah_jenis) return emptyHtml('ticket', 'Tidak ada cek-in', 'Acara bebas datang tidak memakai tiket.');
+  if (!acara.jumlah_jenis) return emptyHtml('ticket', 'Tidak ada cek-in', 'Acara ini bebas datang, jadi tidak ada tiket yang perlu dipindai.');
   const approved = manageData.pendaftar.filter(reg => reg.status === 'disetujui');
   const done = approved.filter(reg => reg.cekin_pada).sort((a, b) => new Date(b.cekin_pada) - new Date(a.cekin_pada));
   const recent = done.slice(0, 8).map(reg => `<li>${avatarHtml({ id: reg.pengguna_id ?? reg.id, nama: reg.nama_tampil, foto: reg.foto }, { kelas: 'small' })}<span><strong>${escapeHtml(reg.nama_tampil)}</strong><small>${escapeHtml(reg.jenis_nama)}</small></span><b>${jam(reg.cekin_pada)}</b></li>`).join('');
@@ -226,22 +226,24 @@ function jamJenisHtml(acara, jenis) {
 }
 
 function pengaturanHtml(acara) {
+  const bisaBebas = !acara.dibatalkan && !sudahLewat(acara) && !manageData.pendaftar.some(reg => reg.jenis_nama === NAMA_TIKET);
   const types = manageData.jenis.length
     ? manageData.jenis.map(jenis => {
+      const tiket = jenis.nama === NAMA_TIKET;
       const persen = jenis.kuota ? Math.min(100, Math.round(jenis.terisi / jenis.kuota * 100)) : 0;
       const bar = jenis.kuota ? `<div class="og-bar"><i style="width:${persen}%"></i></div>` : '';
-      return `<div class="og-type"><div class="og-type-head"><div><strong>${escapeHtml(jenis.nama)}</strong><small>${jenis.harga ? rupiah(jenis.harga) : 'Gratis'} · ${jenis.terisi}${jenis.kuota ? ' / ' + jenis.kuota : ''} terisi</small></div>${jenis.ditutup ? pill('Ditutup', 'bad') : pill('Dibuka', 'ok')}</div>${bar}${jamJenisHtml(acara, jenis)}<button class="button-secondary button-small" type="button" data-org="toggle-type" data-type="${jenis.id}" data-closed="${jenis.ditutup ? 1 : 0}"${acara.dibatalkan ? ' disabled' : ''}>${jenis.ditutup ? 'Buka pendaftaran' : 'Tutup pendaftaran'}</button></div>`;
+      return `<div class="og-type"><div class="og-type-head"><div><strong>${escapeHtml(jenis.nama)}</strong><small>${tiket ? 'Untuk pengunjung' : 'Untuk peserta'} · ${jenis.harga ? rupiah(jenis.harga) : 'Gratis'} · ${jenis.terisi}${jenis.kuota ? ' dari ' + jenis.kuota : ''} pendaftar</small></div>${jenis.ditutup ? pill('Ditutup', 'bad') : pill('Dibuka', 'ok')}</div>${bar}${tiket ? '' : jamJenisHtml(acara, jenis)}<button class="button-secondary button-small" type="button" data-org="toggle-type" data-type="${jenis.id}" data-closed="${jenis.ditutup ? 1 : 0}"${acara.dibatalkan ? ' disabled' : ''}>${jenis.ditutup ? 'Buka' : 'Tutup'} ${tiket ? 'tiket' : 'pendaftaran'}</button>${tiket && bisaBebas ? '<div class="og-bebas"><small class="ce-help">Pengunjung sebenarnya boleh langsung datang? Hapus tiketnya. Lomba dan stan tidak berubah.</small><button class="button-secondary button-small" type="button" data-org="bebas-datang">Jadikan bebas datang</button></div>' : ''}</div>`;
     }).join('')
-    : '<p class="muted">Acara ini tidak memakai jenis pendaftaran.</p>';
+    : '<p class="muted">Acara ini bebas datang, tanpa tiket dan tanpa pendaftaran.</p>';
   const refund = acara.aturan_refund ? `<section class="og-panel"><h3>Aturan refund</h3><p class="muted">${escapeHtml(acara.aturan_refund)}</p></section>` : '';
   const edit = acara.dibatalkan ? ''
     : editLocked(acara)
       ? `<section class="og-panel"><h3>Informasi acara</h3><p class="muted">Edit dikunci ${JAM_KUNCI_EDIT} jam sebelum acara mulai.</p></section>`
-      : `<section class="og-panel"><h3>Informasi acara</h3><p class="muted">Judul, waktu, tempat, poster, dan deskripsi. Jenis pendaftaran tidak bisa diubah setelah terbit.</p><button class="button-secondary" type="button" data-org="edit">${icon('edit')}<span>Edit acara</span></button></section>`;
+      : `<section class="og-panel"><h3>Informasi acara</h3><p class="muted">Judul, waktu, tempat, poster, dan deskripsi. Lomba dan stan tidak bisa ditambah atau diubah setelah acara terbit.</p><button class="button-secondary" type="button" data-org="edit">${icon('edit')}<span>Edit acara</span></button></section>`;
   const cancel = acara.dibatalkan
     ? '<p class="muted">Acara ini sudah dibatalkan dan tiketnya hangus. Kamu bertanggung jawab mengembalikan uang peserta yang sudah membayar.</p><button class="button-danger" type="button" data-org="delete">Hapus acara</button>'
     : '<p class="muted">Tiket yang terbit akan hangus, dan kamu wajib mengembalikan uang peserta. Acara bisa dihapus setelah dibatalkan.</p><button class="button-danger" type="button" data-org="cancel">Batalkan acara</button>';
-  return `<section class="og-panel"><h3>Jenis pendaftaran</h3><div class="og-types">${types}</div></section>${edit}${refund}<section class="og-panel is-danger"><h3>Zona berbahaya</h3>${cancel}</section>`;
+  return `<section class="og-panel"><h3>${acara.pakai_tiket ? 'Tiket dan pendaftaran' : 'Pendaftaran'}</h3><div class="og-types">${types}</div></section>${edit}${refund}<section class="og-panel is-danger"><h3>Zona berbahaya</h3>${cancel}</section>`;
 }
 
 const BAR_KELOLA = `<div class="og-bar-top"><button class="og-back" type="button" data-org="back" aria-label="Kembali ke semua acara">${icon('arrow-back', 'material-icon')}</button><span>Kelola acara</span></div>`;
@@ -575,7 +577,12 @@ async function onOrganizerClick(event) {
     } else if (action === 'toggle-type') {
       const tutup = target.dataset.closed !== '1';
       await ubah(`/jenis/${target.dataset.type}`, { ditutup: tutup });
-      toast(tutup ? 'Pendaftaran ditutup' : 'Pendaftaran dibuka');
+      toast(tutup ? 'Sudah ditutup' : 'Sudah dibuka');
+    } else if (action === 'bebas-datang') {
+      const ok = await confirmDialog({ title: 'Jadikan bebas datang', message: 'Tiket masuk dihapus dan pengunjung boleh langsung datang. Tiketnya tidak bisa ditambahkan lagi ke acara ini.', confirmLabel: 'Hapus tiket masuk' });
+      if (!ok) return;
+      await kirim(`/acara/${acara.id}/bebas-datang`);
+      toast('Acaramu sekarang bebas datang');
     } else if (action === 'edit') {
       return openEventForm(acara);
     } else if (action === 'cancel') {
@@ -674,11 +681,11 @@ const tombolPilih = (aksi, label, aktif) =>
 /** Bagian "Cara masuk": bebas datang, atau pakai tiket yang berlaku di jam acara. */
 function tiketHtml() {
   const tiket = draft.tiket;
-  const pilihan = `<div class="ce-seg" role="group" aria-label="Cara masuk">${tombolPilih('masuk-bebas', 'Bebas datang', !tiket)}${tombolPilih('masuk-tiket', 'Pakai tiket', !!tiket)}</div>`;
-  if (!tiket) return `${pilihan}<small class="ce-help">Pengunjung langsung datang tanpa mendaftar, tanpa tiket, dan tidak dicatat.</small>`;
+  const pilihan = `<div class="ce-seg" role="group" aria-label="Cara masuk pengunjung">${tombolPilih('masuk-bebas', 'Bebas datang', !tiket)}${tombolPilih('masuk-tiket', 'Pakai tiket', !!tiket)}</div>`;
+  if (!tiket) return `${pilihan}<small class="ce-help">Orang yang mau menonton tinggal datang, tanpa mendaftar. Peserta lomba atau stan tetap mendaftar lewat bagian di bawah.</small>`;
   const kuota = tiket.hasQuota ? quotaHtml(tiket, 'tiket')
     : `<div class="ce-addons"><div><button type="button" class="ce-chip" data-ce="add-quota" data-ti="tiket">${icon('add')}Batas kuota</button></div><small class="ce-help">Tanpa batas kuota.</small></div>`;
-  return `${pilihan}
+  return `${pilihan}<small class="ce-help">Semua orang harus punya tiket, termasuk yang cuma menonton. Peserta lomba atau stan mendaftar terpisah di bawah.</small>
   <div class="ce-type ce-tiket" data-ti="tiket">
     <p class="ce-berlaku">${icon('event')}<span><strong data-jam-acara>${escapeHtml(jamAcaraTeks())}</strong><small>Berlaku di hari acara, ikut tanggal dan jam acara di atas</small></span></p>
     <div class="field"><label>Harga tiket</label><div class="ce-seg" role="group" aria-label="Harga tiket">${tombolPilih('remove-fee', 'Gratis', !tiket.fee)}${tombolPilih('add-fee', 'Berbayar', !!tiket.fee)}</div></div>
@@ -758,8 +765,8 @@ function createFormHtml(acara) {
   const zones = ZONES.map(zone => `<option${acara?.zona_waktu === zone ? ' selected' : ''}>${zone}</option>`).join('');
   const provinces = provinsiList.map(p => `<option value="${p.id}"${acara?.provinsi_id === p.id ? ' selected' : ''}>${escapeHtml(p.nama)}</option>`).join('');
   const waktu = acara ? nilaiInput(acara.mulai_pada, acara.zona_waktu) : { tanggal: '', jam: '' };
-  const registration = acara ? '' : `<section class="ce-registration"><h4>Cara masuk</h4><div id="ceTiket"></div></section>
-<section class="ce-registration"><h4>Lomba atau stan <span class="ce-opt">(opsional)</span></h4><p class="muted">Kegiatan yang perlu daftar sendiri. Masing-masing boleh punya jam, biaya, kuota, dan pertanyaan sendiri.</p><div id="ceTypes"></div><button type="button" class="button-secondary" data-ce="add-type">Tambah lomba atau stan</button></section>`;
+  const registration = acara ? '' : `<section class="ce-registration"><h4>Cara masuk pengunjung</h4><div id="ceTiket"></div></section>
+<section class="ce-registration"><h4>Lomba atau stan <span class="ce-opt">(opsional)</span></h4><p class="muted">Untuk peserta yang ikut kegiatan, bukan penonton. Masing-masing boleh punya jam, biaya, kuota, dan pertanyaan sendiri.</p><div id="ceTypes"></div><button type="button" class="button-secondary" data-ce="add-type">Tambah lomba atau stan</button></section>`;
   return `<div class="field"><label for="ceTitle">Nama acara</label><input id="ceTitle" required maxlength="80" value="${escapeHtml(acara?.judul || '')}"></div>
 <div class="field"><label for="ceCategory">Kategori</label><select id="ceCategory" required>${categories}</select></div>
 <div class="field-grid"><div class="field"><label for="ceDate">Tanggal</label><input id="ceDate" type="date" required min="${todayValue()}" value="${waktu.tanggal}"></div><div class="field"><label for="ceTime">Jam mulai</label><input id="ceTime" type="time" required value="${waktu.jam}"></div><div class="field"><label for="ceZone">Zona waktu</label><select id="ceZone">${zones}</select></div></div>
@@ -881,7 +888,7 @@ async function buildTypes() {
   const result = [];
   for (const type of draft.types) {
     if (type.name.trim().toLowerCase() === NAMA_TIKET.toLowerCase()) {
-      throw new Error(`Nama "${NAMA_TIKET}" dipakai untuk tiket. Pilih "Pakai tiket" di Cara masuk.`);
+      throw new Error(`Nama "${NAMA_TIKET}" dipakai untuk tiket. Pilih "Pakai tiket" di Cara masuk pengunjung.`);
     }
   }
   // Tiket masuk disimpan lebih dulu, jadi tampil paling atas di halaman acara.

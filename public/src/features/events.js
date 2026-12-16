@@ -92,14 +92,12 @@ function posterAtauCadangan(acara, alt = '') {
   return `<img src="${escapeHtml(acara.poster)}" alt="${escapeHtml(alt)}" decoding="async" onload="window.EventArt.posterDimuat(this)" onerror="this.insertAdjacentHTML('afterend', this.dataset.cadangan);this.remove()" data-cadangan="${escapeHtml(cadangan)}">`;
 }
 
-/** Biaya di kaki kartu: "Bebas datang", "Mulai gratis", "Mulai Rp35.000", atau "Rp35.000". */
+/** Yang perlu disiapkan pengunjung: "Bebas datang", "Tiket gratis", atau "Tiket Rp35.000". Biaya lomba tidak ikut. */
 function labelBiaya(acara) {
-  if (!acara.jumlah_jenis) return 'Bebas datang';
+  if (!acara.pakai_tiket) return 'Bebas datang';
   if (!acara.pendaftaran_dibuka) return 'Pendaftaran ditutup';
-  if (!acara.harga) return 'Pendaftaran dibuka';
-  const { min, maks } = acara.harga;
-  if (min === maks) return min ? rupiah(min) : 'Gratis';
-  return `Mulai ${min ? rupiah(min) : 'gratis'}`;
+  if (acara.harga_tiket == null) return 'Tiket ditutup';
+  return acara.harga_tiket ? `Tiket ${rupiah(acara.harga_tiket)}` : 'Tiket gratis';
 }
 
 const bukaAcara = acara => `window.EventArt.openEvent(${acara.id}, ${acara.postingan_id}, this)`;
@@ -118,7 +116,7 @@ function eventCard(acara) {
       <span class="xp-line">${icon('event')}<span>${escapeHtml(waktuKartu(w))}</span></span>
       <span class="xp-line">${icon('location')}<span>${escapeHtml(acara.kota || acara.tempat)}</span></span>
     </span>
-    <span class="xp-kaki">${batal ? '<b class="is-batal">Dibatalkan</b>' : `<b>${escapeHtml(labelBiaya(acara))}</b>`}<span class="xp-tombol">${!batal && acara.pendaftaran_dibuka ? 'Daftar' : 'Lihat'}</span></span>
+    <span class="xp-kaki">${batal ? '<b class="is-batal">Dibatalkan</b>' : `<b>${escapeHtml(labelBiaya(acara))}</b>`}<span class="xp-tombol">${!batal && acara.harga_tiket != null && acara.pendaftaran_dibuka ? 'Daftar' : 'Lihat'}</span></span>
   </button>`;
 }
 
@@ -200,13 +198,6 @@ function pasangSpanduk(wadah, acara) {
   hentikanGeser = () => { berhenti(); ukur.disconnect(); pantau.disconnect(); };
 }
 
-/** "Gratis", "Rp35.000", atau "Gratis – Rp50.000" dari rentang harga jenis yang dibuka. */
-function labelHarga(harga) {
-  if (!harga) return '';
-  const satu = nilai => nilai ? rupiah(nilai) : 'Gratis';
-  return harga.min === harga.maks ? satu(harga.min) : `${satu(harga.min)} – ${rupiah(harga.maks)}`;
-}
-
 /**
  * Postingan resmi acara di daftar postingan (Tersimpan dan profil): kepala seperti postingan biasa, lalu kartu acara besar.
  * Poster tampil selebar kartu (utuh, sisi kosong diisi versi buram poster), lencana tanggal
@@ -224,14 +215,11 @@ export function inlineEventCard(post, moreMenu) {
   const poster = acara.poster
     ? `<img class="ev-blur" src="${escapeHtml(acara.poster)}" alt="" aria-hidden="true" loading="lazy"><img class="ev-img" src="${escapeHtml(acara.poster)}" alt="Poster ${judul}" loading="lazy" onload="window.EventArt.fitMedia(this)" onerror="this.parentElement.classList.add('is-empty');this.parentElement.insertAdjacentHTML('beforeend', this.dataset.cadangan);this.previousElementSibling.remove();this.remove()" data-cadangan="${escapeHtml(cadangan)}">`
     : cadangan;
-  const harga = labelHarga(acara.harga);
   const lewat = new Date(acara.mulai_pada) < new Date();
   const info = batal
     ? '<span class="ev-chip is-bad">Dibatalkan</span>'
     : lewat ? '<span class="ev-chip">Acara sudah lewat</span>'
-    : acara.jumlah_jenis
-      ? `${harga ? `<span class="ev-chip is-price">${escapeHtml(harga)}</span>` : ''}<span class="ev-chip ${acara.pendaftaran_dibuka ? 'is-open' : ''}">${acara.pendaftaran_dibuka ? 'Pendaftaran dibuka' : 'Pendaftaran ditutup'}</span>`
-      : '<span class="ev-chip is-open">Bebas datang</span>';
+    : `<span class="ev-chip ${acara.pakai_tiket ? 'is-price' : 'is-open'}">${escapeHtml(labelBiaya(acara))}</span>${acara.pendaftaran_dibuka ? '<span class="ev-chip is-open">Pendaftaran dibuka</span>' : ''}`;
   const bisaDaftar = !batal && !lewat && acara.pendaftaran_dibuka;
   const tombol = `<button class="${bisaDaftar ? 'button-primary' : 'button-secondary'} ev-cta" type="button" onclick="event.stopPropagation();${buka}">${bisaDaftar ? 'Lihat &amp; daftar' : 'Lihat acara'}</button>`;
   return `<article class="post post-event" data-post-id="${post.id}" data-author-id="${pemilik.id}" data-search="${escapeHtml(searchText(acara) + ' ' + pemilik.username)}">
@@ -298,7 +286,7 @@ function registrationButton(acara, jenis) {
 }
 
 /** Satu jenis pendaftaran berbentuk karcis: keterangan di badan, harga dan tombol di sobekannya. */
-const karcis = (acara, jenis) => `<li class="karcis"><span class="karcis-isi"><strong>${escapeHtml(jenis.nama)}</strong>${jenisNote(acara, jenis)}</span><span class="karcis-sobek"><b>${jenis.harga ? rupiah(jenis.harga) : 'Gratis'}</b>${registrationButton(acara, jenis)}</span></li>`;
+const karcis = (acara, jenis) => `<li class="karcis"><span class="karcis-isi"><strong>${escapeHtml(jenis.nama)}</strong>${jenis.nama === NAMA_TIKET && acara.jenis.length > 1 ? '<small>Untuk pengunjung yang menonton</small>' : ''}${jenisNote(acara, jenis)}</span><span class="karcis-sobek"><b>${jenis.harga ? rupiah(jenis.harga) : 'Gratis'}</b>${registrationButton(acara, jenis)}</span></li>`;
 
 let currentEvent = null;
 
@@ -356,15 +344,13 @@ export function isiHalamanAcara(box, acara, bukaFoto, pasangForm) {
     tata.dataset.sidik = sidikKepala(acara);
   }
   currentEvent = acara;
-  // Tanpa jenis "Tiket masuk", pengunjung bebas datang; jenis lain adalah lomba atau stan.
-  const pakaiTiket = acara.jenis.some(jenis => jenis.nama === NAMA_TIKET);
   const o = acara.penyelenggara;
   const isi = box.querySelector('.ac-isi');
   isi.innerHTML = `
     ${acara.dibatalkan ? '<p class="notice notice-danger">Uang peserta yang sudah membayar dikembalikan oleh penyelenggara. Kalau tidak kunjung kembali, laporkan acara ini.</p>' : ''}
-    <ul class="ac-baris">${!pakaiTiket && !acara.dibatalkan ? baris(icon('ticket'), 'Bebas datang', 'Masuk tanpa tiket') : ''}${baris(avatarHtml(o), `<a href="/@${escapeHtml(o.username)}">${escapeHtml(o.nama)}</a>`, 'Penyelenggara')}</ul>
+    <ul class="ac-baris">${!acara.pakai_tiket && !acara.dibatalkan ? baris(icon('ticket'), 'Bebas datang', acara.jenis.length ? 'Menonton tidak perlu tiket. Daftar hanya kalau mau ikut kegiatannya.' : 'Masuk tanpa tiket') : ''}${baris(avatarHtml(o), `<a href="/@${escapeHtml(o.username)}">${escapeHtml(o.nama)}</a>`, 'Penyelenggara')}</ul>
     ${acara.deskripsi ? `<p class="ac-ket">${escapeHtml(acara.deskripsi)}</p>` : ''}
-    ${acara.jenis.length && !acara.dibatalkan ? `<section class="ac-daftar"><h2>${pakaiTiket ? 'Tiket dan pendaftaran' : 'Ikut kegiatannya'}</h2><ul>${acara.jenis.map(jenis => karcis(acara, jenis)).join('')}</ul></section>` : ''}
+    ${acara.jenis.length && !acara.dibatalkan ? `<section class="ac-daftar"><h2>${!acara.pakai_tiket ? 'Ikut kegiatannya' : acara.jenis.length > 1 ? 'Tiket dan pendaftaran' : 'Tiket'}</h2><ul>${acara.jenis.map(jenis => karcis(acara, jenis)).join('')}</ul></section>` : ''}
     ${acara.aturan_refund ? `<section><h2>Aturan refund</h2><p class="ac-ket">${escapeHtml(acara.aturan_refund)}</p></section>` : ''}
     <section class="ac-komentar"><h2>Komentar</h2><div id="cList"></div><form id="cForm">${avatarHtml(sesi.pengguna || {})}<input aria-label="Komentar" placeholder="${sesi.pengguna ? 'Tulis komentar' : 'Masuk untuk berkomentar'}" maxlength="300"><button class="button-primary" type="submit">Kirim</button></form></section>
     <section class="ac-obrolan" hidden><h2>Dibahas di Obrolan</h2><div id="acObrolan"></div></section>`;

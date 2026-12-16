@@ -280,7 +280,7 @@ const langkahPenyelenggara = () => [
   },
 
   // Cara masuk: tiket dan kuotanya.
-  { kalau: diFormAcara, sasaran: () => tampak('#ceTiket'), teks: 'Bebas datang artinya pengunjung tinggal datang. Kalau mau mendata orangnya, pakai tiket.' },
+  { kalau: diFormAcara, sasaran: () => tampak('#ceTiket'), teks: 'Ini untuk penonton. Bebas datang artinya mereka tinggal datang. Kalau mau mendata mereka, pakai tiket.' },
   { kalau: diFormAcara, sasaran: () => tampak('[data-ce="masuk-tiket"]'), tekan: true, teks: 'Kita coba pakai tiket. Tekan ini!' },
   {
     kalau: () => cari('#ceTiket .ce-tiket'), sasaran: () => tampak('#ceTiket .ce-tiket'), emosi: 'ide', teks: 'Tiketnya bisa gratis atau berbayar, dan jumlahnya bisa dibatasi. Aku batasi 100 orang, ya.',
@@ -355,7 +355,7 @@ const langkahPenyelenggara = () => [
   { kalau: diKelola, sasaran: () => kotakLomba('[data-closed="1"]')()?.closest('.og-type'), tunggu: 3000, emosi: 'senang', teks: 'Sudah ditutup, dan yang lain tetap berjalan. Mau dibuka lagi? Tekan tombol yang sama.' },
   { kalau: diKelola, sasaran: () => tampak('#organizerRoot [data-org="edit"]'), tekan: true, teks: 'Tempat atau jadwalnya berubah? Tekan Edit acara! Batasnya 48 jam sebelum mulai.' },
   {
-    usai: diFormAcara, kalau: diFormAcara, sasaran: () => cari('#ceVenue')?.closest('.field'), tunggu: 4000, emosi: 'ide', teks: 'Info acara dan posternya bisa diganti. Jenis pendaftaran tidak bisa, jadi cek baik-baik sebelum terbit.',
+    usai: diFormAcara, kalau: diFormAcara, sasaran: () => cari('#ceVenue')?.closest('.field'), tunggu: 4000, emosi: 'ide', teks: 'Info acara dan posternya bisa diganti. Lomba dan stan tidak bisa, jadi cek baik-baik sebelum terbit.',
     async aksi(bantu) { await bantu.jeda(500); await bantu.isi('#ceVenue', 'Lapangan Saburai'); }
   },
   { kalau: diFormAcara, sasaran: () => tampak('#createEventForm [type="submit"]'), tekan: true, teks: 'Tekan Simpan perubahan!' },

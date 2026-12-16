@@ -50,6 +50,7 @@ a.nav-item { text-decoration: none; }
 .ce-seg-btn:hover { color: var(--ink); }
 .ce-seg-btn.on { background: var(--bg); color: var(--ink); box-shadow: 0 0 0 1px var(--line); }
 .ce-type .ce-seg { margin-bottom: 0; }
+.ce-help + .ce-tiket { margin-top: 12px; }
 .ce-berlaku { display: flex; align-items: flex-start; gap: 10px; margin: 0; }
 .ce-berlaku .material-icon { width: 18px; height: 18px; margin-top: 2px; flex: none; color: var(--muted); }
 .ce-berlaku span { display: grid; gap: 2px; }

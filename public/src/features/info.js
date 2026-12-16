@@ -30,7 +30,7 @@ const TENTANG = `
 <h2>Dari lihat poster sampai cek-in</h2>
 <ol class="if-langkah">
   <li><strong>Ketemu acaranya</strong><span>Di halaman Acara: musik, seni, pop culture, komunitas, sampai pasar kreatif.</span></li>
-  <li><strong>Isi formulirnya</strong><span>Masih ragu? Tanya dulu di kolom komentar acaranya. Pertanyaan di formulirnya dibuat penyelenggara. Kalau acaranya bebas datang, langkah ini tidak ada.</span></li>
+  <li><strong>Isi formulirnya</strong><span>Masih ragu? Tanya dulu di kolom komentar acaranya. Pertanyaan di formulirnya dibuat penyelenggara. Kalau acaranya bebas datang, kamu hanya perlu mendaftar untuk ikut lomba atau stannya.</span></li>
   <li><strong>Bayar kalau ada biayanya</strong><span>Scan QRIS penyelenggara, lalu unggah bukti bayarnya.</span></li>
   <li><strong>Tunggu dicek</strong><span>Penyelenggara memeriksa pendaftar satu per satu, jadi tidak langsung disetujui.</span></li>
   <li><strong>Tunjukkan QR-nya</strong><span>Tiketmu muncul di Tiket saya. Satu tiket untuk sekali cek-in.</span></li>

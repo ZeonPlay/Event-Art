@@ -8,6 +8,8 @@ import { galat } from './galat.js';
 export const SELISIH_ZONA = { WIB: 7, WITA: 8, WIT: 9 };
 export const JAM_TUTUP_GRATIS = 24;
 export const JAM_KUNCI_EDIT = 48;
+/** Nama jenis untuk tiket pengunjung. Tanpa jenis ini, pengunjung bebas datang; jenis lain adalah lomba atau stan. */
+export const NAMA_TIKET = 'Tiket masuk';
 
 /** Tanggal + jam lokal acara (WIB/WITA/WIT) -> Date UTC. */
 export function lokalKeUtc(tanggal, jam, zona) {

@@ -8,7 +8,7 @@ import { denganBerkas, hapusBerkas, urlBerkas } from '../berkas.js';
 import { KOLOM_ACARA, GABUNG_ACARA, petaAcara, syaratAcara } from '../kueri.js';
 import {
   lokalKeUtc, SQL_TERISI, SQL_STATUS_TIKET, alasanTutup, waktuTutup,
-  terbitkanTiket, JAM_KUNCI_EDIT, bacaJadwal, jamPendek
+  terbitkanTiket, JAM_KUNCI_EDIT, NAMA_TIKET, bacaJadwal, jamPendek
 } from '../aturan.js';
 
 const r = Router();
@@ -164,14 +164,14 @@ async function bacaDasarAcara(body) {
 
 function bacaJenis(daftar) {
   if (!Array.isArray(daftar)) return [];
-  if (daftar.length > 10) throw galat(400, 'Maksimal 10 jenis pendaftaran');
+  if (daftar.length > 10) throw galat(400, 'Tiket, lomba, dan stan maksimal 10 dalam satu acara');
   const nama = new Set();
   const objek = x => x !== null && typeof x === 'object' && !Array.isArray(x);
   if (!daftar.every(objek)) throw galat(400, 'Data jenis pendaftaran tidak valid');
   return daftar.map(j => {
     if (Array.isArray(j.pertanyaan) && !j.pertanyaan.every(objek)) throw galat(400, 'Data pertanyaan tidak valid');
-    const hasil = { nama: teks(j.nama, { label: 'Nama jenis pendaftaran', maks: 60 }) };
-    if (nama.has(hasil.nama.toLowerCase())) throw galat(400, 'Nama jenis pendaftaran tidak boleh sama dalam satu acara');
+    const hasil = { nama: teks(j.nama, { label: 'Nama lomba atau stan', maks: 60 }) };
+    if (nama.has(hasil.nama.toLowerCase())) throw galat(400, 'Nama lomba atau stan tidak boleh sama dalam satu acara');
     nama.add(hasil.nama.toLowerCase());
 
     hasil.harga = j.harga == null || j.harga === '' ? null : Number(j.harga);
@@ -239,7 +239,7 @@ const simpanAcara = (penyelenggaraId, dasar, jenis, { poster, refund }) =>
         [acara.insertId, j.nama, j.harga, j.kuota, j.tutup_jam_sebelum, j.jam_mulai, j.jam_selesai, j.qris]
       ).catch(error => {
         // Database menganggap "Café" dan "Cafe" sama, jadi pemeriksaan di bacaJenis() belum tentu menangkapnya.
-        if (error.errno === 1062 && /uq_jenis_nama/.test(error.sqlMessage)) throw galat(400, 'Nama jenis pendaftaran tidak boleh sama dalam satu acara');
+        if (error.errno === 1062 && /uq_jenis_nama/.test(error.sqlMessage)) throw galat(400, 'Nama lomba atau stan tidak boleh sama dalam satu acara');
         throw error;
       });
       for (const [i, q] of j.pertanyaan.entries()) {
@@ -314,6 +314,26 @@ r.post('/acara/:id/batal', wajibLogin, wajibPeran('penyelenggara'), async (req, 
     // Tiket otomatis berstatus "hangus" karena statusnya dihitung dari dibatalkan_pada.
     await conn.query('UPDATE acara SET dibatalkan_pada = UTC_TIMESTAMP() WHERE id = ?', [acara.id]);
   });
+  res.json({ ok: true });
+});
+
+/** Salah pilih "Pakai tiket": hapus tiketnya selama belum ada yang mendaftar. Lomba dan stan tidak berubah. */
+r.post('/acara/:id/bebas-datang', wajibLogin, wajibPeran('penyelenggara'), async (req, res) => {
+  const qris = await transaksi(async conn => {
+    const acara = await acaraMilikSaya(req, conn);
+    if (acara.dibatalkan_pada) throw galat(400, 'Acara sudah dibatalkan');
+    const [tiket] = await conn.query('SELECT id, qris_path FROM jenis_pendaftaran WHERE acara_id = ? AND nama = ? FOR UPDATE', [acara.id, NAMA_TIKET]);
+    if (!tiket) throw galat(409, 'Acara ini sudah bebas datang');
+    if ((await conn.query('SELECT 1 FROM pendaftaran WHERE jenis_pendaftaran_id = ? LIMIT 1', [tiket.id])).length) {
+      throw galat(409, 'Sudah ada yang mendaftar tiket, jadi tidak bisa diubah');
+    }
+    await conn.query('DELETE FROM jenis_pendaftaran WHERE id = ?', [tiket.id]);
+    // Tidak ada lagi yang berbayar: aturan refund-nya tidak berlaku.
+    await conn.query(`UPDATE acara SET aturan_refund = NULL WHERE id = ?
+      AND NOT EXISTS (SELECT 1 FROM jenis_pendaftaran WHERE acara_id = ? AND harga IS NOT NULL)`, [acara.id, acara.id]);
+    return tiket.qris_path;
+  });
+  await hapusBerkas(qris);
   res.json({ ok: true });
 });
 

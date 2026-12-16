@@ -1,6 +1,6 @@
 /** Potongan SQL dan pemetaan baris yang dipakai beberapa rute. */
 import { urlBerkas } from './berkas.js';
-import { JAM_TUTUP_GRATIS } from './aturan.js';
+import { JAM_TUTUP_GRATIS, NAMA_TIKET } from './aturan.js';
 
 /**
  * Catat tindakan admin di log_moderasi. Sasaran: tepat satu dari
@@ -35,8 +35,9 @@ export const KOLOM_ACARA = `
       AND UTC_TIMESTAMP() < a.mulai_pada - INTERVAL IFNULL(jj.tutup_jam_sebelum, ${JAM_TUTUP_GRATIS}) HOUR
       AND (jj.kuota IS NULL OR jj.kuota > (SELECT COUNT(*) FROM pendaftaran x
             WHERE x.jenis_pendaftaran_id = jj.id AND x.penanda_aktif = 1))) AS ada_yang_buka,
-  (SELECT MIN(IFNULL(jj.harga, 0)) FROM jenis_pendaftaran jj WHERE jj.acara_id = a.id AND NOT jj.ditutup) AS harga_min,
-  (SELECT MAX(IFNULL(jj.harga, 0)) FROM jenis_pendaftaran jj WHERE jj.acara_id = a.id AND NOT jj.ditutup) AS harga_maks`;
+  EXISTS (SELECT 1 FROM jenis_pendaftaran jj WHERE jj.acara_id = a.id AND jj.nama = '${NAMA_TIKET}') AS pakai_tiket,
+  (SELECT IFNULL(jj.harga, 0) FROM jenis_pendaftaran jj
+    WHERE jj.acara_id = a.id AND jj.nama = '${NAMA_TIKET}' AND NOT jj.ditutup) AS harga_tiket`;
 
 export const GABUNG_ACARA = `
   JOIN kategori k ON k.id = a.kategori_id
@@ -61,8 +62,9 @@ export function petaAcara(row) {
     kategori: { kode: row.kategori_kode, nama: row.kategori_nama },
     penyelenggara: penulis(row, 'penyelenggara_'),
     jumlah_jenis: row.jumlah_jenis,
-    // Rentang harga jenis yang masih dibuka (0 = gratis); null kalau tidak ada yang dibuka.
-    harga: row.harga_min === null || row.harga_min === undefined ? null : { min: Number(row.harga_min), maks: Number(row.harga_maks) },
+    // false = pengunjung bebas datang, walaupun ada lomba atau stan yang perlu daftar.
+    pakai_tiket: !!row.pakai_tiket,
+    harga_tiket: row.harga_tiket ?? null,   // 0 = gratis, null = tidak ada atau sudah ditutup
     // Masih bisa mendaftar: ada jenis yang belum ditutup, belum lewat batas waktu, dan belum penuh.
     pendaftaran_dibuka: !row.dibatalkan_pada && !!row.ada_yang_buka,
     postingan_id: row.postingan_id ?? null,
