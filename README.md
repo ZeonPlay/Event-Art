@@ -55,6 +55,7 @@ Pengguna baru disambut tutorial interaktif yang dipandu maskot, dengan data lati
 
 | Dokumen | Isi |
 |---|---|
+| [Manual Book (PDF)](docs/Manual_Book_EventArt.pdf) | Panduan memakai EventArt untuk pengguna, penyelenggara, dan admin, lengkap dengan gambar |
 | [Spesifikasi produk](docs/EventArt_Spesifikasi.md) | Kebutuhan, hak akses, dan pembagian versi |
 | [Desain logika](docs/DESAIN-LOGIKA.md) | Alur dan aturan pendaftaran, tiket, dan moderasi |
 | [Penjelasan database](docs/DATABASE.md) | ERD, fungsi tiap tabel, kunci asing, normalisasi, dan contoh query |
