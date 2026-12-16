@@ -18,6 +18,10 @@ Catatan apa saja yang sudah dikerjakan, dari yang terbaru. Tambahkan bagian baru
 
 ## 17 Desember 2026
 
+### Pintu Area admin dijaga maskot
+
+- Tamu dan akun yang bukan admin disambut maskot yang marah di depan pita "Khusus admin", dengan dialog seperti di tutorial. Maskotnya bisa dicolek. Isinya di `public/src/features/penjaga.js`.
+
 ### Bisa ditemukan di Google
 
 - `robots.txt` tidak lagi melarang `/api/`. Sebelumnya Google tidak bisa memuat isi halaman.

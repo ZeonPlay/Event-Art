@@ -147,12 +147,35 @@
 .adm .notice { margin: 0 0 16px; padding: 12px 16px; }
 .adm .notice code { font-size: 13px; }
 
-/* Belum masuk / bukan admin */
-.adm-gate { min-height: calc(100vh / var(--z)); display: grid; place-items: center; padding: 24px; background: var(--adm-page); }
-.adm-gate-card { display: grid; gap: 16px; justify-items: start; width: 100%; max-width: 360px; padding: 24px; border: 1px solid var(--adm-line); border-radius: 14px; background: var(--adm-card); }
-.adm-gate-card h1 { font-size: 21px; line-height: 1.3; font-weight: 600; }
-.adm-gate-card p { color: var(--muted); }
+/* ---------- Pintu untuk tamu dan yang bukan admin (features/penjaga.js) ---------- */
+.jaga { position: relative; min-height: calc(100vh / var(--z)); min-height: calc(100dvh / var(--z)); display: grid; place-items: center; padding: 72px 12px 24px; overflow: hidden; background: var(--bg); }
+.jaga-brand { position: absolute; z-index: 2; top: 25px; left: 20px; margin: 0; }
+.jaga-isi { position: relative; display: grid; justify-items: center; width: min(560px, 100%); }
+.jaga-maskot { --maskot: 100%; position: relative; width: clamp(150px, min(38vh / var(--z), 56vw), 270px); aspect-ratio: 1; margin-bottom: 26px; padding: 0; border: 0; border-radius: 32px; background: transparent; touch-action: manipulation; }
 
+/* Pita pembatas, menyilang tepat di belakang badan maskot */
+.jaga-pita { position: absolute; inset: 0; pointer-events: none; }
+.jaga-pita span { position: absolute; top: 56%; left: 50%; width: max-content; padding: 9px 0; background: var(--st-pop); color: var(--st-ink); font-size: 17px; font-weight: 700; line-height: 1.2; white-space: nowrap; transform: translate(-50%, -50%) rotate(-9deg); }
+.jaga-pita span:last-child { transform: translate(-50%, -50%) rotate(11deg); }
+.jaga-pita i { display: inline-block; width: 34px; height: 12px; margin: 0 16px; background: repeating-linear-gradient(115deg, var(--st-ink) 0 7px, transparent 7px 13px); }
+
+/* Dialognya sama dengan dialog tutorial (tutorial.css), di kedua tema */
+.jaga-dialog { position: relative; width: 100%; padding: 24px 20px 14px; border-radius: 16px; background: #fff; color: #14181d; box-shadow: 0 16px 44px rgba(0, 0, 0, .35); }
+[data-theme="light"] .jaga-dialog { box-shadow: 0 0 0 1px var(--line), 0 12px 30px rgba(20, 24, 29, .14); }
+.jaga-nama { position: absolute; top: -15px; left: 16px; padding: 3px 14px; border-radius: 99px; background: #c9401c; color: #fff; font-size: 14px; font-weight: 600; }
+.jaga-teks { min-height: 3.1em; margin: 4px 0 0; font-size: 17px; font-weight: 500; line-height: 1.55; overflow-wrap: anywhere; }
+.jaga-sisa { visibility: hidden; }
+.jaga-tombol { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+.jaga-tombol > * { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 18px; border: 0; border-radius: 10px; background: #e8edf1; color: #14181d; font-size: 15px; font-weight: 600; white-space: nowrap; touch-action: manipulation; }
+.jaga-tombol > .is-utama { background: #1f5fd6; color: #fff; }
+.jaga-tombol > :hover { filter: brightness(1.06); }
+.jaga-dialog :focus-visible { outline-color: #1f5fd6; }
+@media (max-width: 480px) { .jaga-tombol > * { flex: 1; padding: 0 8px; } }
+/* HP miring: maskot di samping dialognya */
+@media (max-height: 480px) and (min-width: 560px) {
+  .jaga-isi { grid-template-columns: 150px minmax(0, 1fr); align-items: center; gap: 20px; width: min(680px, 100%); }
+  .jaga-maskot { width: 150px; margin: 0; }
+}
 
 /* ---------- Layar kecil ---------- */
 @media (max-width: 1024px) {

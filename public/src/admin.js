@@ -6,6 +6,7 @@ import { kerangka } from './core/kerangka.js';
 import { tanggalJam } from './core/waktu.js';
 import { openAuth, openGantiSandi, handleSessionError } from './features/auth.js';
 import { pasangTutorialAdmin } from './features/tutorial-admin.js';
+import { pasangPenjaga } from './features/penjaga.js';
 
 aturPenanganSesi(handleSessionError);
 try {
@@ -191,9 +192,7 @@ const TABS = {
   admin: ['Admin', 'Admin', adminHtml]
 };
 
-const gerbang = (judul, teks, aksi) =>
-  `<div class="adm"><main class="adm-gate" style="grid-column:1/-1"><div class="adm-gate-card"><h1>${judul}</h1><p>${teks}</p>${aksi}</div></main></div>`;
-
+let lepasPenjaga = null;   // maskot penjaga pintu, untuk tamu dan yang bukan admin
 let tabTampil = null;   // tab yang sedang ada di layar
 let permintaan = 0;   // hanya jawaban permintaan terakhir yang digambar
 
@@ -220,13 +219,11 @@ function gambar(isi) {
 
 async function render() {
   const nomor = ++permintaan;
-  if (!adalahAdmin()) tabTampil = null;
-  if (!sesi.pengguna) {
-    root.innerHTML = gerbang('Area admin', 'Khusus admin EventArt. Masuk dengan akun admin untuk meninjau pengajuan dan laporan.', '<button type="button" class="button-primary" data-action="masuk">Masuk</button>');
-    return;
-  }
+  lepasPenjaga?.();
+  lepasPenjaga = null;
   if (!adalahAdmin()) {
-    root.innerHTML = gerbang('Area admin', 'Akun ini bukan admin.', '<a class="button-secondary" href="../">Kembali ke EventArt</a>');
+    tabTampil = null;
+    lepasPenjaga = pasangPenjaga(root, { pengguna: sesi.pengguna, masuk: () => openAuth('masuk') });
     return;
   }
   if (sesi.pengguna.wajib_ganti_sandi) return openGantiSandi(true);
@@ -248,7 +245,6 @@ root.addEventListener('click', async event => {
   const element = event.target.closest('[data-action]');
   if (!element) return;
   const { action, id } = element.dataset;
-  if (action === 'masuk') return openAuth('masuk');
   if (action === 'tab') { tab = id; await render(); return window.scrollTo(0, 0); }
 
   const reason = await askReason({ title: element.textContent, confirmLabel: element.textContent });
