@@ -80,7 +80,7 @@ const privasi = () => `
 <h2>Yang tersimpan di browsermu</h2>
 <p>Satu cookie supaya kamu tetap masuk, paling lama 30 hari, pilihan tema gelap atau terang, catatan bahwa tutorialnya sudah pernah kamu lihat, dan pilihan suaranya.</p>
 <h2>Layanan lain yang ikut terlibat</h2>
-<p>Situs ini lewat jaringan Cloudflare dan memakai huruf dari Google Fonts. Keduanya menerima alamat IP-mu saat halaman dibuka. Dari situ Cloudflare memperkirakan provinsimu, dan kami memakainya bersama lokasi acara yang pernah kamu ikuti untuk mendahulukan acara terdekat. Perkiraan itu tidak disimpan.${window.dataLayer ? ' Google Analytics menghitung kunjungan dan memasang cookie-nya sendiri.' : ''}</p>
+<p>Situs ini lewat jaringan Cloudflare dan memakai huruf dari Google Fonts. Keduanya menerima alamat IP-mu saat halaman dibuka. Dari situ Cloudflare memperkirakan provinsimu, dan kami memakainya bersama lokasi acara yang pernah kamu ikuti untuk mendahulukan acara terdekat. Perkiraan itu tidak disimpan. Cloudflare juga menghitung kunjungan, halaman yang dibuka, dan jenis perangkat, tanpa cookie.${window.dataLayer ? ' Google Analytics menghitung kunjungan dan memasang cookie-nya sendiri.' : ''}</p>
 <h2>Berapa lama disimpan</h2>
 <p>Selama akunmu ada. Postingan yang kamu hapus hilang beserta fotonya, tapi salinannya bisa tertinggal di backup. Data pendaftaran dan bukti bayar tetap disimpan setelah acara selesai, untuk jaga-jaga kalau ada masalah pembayaran.</p>
 <h2>Mengubah atau menghapus datamu</h2>
