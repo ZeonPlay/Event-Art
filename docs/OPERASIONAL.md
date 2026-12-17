@@ -47,7 +47,8 @@ Sudah disiapkan:
 
 - Judul, deskripsi, dan pratinjau saat tautan dibagikan (`public/assets/og.png`). Acara, profil, postingan, dan halaman tetap punya sendiri-sendiri (`server/pratinjau.js`).
 - Data terstruktur schema.org. Halaman acara memakai jenis `Event` (tanggal, tempat, harga), supaya bisa tampil sebagai acara di Google.
-- `/sitemap.xml` berisi halaman tetap dan semua acara yang boleh dilihat umum, diperbarui sendiri. Halaman akun dan jawaban API ditandai `noindex`.
+- Halaman acara per kota, misalnya `/acara/bandar-lampung`, dibuat sendiri dari kota yang diisi penyelenggara. Kota yang belum pernah punya acara dijawab 404, dan kota yang acaranya sudah lewat semua ditandai `noindex`.
+- `/sitemap.xml` berisi halaman tetap, kota yang punya acara mendatang, dan semua acara yang boleh dilihat umum, diperbarui sendiri. Halaman akun dan jawaban API ditandai `noindex`.
 - `/robots.txt` sengaja tidak melarang `/api/`: Google menjalankan JavaScript halaman, dan isinya dimuat dari sana.
 - Tutorial maskot tidak jalan untuk mesin pencari, supaya yang tercatat acara asli, bukan acara latihan.
 - `/llms.txt`, ringkasan situs untuk mesin AI seperti ChatGPT dan Perplexity.

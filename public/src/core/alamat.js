@@ -2,6 +2,7 @@
  * Bentuk alamat profil dan postingan. Dipakai browser dan server (server/pratinjau.js), jadi tidak boleh memakai DOM.
  *   /@zeon                        profil
  *   /@zeon/62                     postingan
+ *   /acara/bandar-lampung         acara di satu kota
  *   /@zeon/pasar-kreatif-62       postingan acara; yang menentukan hanya nomor di belakang, judulnya supaya mudah dibaca
  */
 const PANJANG_SLUG = 30;
@@ -29,6 +30,14 @@ export const idPostingan = alamat =>
 
 /** Username dari alamat profil, atau null. */
 export const usernameProfil = alamat => alamat.match(/^\/@([a-z0-9._]{3,24})\/?$/i)?.[1].toLowerCase() ?? null;
+
+export const alamatKota = kota => `/acara/${kota}`;
+
+/** Kota (bentuk slug) dari alamat, atau null. */
+export const kotaDariAlamat = alamat => alamat.match(/^\/acara\/([a-z0-9-]{1,40})\/?$/i)?.[1].toLowerCase() ?? null;
+
+/** "bandar-lampung" -> "Bandar Lampung". Penyelenggara mengetik nama kotanya sendiri, jadi ejaannya diseragamkan dari slug. */
+export const namaKota = kota => kota.split('-').map((k, i) => i === 0 && ['di', 'dki'].includes(k) ? k.toUpperCase() : k.charAt(0).toUpperCase() + k.slice(1)).join(' ');
 
 /** Tautan lama yang sudah tersebar (/#/post/62, /#/u/zeon, /#/explore) -> alamat sekarang, atau null. */
 export function dariAlamatLama(hash) {

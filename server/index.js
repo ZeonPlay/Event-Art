@@ -8,8 +8,8 @@ import { GalatHttp, galat } from './galat.js';
 import { muatPengguna, bersihkanSesi } from './auth.js';
 import { halamanGalat, halamanMati } from './halaman-galat.js';
 import { FOLDER_UNGGAHAN } from './berkas.js';
-import { pratinjauPostingan, pratinjauProfil, pratinjauHalaman, tagPratinjau, daftarAcara, tautanAcara } from './pratinjau.js';
-import { idPostingan, usernameProfil } from '../public/src/core/alamat.js';
+import { pratinjauPostingan, pratinjauProfil, pratinjauHalaman, tagPratinjau, daftarAcara, tautanAcara, pratinjauKota, kotaRamai } from './pratinjau.js';
+import { alamatKota, idPostingan, kotaDariAlamat, usernameProfil } from '../public/src/core/alamat.js';
 import ruteAkun from './rute/akun.js';
 import ruteGoogle from './rute/google.js';
 import rutePostingan from './rute/postingan.js';
@@ -75,7 +75,15 @@ async function kirimAplikasi(req, res, pratinjau, tautan = '') {
 // Halaman yang alamatnya diatur browser (public/src/features/navigation.js).
 app.get(['/', '/index.html', /^\/(home|explore)\/?$/], async (req, res) => {
   const acara = await daftarAcara().catch(error => { console.error('[EventArt] Tautan acara gagal dimuat:', error.message); return []; });
-  await kirimAplikasi(req, res, null, tautanAcara(acara.filter(a => a.mendatang).reverse()));
+  await kirimAplikasi(req, res, null, tautanAcara(acara.filter(a => a.mendatang).reverse(), kotaRamai(acara)));
+});
+// Acara di satu kota. Kota yang belum pernah punya acara tidak punya halaman; yang acaranya sudah lewat semua tidak diindeks.
+app.get(/^\/acara\/[^/]+\/?$/, async (req, res) => {
+  const pratinjau = pratinjauKota(kotaDariAlamat(req.path), await daftarAcara());
+  if (!pratinjau) { res.status(404).set('X-Robots-Tag', 'noindex'); return kirimAplikasi(req, res); }
+  if (req.path !== pratinjau.alamat) return res.redirect(301, pratinjau.alamat);
+  if (pratinjau.sepi) res.set('X-Robots-Tag', 'noindex');
+  await kirimAplikasi(req, res, pratinjau, tautanAcara(pratinjau.mendatang));
 });
 app.get(/^\/(obrolan|tentang|panduan|privasi)\/?$/, (req, res) => kirimAplikasi(req, res, pratinjauHalaman(req.params[0])));
 // Halaman akun: isinya berbeda untuk tiap orang, jadi tidak untuk mesin pencari.
@@ -112,7 +120,8 @@ app.get('/robots.txt', (req, res) => {
   res.type('text/plain').send(`User-agent: *\nAllow: /\nDisallow: /admin/\n\nSitemap: ${situs(req)}/sitemap.xml\n`);
 });
 app.get('/sitemap.xml', async (req, res) => {
-  const alamat = ['/', '/obrolan', '/tentang', '/panduan', '/privasi', ...(await daftarAcara()).map(a => a.alamat)];
+  const acara = await daftarAcara();
+  const alamat = ['/', '/obrolan', '/tentang', '/panduan', '/privasi', ...kotaRamai(acara).map(alamatKota), ...acara.map(a => a.alamat)];
   res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${alamat.map(a => `  <url><loc>${situs(req)}${a}</loc></url>`).join('\n')}

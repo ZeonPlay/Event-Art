@@ -7,11 +7,11 @@ import { loadEvents, kerangkaAcara, openEvent, posterDimuat, startRegistration }
 import { renderPosts, setFeedTab, setFeedAcara, setFeedQuery, syncFeedTabs, openPost, renderDetail, getDetailId, closeMenus, toggleReport, reportPost } from './features/feed.js';
 import { renderProfile, setProfileTab, syncAccountChrome, initialiseProfileEditor } from './features/profile.js';
 import { renderTickets } from './features/tickets.js';
-import { applySearch, setActiveFilter, setKataCari } from './features/search.js';
+import { applySearch, setActiveFilter, setKataCari, kotaAktif } from './features/search.js';
 import { initialisePencarian, lupakanHasilAkun } from './features/pencarian.js';
 import { renderPengaturan, renderBlokir } from './features/pengaturan.js';
 import { navigate, handleRoute, kerangkaHalaman, kembali, syncWarnaBrowser } from './features/navigation.js';
-import { usernameProfil } from './core/alamat.js';
+import { usernameProfil, kotaDariAlamat } from './core/alamat.js';
 import { formatAcaraPendek } from './core/waktu.js';
 import { openAuth, requireLogin, handleSessionError } from './features/auth.js';
 import { pesanGoogle } from './features/google.js';
@@ -236,7 +236,10 @@ function initialiseSearch() {
     document.querySelector(`[data-cari="${halaman}"]`).dispatchEvent(new CustomEvent('terapkan', { detail: '' }));
     terapkan[halaman]('');
   };
-  document.getElementById('hapusCari').addEventListener('click', hapus('acara'));
+  document.getElementById('hapusCari').addEventListener('click', () => {
+    if (document.getElementById('cariAcara').value.trim() || !kotaAktif()) hapus('acara')();
+    else navigate('home');
+  });
   document.querySelector('#obrolanCari button').addEventListener('click', hapus('obrolan'));
   document.querySelectorAll('[data-filter]').forEach(button => {
     button.addEventListener('click', () => setActiveFilter(button.dataset.filter));
@@ -267,6 +270,11 @@ function initialiseStaticControls() {
       event.preventDefault();
       navigate('profile', true, usernameProfil(profil.getAttribute('href')));
       pulihkanGulir(0);
+    }
+    const kota = event.target.closest('a[href^="/acara/"]');
+    if (kota && !event.defaultPrevented && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+      event.preventDefault();
+      navigate('home', true, null, false, kotaDariAlamat(kota.getAttribute('href')));
     }
     const tombolKembali = event.target.closest('[data-kembali]');
     if (tombolKembali) kembali(tombolKembali.dataset.kembali);

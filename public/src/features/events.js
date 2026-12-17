@@ -6,6 +6,7 @@ import { formatAcara, formatAcaraPendek, relatif, rupiah, rentangJam } from '../
 import { kerangka, gagalMuat } from '../core/kerangka.js';
 import { requireLogin } from './auth.js';
 import { cocokKata } from './search.js';
+import { alamatKota, slug } from '../core/alamat.js';
 
 let acaraList = [];
 let acaraDimuat = false;
@@ -109,7 +110,7 @@ const waktuKartu = w => `${w.hari}, ${w.tanggal} ${w.bulan} · ${w.jam}`;
 function eventCard(acara) {
   const w = formatAcaraPendek(acara.mulai_pada, acara.zona_waktu);
   const batal = acara.dibatalkan;
-  return `<button class="xp-card${batal ? ' is-cancelled' : acara.pendaftaran_dibuka ? ' is-open' : ''}" type="button" data-event-card="${acara.id}" data-category="${escapeHtml(acara.kategori.kode)}" data-search="${escapeHtml(searchText(acara))}" onclick="${bukaAcara(acara)}">
+  return `<button class="xp-card${batal ? ' is-cancelled' : acara.pendaftaran_dibuka ? ' is-open' : ''}" type="button" data-event-card="${acara.id}" data-category="${escapeHtml(acara.kategori.kode)}" data-kota="${slug(acara.kota)}" data-search="${escapeHtml(searchText(acara))}" onclick="${bukaAcara(acara)}">
     <span class="xp-cover">${posterAtauCadangan(acara)}<span class="xp-suka" title="Suka">${sukaHtml(acara.jumlah_suka)}</span></span>
     <span class="xp-isi">
       <strong class="xp-title">${escapeHtml(acara.judul)}</strong>
@@ -316,6 +317,9 @@ const baris = (ikon, utama, kecil = '') => `<li>${ikon}<span><strong>${utama}</s
 /** Penanda isi bagian atas, untuk tahu apakah yang sudah tampil masih cocok. */
 const sidikKepala = a => JSON.stringify([a.id, a.poster, a.judul, a.mulai_pada, a.zona_waktu, a.tempat, a.kota, a.dibatalkan]);
 
+/** "Palembang, Sumatera Selatan"; kotanya membuka halaman acara di kota itu. */
+const kotaHtml = acara => [slug(acara.kota) ? `<a href="${alamatKota(slug(acara.kota))}">${escapeHtml(acara.kota)}</a>` : escapeHtml(acara.kota), escapeHtml(acara.provinsi)].filter(Boolean).join(', ');
+
 /** Bagian atas: poster, judul, waktu, tempat. Cukup dari data ringkas, jadi langsung tampil. */
 function kepalaAcara(acara) {
   const [tanggal, jam] = formatAcara(acara.mulai_pada, acara.zona_waktu).full.split(' · ');
@@ -324,7 +328,7 @@ function kepalaAcara(acara) {
       <p class="ac-kapan${acara.dibatalkan ? ' is-batal' : ''}">${acara.dibatalkan ? 'Dibatalkan' : hitungMundur(acara.mulai_pada)}</p>
       <h1 id="acJudul">${escapeHtml(acara.judul)}</h1>
       <div class="ac-aksi"></div>
-      <ul class="ac-baris">${baris(icon('event'), escapeHtml(tanggal), escapeHtml(jam))}${baris(icon('location'), escapeHtml(acara.tempat), escapeHtml([acara.kota, acara.provinsi].filter(Boolean).join(', ')))}</ul>
+      <ul class="ac-baris">${baris(icon('event'), escapeHtml(tanggal), escapeHtml(jam))}${baris(icon('location'), escapeHtml(acara.tempat), kotaHtml(acara))}</ul>
       <div class="ac-isi">${kerangka('acara')}</div>
     </div>`;
 }

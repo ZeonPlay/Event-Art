@@ -4,9 +4,9 @@ Catatan apa saja yang sudah dikerjakan, dari yang terbaru. Tambahkan bagian baru
 
 ## Keadaan sekarang (17 Desember 2026)
 
-- Situs: https://eventart.my.id, jalan dari laptop lewat Cloudflare Tunnel.
-- Server dan sambungannya menyala sendiri saat laptop dihidupkan (`npm run pasang`).
-- Database: MariaDB di laptop yang sama. Backup manual dengan `npm run backup`.
+- Situs: https://eventart.my.id, jalan 24 jam di VPS (Ubuntu 24.04) di belakang Cloudflare.
+- Laptop bukan server lagi. Jangan jalankan `npm run pasang` atau `npm run online` di sana: data di laptop salinan lama.
+- Database: MariaDB di VPS yang sama, hanya bisa diakses dari dalam. Di-backup otomatis setiap malam dan disalin ke laptop.
 
 ## Belum dikerjakan
 
@@ -17,6 +17,12 @@ Catatan apa saja yang sudah dikerjakan, dari yang terbaru. Tambahkan bagian baru
 - [ ] Versi berikutnya: verifikasi email, lupa kata sandi lewat email, pembayaran otomatis.
 
 ## 17 Desember 2026
+
+### Halaman acara per kota
+
+- `/acara/palembang` berisi acara mendatang di kota itu, supaya pencarian seperti "acara di Palembang" punya halaman yang cocok. Dibuka dari nama kota di halaman acara, dan ikut masuk sitemap.
+- Tutorial maskot tidak mulai sendiri di halaman kota, karena pengunjungnya biasanya datang dari Google.
+- Deskripsi situs di Google tidak lagi menonjolkan QRIS, tapi semua urusan acara di satu tempat dari penyelenggara terverifikasi.
 
 ### Pintu Area admin dijaga maskot
 

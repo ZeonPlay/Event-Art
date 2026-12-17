@@ -5,6 +5,7 @@
  * Selama tutorial halaman berisi data latihan (latihan.js), jadi pengguna bisa menekan semuanya sungguhan:
  * menyukai, mendaftar, menyetujui, cek-in, sampai menerbitkan acara, tanpa mengubah apa pun di server.
  */
+import { kotaAktif } from './search.js';
 import { sesi, currentMode, adalahAdmin, bolehIkutAcara } from '../core/store.js';
 import { toast } from '../core/dom.js';
 import { navigate } from './navigation.js';
@@ -407,7 +408,8 @@ const PERAYAP = /bot|crawl|spider|slurp|lighthouse|google-inspectiontool|faceboo
 
 function cobaOtomatis(halaman) {
   if (PERAYAP) return;
-  const nama = halaman === 'home' ? 'umum' : halaman === 'organizer' && location.pathname === '/organizer' ? 'penyelenggara' : null;
+  // Halaman kota biasanya dibuka dari Google: biarkan orangnya melihat acara yang ia cari dulu.
+  const nama = halaman === 'home' && !kotaAktif() ? 'umum' : halaman === 'organizer' && location.pathname === '/organizer' ? 'penyelenggara' : null;
   if (nama && bolehOtomatis(nama) && !sesi.pengguna?.wajib_ganti_sandi) mulaiTutorial(nama);
 }
 
