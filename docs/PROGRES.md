@@ -18,6 +18,18 @@ Catatan apa saja yang sudah dikerjakan, dari yang terbaru. Tambahkan bagian baru
 
 ## 17 Desember 2026
 
+### Pindah ke VPS
+
+- Situs, database, dan unggahan dipindahkan dari laptop ke VPS, jadi tetap hidup walaupun laptop mati. Isi tabel dan unggahannya sudah dicocokkan dengan yang di laptop.
+- DNS mengarah langsung ke VPS lewat Cloudflare, tanpa Cloudflare Tunnel. Port web hanya dibuka untuk Cloudflare, dan SSH hanya bisa dengan kunci.
+- Kode di laptop tidak lagi langsung tayang. Perubahan harus disalin ke VPS, lalu server di sana dinyalakan ulang.
+- VPS disewa sebulan dulu. Sekitar 10 Januari 2027: putuskan diperpanjang atau kembali ke laptop.
+
+### Backup otomatis
+
+- VPS mem-backup database, unggahan, dan `.env` setiap pukul 03.00, dan menyimpan 7 yang terakhir.
+- Laptop menyalin backup terbaru setiap pukul 08.00, atau saat menyala kalau jam itu terlewat, dan menyimpan 14 yang terakhir. Pemulihannya sudah dicoba.
+
 ### Syarat penggunaan
 
 - `/syarat` menjelaskan peran EventArt, pembayaran dan refund, tiket, tanggung jawab penyelenggara, dan batas tanggung jawab. Tautannya ada di Pengaturan dan formulir daftar akun. Kontaknya masih menunggu `KONTAK`.
