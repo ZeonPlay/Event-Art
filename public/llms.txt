@@ -1,25 +1,24 @@
 # EventArt
 
-> EventArt adalah tempat menemukan acara kreatif di Indonesia. Pengguna bisa menemukan acara, mengikuti kabar dari penyelenggaranya, mendaftar lomba atau stan, membayar lewat QRIS, lalu mendapatkan tiket QR untuk cek-in di lokasi.
+> Info acara sering tercecer di media sosial, pendaftarannya lewat formulir terpisah, dan penyelenggaranya belum tentu asli. EventArt mengumpulkan semuanya di satu tempat: orang mencari acara seru di Indonesia, bertanya dulu kalau ragu, lalu langsung daftar. Setiap penyelenggara diperiksa admin sebelum bisa membuat acara.
 
 ## Untuk siapa
 
-- Pengunjung yang mencari acara musik, seni, pop culture, komunitas, dan pasar kreatif.
-- Peserta lomba dan pemilik stan yang ingin mendaftar ke sebuah acara.
-- Penyelenggara acara (komunitas, studio, kampus) yang sudah diverifikasi admin EventArt.
+- Orang yang sedang mencari acara musik, seni, pop culture, komunitas, atau pasar kreatif.
+- Orang yang mau ikut lomba atau membuka stan.
+- Komunitas, studio, dan kampus yang mau mengadakan acara dan mengurus pendaftarnya di satu tempat.
 
 ## Cara kerja
 
-1. Temukan acara di halaman Acara, bisa dicari dan disaring menurut kategori. Pertanyaan dan pengalaman soal acara ada di Obrolan (/obrolan).
-2. Daftar sebagai peserta lomba atau stan dengan mengisi formulir dari penyelenggara.
-3. Bayar lewat QRIS milik penyelenggara dan unggah bukti bayar.
-4. Penyelenggara memeriksa pembayaran secara manual, lalu menyetujui pendaftaran.
-5. Setelah disetujui, tiket QR muncul di menu Tiket saya dan dipindai saat cek-in.
+1. Cari acara di halaman Acara, bisa disaring menurut kategori.
+2. Masih ragu? Tanya atau baca cerita orang lain di Obrolan (/obrolan).
+3. Isi formulir pendaftarannya. Kalau acaranya berbayar, uangnya langsung ke penyelenggara, lalu unggah bukti bayarnya.
+4. Setelah penyelenggara menyetujui, tiketnya muncul di Tiket saya dan tinggal ditunjukkan di lokasi.
 
 ## Kategori acara
 
 Musik, Seni, Pop culture, Komunitas, Pasar kreatif.
 
-## Menjadi penyelenggara
+## Mau mengadakan acara?
 
-Akun biasa bisa mengajukan verifikasi penyelenggara dengan deskripsi kegiatan, tautan media sosial resmi, dan foto bukti kegiatan. Admin meninjau setiap pengajuan.
+Akun biasa bisa mengajukan diri jadi penyelenggara dengan menceritakan kegiatannya, menyertakan tautan media sosial resmi, dan mengunggah foto kegiatan. Admin memeriksa setiap pengajuan.

@@ -11,7 +11,7 @@ import { kerangka } from '../core/kerangka.js';
 import { icon, simpanGulir, tambahRiwayat, tutupModalHalaman } from '../core/dom.js';
 import { alamatKota, alamatProfil, kotaDariAlamat, namaKota, dariAlamatLama, idPostingan, usernameProfil } from '../core/alamat.js';
 
-const JUDUL_UTAMA = 'EventArt — Acara kreatif, lomba, dan tiket QR';
+const JUDUL_UTAMA = 'EventArt — Cari acara seru dan langsung daftar';
 
 const HALAMAN_INFO = ['tentang', 'panduan', 'syarat', 'privasi'];   // semuanya memakai panel 'info'
 const DI_PENGATURAN = ['settings', 'blokir', ...HALAMAN_INFO];
