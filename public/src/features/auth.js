@@ -36,7 +36,7 @@ const ATURAN = {
     if (!username) return 'Isi username dulu';
     if (/\s/.test(username)) return 'Username tidak boleh pakai spasi';
     if (/[^a-z0-9._]/i.test(username)) return 'Hanya huruf, angka, titik, dan garis bawah';
-    return username.length < 3 ? 'Minimal 3 karakter' : username.length > 24 ? 'Maksimal 24 karakter' : '';
+    return username.length < 3 ? 'Minimal 3 karakter' : username.length > 16 ? 'Maksimal 16 karakter' : '';
   },
   email: nilai => !nilai ? 'Isi emailmu dulu' : !nilai.includes('@') ? 'Emailnya belum ada tanda @' : /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(nilai) ? '' : 'Emailnya belum lengkap, contoh: nama@gmail.com',
   sandi_lama: wajib('Isi kata sandi yang sekarang dulu'),
@@ -108,7 +108,7 @@ const FORM = {
   daftar: {
     judul: 'Buat akun EventArt', alamat: '/auth/daftar', aturan: { ...pilihAturan('nama', 'username', 'email'), kata_sandi: sandiBaru },
     isi: `${kolom('nama', 'Nama', 'maxlength="60" autocomplete="name"')}
-      ${kolom('username', 'Username', 'maxlength="25" autocomplete="username" autocapitalize="none" spellcheck="false"', 'Huruf, angka, titik, atau garis bawah')}
+      ${kolom('username', 'Username', 'maxlength="17" autocomplete="username" autocapitalize="none" spellcheck="false"', '3–16 karakter: huruf, angka, titik, atau garis bawah')}
       ${kolom('email', 'Email', 'type="email" maxlength="120" autocomplete="email"')}
       ${kolom('kata_sandi', 'Kata sandi', 'type="password" maxlength="200" autocomplete="new-password"', 'Minimal 8 karakter')}
       ${SALAH_UMUM}<button class="button-primary button-block" type="submit">Buat akun</button>

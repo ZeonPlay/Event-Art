@@ -33,7 +33,7 @@ SET FOREIGN_KEY_CHECKS = 1;
 CREATE TABLE pengguna (
   id                INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   nama              VARCHAR(60)  NOT NULL,
-  username          VARCHAR(24)  NOT NULL,
+  username          VARCHAR(16)  NOT NULL,
   email             VARCHAR(120) NOT NULL,
   kata_sandi_hash   VARCHAR(255) NULL,      -- NULL = akun dibuat lewat Google dan belum punya kata sandi
   google_id         VARCHAR(255) CHARACTER SET ascii COLLATE ascii_bin NULL,   -- id tetap dari Google (sub); NULL = belum disambungkan
@@ -47,7 +47,7 @@ CREATE TABLE pengguna (
   CONSTRAINT uq_pengguna_email    UNIQUE (email),
   CONSTRAINT uq_pengguna_google   UNIQUE (google_id),
   CONSTRAINT ck_pengguna_masuk    CHECK (kata_sandi_hash IS NOT NULL OR google_id IS NOT NULL),
-  CONSTRAINT ck_pengguna_username CHECK (username REGEXP '^[a-z0-9._]{3,24}$')
+  CONSTRAINT ck_pengguna_username CHECK (username REGEXP '^[a-z0-9._]{3,16}$')
 ) ENGINE=InnoDB;
 
 -- Sesi login. Browser hanya memegang token acak; yang disimpan di sini

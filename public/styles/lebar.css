@@ -6,8 +6,8 @@
   .profile-tab, .og-tab { flex: none; padding: 0 16px; }
   .profile-tab.active::after, .og-tab.active::after { width: calc(100% - 32px); }
 
-  /* Obrolan, postingan, dan profil: satu kolom di tengah, supaya fotonya besar dan mata cukup bergerak ke bawah */
-  .page-view:is([data-view-panel="obrolan"], [data-view-panel="profile"]), #detail:not(.is-acara) { max-width: 720px; margin-inline: auto; }
+  /* Obrolan dan postingan: satu kolom di tengah, supaya fotonya besar dan mata cukup bergerak ke bawah */
+  .page-view[data-view-panel="obrolan"], #detail:not(.is-acara) { max-width: 720px; margin-inline: auto; }
   .post-list, .d-post, .profile-post-list, .profile-saved-list { padding: 0 20px; }
   .post:not(.ac) { --tepi: 20px; margin-bottom: 16px; padding-block: 16px 12px; border: 0; border-radius: 16px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
   .post .post-media { aspect-ratio: max(var(--r), 1.1); }
@@ -18,6 +18,22 @@
   .hantu-post { --tepi: 20px; margin-bottom: 16px; padding-block: 16px 20px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
   .composer { width: calc(100% - 40px); margin: 8px 20px 16px; padding: 12px 20px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
   .profile-post-list, .profile-saved-list { padding-top: 16px; }
+
+  /* Profil: sampul selebar halaman, identitas menempel di kiri, postingannya di kanan */
+  .profile-view:not([hidden]) { display: grid; grid-template-columns: 320px minmax(0, 1fr); grid-template-rows: auto auto auto 1fr; }
+  .profile-page-head, .profile-cover { grid-column: 1 / -1; }
+  /* Sampul diteruskan sampai tepi kanan layar, melewati ruang kosong di luar .app-shell. 100vw ikut menghitung scrollbar, jadi sisanya dipotong. */
+  .profile-cover { height: 180px; margin-right: calc(-20px - max(0px, (100vw / var(--z) - var(--layout-width)) / 2)); }
+  html:has(.profile-view:not([hidden])) { overflow-x: clip; }
+  .profile-overview:not([hidden]) { grid-row: 3 / span 2; position: sticky; top: 64px; z-index: 1; align-self: start; display: flex; flex-direction: column; padding: 0 4px 24px 20px; }
+  .profile-identity-row { display: contents; }
+  .profile-avatar { width: 112px !important; height: 112px !important; margin: -56px 0 12px; font-size: 32px !important; }
+  .profile-bio:empty { display: none; }
+  .profile-stats { justify-content: space-between; gap: 12px; border-bottom: 0; }
+  .profile-identity-actions { order: 1; padding-top: 4px; }
+  .profile-identity-actions > :first-child { flex: 1; }
+  .profile-tabs, .profile-content { grid-column: 2; min-width: 0; }
+  .profile-overview[hidden] ~ .profile-content { grid-column: 1 / -1; }
 
   /* Komentar tepat di bawah postingannya, kolom menulisnya menempel di bawah layar */
   #detail > .d-post { padding-top: 16px; }

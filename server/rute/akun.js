@@ -9,7 +9,7 @@ import { googleAktif } from './google.js';
 
 const r = Router();
 
-const POLA_USERNAME = /^[a-z0-9._]{3,24}$/;
+const POLA_USERNAME = /^[a-z0-9._]{3,16}$/;
 const POLA_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function dataSaya(p) {
@@ -22,7 +22,7 @@ export function dataSaya(p) {
 
 function cekUsername(nilai) {
   const username = String(nilai || '').trim().replace(/^@/, '').toLowerCase();
-  if (!POLA_USERNAME.test(username)) throw galat(400, 'Username harus 3–24 karakter: huruf kecil, angka, titik, atau garis bawah');
+  if (!POLA_USERNAME.test(username)) throw galat(400, 'Username harus 3–16 karakter: huruf kecil, angka, titik, atau garis bawah');
   return username;
 }
 

@@ -17,8 +17,8 @@ if (!nama || !username || !email) {
   console.error('Pemakaian: npm run super-admin -- --nama "Nama" --username nama_user --email email@contoh.com');
   process.exit(1);
 }
-if (!/^[a-z0-9._]{3,24}$/.test(username)) {
-  console.error('Username harus 3–24 karakter: huruf kecil, angka, titik, atau garis bawah');
+if (!/^[a-z0-9._]{3,16}$/.test(username)) {
+  console.error('Username harus 3–16 karakter: huruf kecil, angka, titik, atau garis bawah');
   process.exit(1);
 }
 

@@ -81,42 +81,19 @@
 .pc-submit { min-height: 36px !important; padding: 0 20px !important; }
 
 /* ---------- Edit profil ---------- */
-.pe-preview { margin: 16px 20px 0; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
-.pe-cover { height: 72px; background: color-mix(in srgb, var(--brand-solid) 45%, var(--surface)); }
-.pe-identity { display: flex; align-items: flex-end; gap: 12px; padding: 0 16px; min-width: 0; }
-.pe-identity > div { min-width: 0; padding-bottom: 2px; }
-.pe-identity strong, .pe-identity small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pe-identity strong { font-size: 16px; font-weight: 600; }
-.pe-identity small { color: var(--muted); font-size: 13px; }
-.pe-avatar { width: 64px !important; height: 64px !important; margin-top: -28px; border: 4px solid var(--surface); font-size: 20px !important; }
-.pe-avatar-wrap { position: relative; flex: none; margin-top: -28px; border-radius: 50%; cursor: pointer; }
-.pe-avatar-wrap .pe-avatar { margin-top: 0; }
+.pe-cover { height: 120px; background: color-mix(in srgb, var(--brand-solid) 45%, var(--surface)); transition: background .3s ease; }
+/* Foto profilnya sendiri yang jadi tombol ganti foto */
+.pe-avatar-wrap { position: relative; display: block; width: 96px; height: 96px; margin: -48px 0 0 20px; border-radius: 50%; cursor: pointer; }
+.pe-avatar { width: 96px !important; height: 96px !important; border: 4px solid var(--surface); font-size: 28px !important; transition: filter .15s ease; }
+.pe-avatar-wrap:hover .pe-avatar { filter: brightness(.8); }
+.pe-avatar-wrap:focus-within { outline: 2px solid var(--brand); outline-offset: 2px; }
 .pe-avatar-cam {
-  position: absolute; inset: 4px; display: grid; place-items: center; border-radius: 50%;
-  background: rgba(0, 0, 0, .45); color: #fff; opacity: 0; transition: opacity .15s ease;
+  position: absolute; right: 0; bottom: 0; width: 32px; height: 32px; display: grid; place-items: center;
+  border: 3px solid var(--surface); border-radius: 50%; background: var(--ink); color: var(--bg);
 }
-.pe-avatar-cam .material-icon { width: 22px; height: 22px; }
-.pe-avatar-wrap:hover .pe-avatar-cam { opacity: 1; }
-.pe-cover { transition: background .3s ease; }
+.pe-avatar-cam .material-icon { width: 16px; height: 16px; }
 
-/* Baris foto profil di formulir */
-.pe-photo { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
-.pe-photo-text { flex: 1; min-width: 0; display: grid; }
-.pe-photo-text strong { font-size: 14px; font-weight: 600; }
-.pe-photo-text small { color: var(--muted); font-size: 12px; line-height: 1.4; }
-.pe-photo-pick {
-  display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 12px; flex: none;
-  border-radius: 17px; background: var(--brand-soft); color: var(--brand); font-size: 13px; font-weight: 600; cursor: pointer;
-}
-.pe-photo-pick:hover { filter: brightness(1.1); }
-.pe-photo-pick:focus-within { outline: 2px solid var(--brand); outline-offset: 2px; }
-.pe-photo-pick .material-icon { width: 18px; height: 18px; }
-.pe-photo-remove { flex: none; padding: 6px 4px; border: 0; background: transparent; color: var(--danger); font-size: 13px; font-weight: 600; }
-.pe-photo-remove:hover { text-decoration: underline; }
-.pe-bio { margin: 8px 16px 14px; font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
-.pe-bio.is-empty { color: var(--subtle); }
-
-.pe-fields { display: grid; gap: 12px; padding: 16px 20px 20px; }
+.pe-fields { display: grid; gap: 16px; padding: 20px 20px 24px; }
 .pe-field {
   position: relative; padding: 8px 12px 6px; border: 1px solid var(--line); border-radius: 10px;
   transition: border-color .15s ease, box-shadow .15s ease;
@@ -138,7 +115,7 @@
 .pe-handle span { color: var(--muted); font-size: 16px; }
 .pe-field.is-invalid, .pe-field.is-invalid:focus-within { border-color: var(--danger); box-shadow: 0 0 0 1px var(--danger); }
 .pe-field.is-invalid label { color: var(--danger); }
-.pe-hint { margin: -4px 12px 0; color: var(--muted); font-size: 12px; line-height: 18px; }
+.pe-hint { margin: -10px 12px 0; color: var(--muted); font-size: 12px; line-height: 18px; }
 .pe-hint.is-invalid { color: var(--danger); }
 
 /* Layar kecil: modal jadi layar penuh seperti aplikasi */

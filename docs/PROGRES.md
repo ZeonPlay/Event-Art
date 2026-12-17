@@ -2,7 +2,7 @@
 
 Catatan apa saja yang sudah dikerjakan, dari yang terbaru. Tambahkan bagian baru di atas setiap kali ada perubahan besar. Rincian tiap perubahan ada di `git log`.
 
-## Keadaan sekarang (17 Desember 2026)
+## Keadaan sekarang (18 Desember 2026)
 
 - Situs: https://eventart.my.id, jalan 24 jam di VPS (Ubuntu 24.04) di belakang Cloudflare.
 - Laptop bukan server lagi. Jangan jalankan `npm run pasang` atau `npm run online` di sana: data di laptop salinan lama.
@@ -15,6 +15,18 @@ Catatan apa saja yang sudah dikerjakan, dari yang terbaru. Tambahkan bagian baru
 - [ ] Pasang Cloudflare Worker, supaya pengunjung baru juga melihat halaman "sedang istirahat" (langkahnya di OPERASIONAL.md).
 - [ ] Coba di HP sungguhan: scan QR dengan kamera, unggah foto dari Safari/iPhone.
 - [ ] Versi berikutnya: verifikasi email, lupa kata sandi lewat email, pembayaran otomatis.
+
+## 18 Desember 2026
+
+### Profil dan Edit profil
+
+- Di layar lebar, halaman Profil memenuhi kiri dan kanan: sampul sampai tepi layar, identitas di kolom kiri, postingan di kanan. Tampilan HP tetap.
+- Edit profil lebih ringkas. Baris "Foto profil" dan pratinjau yang mengulang isi formulir dihapus. Foto diganti dengan mengeklik fotonya, dan tidak ada lagi tombol Hapus.
+- Username sekarang 3 sampai 16 karakter, sebelumnya sampai 24. Database yang sudah berisi data disesuaikan dengan `npm run db:perbarui`.
+
+### Perkenalan EventArt
+
+- Judul, deskripsi di Google, dan `llms.txt` ditulis ulang supaya lebih santai: mulai dari kebutuhan orang, bukan daftar fitur, dan tanpa menyebut QRIS.
 
 ## 17 Desember 2026
 

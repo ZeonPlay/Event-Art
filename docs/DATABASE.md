@@ -104,7 +104,7 @@ PK = kunci primer, FK = kunci asing, UQ = unik.
 | Kolom | Keterangan |
 |---|---|
 | `id` PK | |
-| `nama`, `username` UQ, `email` UQ, `bio` | Data profil. Username dicek dengan pola `^[a-z0-9._]{3,24}$`. |
+| `nama`, `username` UQ, `email` UQ, `bio` | Data profil. Username dicek dengan pola `^[a-z0-9._]{3,16}$`. |
 | `foto_path` | Path foto profil di folder unggahan (`publik/avatar/...`), diisi lewat Edit profil. NULL berarti avatar memakai inisial nama. Warna sampul profil diambil dari warna dominan foto ini di browser, jadi tidak perlu kolom warna. |
 | `kata_sandi_hash` | Hasil hash scrypt, bukan kata sandi asli. NULL = akun dibuat lewat Google dan belum membuat kata sandi. |
 | `google_id` UQ | Id akun dari Google (`sub`), untuk Masuk dengan Google. Dipakai sebagai pengenal karena email Google bisa berubah. NULL = belum disambungkan. Salah satu dari `kata_sandi_hash` dan `google_id` wajib terisi (CHECK). |

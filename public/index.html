@@ -227,20 +227,12 @@
   <div class="modal-backdrop" id="profileEditModal"><div class="modal sheet" role="dialog" aria-modal="true" aria-labelledby="profileEditTitle">
     <form id="profileEditForm" novalidate>
       <div class="sheet-head"><button class="modal-close" type="button" onclick="window.EventArt.closeModal('profileEditModal')" aria-label="Tutup"><svg class="material-icon" aria-hidden="true"><use href="assets/ikon.svg#mi-close"/></svg></button><h3 id="profileEditTitle">Edit profil</h3><button class="button-primary sheet-save" type="submit" disabled>Simpan</button></div>
-      <div class="pe-preview" aria-hidden="true">
-        <div class="pe-cover"></div>
-        <div class="pe-identity"><label class="pe-avatar-wrap" for="editProfilePhoto" tabindex="-1"><span class="avatar a4 pe-avatar" id="pePreviewAvatar"></span><span class="pe-avatar-cam"><svg class="material-icon"><use href="assets/ikon.svg#mi-camera"/></svg></span></label><div><strong id="pePreviewName"></strong><small id="pePreviewHandle"></small></div></div>
-        <p class="pe-bio" id="pePreviewBio"></p>
-      </div>
+      <div class="pe-cover" aria-hidden="true"></div>
+      <label class="pe-avatar-wrap"><span class="visually-hidden">Ganti foto profil</span><input id="editProfilePhoto" class="visually-hidden" type="file" accept="image/*"><span class="avatar a4 pe-avatar" id="pePreviewAvatar" aria-hidden="true"></span><span class="pe-avatar-cam" aria-hidden="true"><svg class="material-icon"><use href="assets/ikon.svg#mi-camera"/></svg></span></label>
       <div class="pe-fields">
-        <div class="pe-photo">
-          <span class="pe-photo-text"><strong>Foto profil</strong><small>Warna sampul ikut foto ini.</small></span>
-          <label class="pe-photo-pick"><svg class="material-icon" aria-hidden="true"><use href="assets/ikon.svg#mi-camera"/></svg><span id="editProfilePhotoLabel">Pilih foto</span><input id="editProfilePhoto" class="visually-hidden" type="file" accept="image/*"></label>
-          <button class="pe-photo-remove" id="editProfilePhotoRemove" type="button" hidden>Hapus</button>
-        </div>
         <div class="pe-field"><label for="editProfileName">Nama</label><span class="pe-count" data-count-for="editProfileName"></span><input id="editProfileName" type="text" maxlength="60" required autocomplete="name"></div>
-        <div class="pe-field"><label for="editProfileHandle">Username</label><span class="pe-count" data-count-for="editProfileHandle"></span><div class="pe-handle"><span aria-hidden="true">@</span><input id="editProfileHandle" type="text" maxlength="24" required pattern="[A-Za-z0-9._]{3,24}" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="editProfileHandleHint"></div></div>
-        <p class="pe-hint" id="editProfileHandleHint">3–24 karakter: huruf, angka, titik, atau garis bawah</p>
+        <div class="pe-field"><label for="editProfileHandle">Username</label><span class="pe-count" data-count-for="editProfileHandle"></span><div class="pe-handle"><span aria-hidden="true">@</span><input id="editProfileHandle" type="text" maxlength="16" required pattern="[A-Za-z0-9._]{3,16}" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="editProfileHandleHint"></div></div>
+        <p class="pe-hint" id="editProfileHandleHint">3–16 karakter: huruf, angka, titik, atau garis bawah</p>
         <div class="pe-field"><label for="editProfileBio">Bio</label><span class="pe-count" data-count-for="editProfileBio"></span><textarea id="editProfileBio" rows="3" maxlength="160" placeholder="Ceritakan sedikit tentang dirimu"></textarea></div>
       </div>
     </form>

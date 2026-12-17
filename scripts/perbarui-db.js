@@ -40,6 +40,19 @@ try {
     berubah = true;
   }
 
+  // 18 Desember 2026: username maksimal 16 karakter.
+  const [username] = await conn.query("SHOW COLUMNS FROM pengguna LIKE 'username'");
+  if (username.Type !== 'varchar(16)') {
+    const panjang = await conn.query('SELECT username FROM pengguna WHERE CHAR_LENGTH(username) > 16');
+    if (panjang.length) throw new Error(`Username lebih dari 16 karakter, ganti dulu: ${panjang.map(p => p.username).join(', ')}`);
+    await conn.query(`ALTER TABLE pengguna
+      DROP CONSTRAINT ck_pengguna_username,
+      MODIFY username VARCHAR(16) NOT NULL,
+      ADD CONSTRAINT ck_pengguna_username CHECK (username REGEXP '^[a-z0-9._]{3,16}$')`);
+    console.log('✓ pengguna.username sekarang maksimal 16 karakter.');
+    berubah = true;
+  }
+
   console.log(berubah ? 'Database sudah diperbarui. Nyalakan ulang servernya.' : '✓ Database sudah sesuai, tidak ada yang diubah.');
 } finally {
   await conn.end();

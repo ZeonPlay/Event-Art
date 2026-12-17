@@ -41,7 +41,7 @@ function pulang(req, res, ke, hasil) {
 
 /** Username dari nama, bukan dari email, supaya alamat emailnya tidak ikut terlihat. Bisa diganti di Edit profil. */
 async function usernameBaru(nama) {
-  const dasar = nama.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '.').replace(/^\.+|\.+$/g, '').slice(0, 18).replace(/\.$/, '');
+  const dasar = nama.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '.').replace(/^\.+|\.+$/g, '').slice(0, 12).replace(/\.$/, '');   // sisa 4 karakter untuk angka, maksimalnya 16
   const awal = dasar.length >= 3 ? dasar : 'pengguna';
   for (let i = 0; i < 20; i++) {
     const username = i || awal === 'pengguna' ? `${awal}${1000 + randomBytes(4).readUInt32BE() % 9000}` : awal;

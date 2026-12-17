@@ -305,33 +305,25 @@ export async function renderProfile() {
 }
 
 /* ---------- Edit profil ---------- */
-/** Foto yang dipilih tapi belum disimpan: { data } = foto baru, 'hapus' = kembali ke inisial, null = tidak berubah. */
+/** Foto baru (data URL) yang dipilih tapi belum disimpan; null = tidak berubah. */
 let fotoDraft = null;
-const fotoPratinjau = () => (fotoDraft === 'hapus' ? null : fotoDraft?.data || sesi.pengguna?.foto || null);
 
-const POLA_USERNAME = /^[A-Za-z0-9._]{3,24}$/;
-const HINT_USERNAME = '3–24 karakter: huruf, angka, titik, atau garis bawah';
+const POLA_USERNAME = /^[A-Za-z0-9._]{3,16}$/;
+const HINT_USERNAME = '3–16 karakter: huruf, angka, titik, atau garis bawah';
 const nilaiForm = () => ({
   nama: document.getElementById('editProfileName').value.trim(),
   username: document.getElementById('editProfileHandle').value.trim().replace(/^@/, '').toLowerCase(),
   bio: document.getElementById('editProfileBio').value.trim()
 });
 
-/** Pratinjau kartu profil, penghitung karakter, dan validasi langsung. */
+/** Pratinjau foto dan sampul, penghitung karakter, dan validasi langsung. */
 function syncProfileEditor() {
   const p = sesi.pengguna;
   if (!p) return;
   const v = nilaiForm();
-  const foto = fotoPratinjau();
+  const foto = fotoDraft || p.foto;
   isiAvatar(document.getElementById('pePreviewAvatar'), { id: p.id, nama: v.nama || p.nama, foto });
   warnaiSampul(document.querySelector('#profileEditForm .pe-cover'), foto);
-  document.getElementById('editProfilePhotoRemove').hidden = !foto;
-  document.getElementById('editProfilePhotoLabel').textContent = foto ? 'Ganti foto' : 'Pilih foto';
-  document.getElementById('pePreviewName').textContent = v.nama || 'Nama';
-  document.getElementById('pePreviewHandle').textContent = '@' + (v.username || 'username');
-  const bio = document.getElementById('pePreviewBio');
-  bio.textContent = v.bio || 'Belum ada bio';
-  bio.classList.toggle('is-empty', !v.bio);
 
   document.querySelectorAll('#profileEditForm [data-count-for]').forEach(node => {
     const input = document.getElementById(node.dataset.countFor);
@@ -366,12 +358,8 @@ export function initialiseProfileEditor() {
     try {
       const data = await aturFoto(file);
       if (!data) return;                     // dibatalkan
-      fotoDraft = { data };
+      fotoDraft = data;
     } catch (error) { return toast(error.message); }
-    syncProfileEditor();
-  });
-  document.getElementById('editProfilePhotoRemove')?.addEventListener('click', () => {
-    fotoDraft = sesi.pengguna?.foto ? 'hapus' : null;
     syncProfileEditor();
   });
   form.addEventListener('submit', event => {
@@ -399,8 +387,7 @@ async function saveProfileFromForm() {
   tombol.disabled = true;
   tombol.textContent = 'Menyimpan…';
   const body = { nama, username, bio };
-  if (fotoDraft === 'hapus') body.hapus_foto = true;
-  else if (fotoDraft) body.foto = fotoDraft.data;
+  if (fotoDraft) body.foto = fotoDraft;
   let hasil;
   try {
     hasil = await ubah('/profil', body);
