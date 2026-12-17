@@ -1,5 +1,5 @@
 /**
- * Halaman Tentang EventArt (/tentang), Panduan komunitas (/panduan), dan Kebijakan privasi (/privasi).
+ * Halaman Tentang EventArt (/tentang), Panduan komunitas (/panduan), Syarat penggunaan (/syarat), dan Kebijakan privasi (/privasi).
  * Isi Kebijakan privasi harus sesuai cara kerja server. Ubah di sini kalau data yang disimpan,
  * yang boleh melihatnya (server/rute/berkas.js), atau layanan pihak lain berubah.
  */
@@ -68,6 +68,44 @@ ${daftar([
 <p>Ketuk titik tiga di postingannya, pilih <strong>Laporkan postingan</strong>, lalu tulis alasannya. Acara juga begitu: titik tiganya ada di halaman acaranya. Kalau cuma tidak mau melihat seseorang, blokir dari profilnya.</p>
 <p>Admin bisa menyembunyikan atau menghapus postingan, dan menonaktifkan akun. Setiap tindakan admin dicatat beserta alasannya.</p>`;
 
+const syarat = () => `
+<p class="if-buka">Kesepakatan antara kamu dan EventArt</p>
+<p>Dengan membuat akun atau memakai EventArt, kamu menyetujui syarat di halaman ini, <a href="/panduan" data-buka="panduan">Panduan komunitas</a>, dan <a href="/privasi" data-buka="privasi">Kebijakan privasi</a>.</p>
+<h2>Peran EventArt</h2>
+<p>EventArt adalah tempat penyelenggara mengumumkan acara dan menerima pendaftaran. Acaranya sendiri dibuat dan dijalankan oleh penyelenggara, bukan oleh EventArt.</p>
+<p>Admin meninjau setiap pengajuan penyelenggara sebelum bisa membuat acara. Tinjauan itu bukan jaminan bahwa acaranya pasti berjalan atau sesuai harapanmu, jadi tetap periksa dulu sebelum membayar.</p>
+<h2>Akunmu</h2>
+${daftar([
+    'Isi data yang benar, dan jangan memakai nama atau email orang lain',
+    'Jaga kata sandimu. Yang terjadi lewat akunmu menjadi tanggung jawabmu',
+    'Belum 18 tahun? Minta izin orang tua atau wali dulu, terutama sebelum membayar'
+  ])}
+<h2>Pembayaran dan refund</h2>
+${daftar([
+    'Pembayaran langsung ke penyelenggara. EventArt tidak menerima, menyimpan, atau meneruskan uangnya',
+    'Bukti bayar diperiksa oleh penyelenggara. Pendaftaran baru sah setelah disetujui',
+    'Refund diurus oleh penyelenggara sesuai aturan refund di halaman acaranya. Baca dulu sebelum membayar',
+    'Ada masalah pembayaran? Hubungi penyelenggaranya, lalu laporkan acaranya kalau tidak diselesaikan'
+  ])}
+<h2>Tiket</h2>
+<p>Satu tiket berlaku untuk satu kali cek-in. Jangan membagikan gambar QR-nya, karena orang lain bisa memakainya lebih dulu. Tiket hangus kalau acaranya dibatalkan.</p>
+<h2>Kalau kamu penyelenggara</h2>
+${daftar([
+    'Kamu bertanggung jawab atas acaranya: kebenaran infonya, izinnya, keamanannya, dan janji ke peserta',
+    'Tulis biaya dan aturan refund dengan jelas, lalu jalankan sesuai yang ditulis',
+    'Kalau acara batal, kembalikan uang peserta sesuai aturan itu',
+    'Pakai data peserta hanya untuk acara tersebut, dan jangan dibagikan ke pihak lain'
+  ])}
+<h2>Yang kamu unggah</h2>
+<p>Tulisan, foto, dan poster tetap milikmu. Kamu mengizinkan EventArt menyimpan dan menampilkannya di situs ini serta di pratinjau tautannya. Pastikan kamu memang berhak mengunggahnya.</p>
+<h2>Kalau aturannya dilanggar</h2>
+<p>Admin bisa menyembunyikan atau menghapus postingan dan acara, serta menonaktifkan akun. Penipuan bisa juga dilaporkan ke pihak berwajib.</p>
+<h2>Batas tanggung jawab</h2>
+<p>EventArt disediakan apa adanya dan bisa berubah, terganggu, atau berhenti sewaktu-waktu. Sejauh diizinkan hukum, EventArt tidak menanggung kerugian dari acara, pembayaran, atau kesepakatan antara peserta dan penyelenggara. Hakmu yang dilindungi hukum Indonesia tetap berlaku.</p>
+<h2>Perubahan dan kontak</h2>
+<p>Syarat ini bisa berubah. Tanggal di bawah menunjukkan kapan versi ini mulai berlaku. Ada pertanyaan? ${KONTAK ? `Hubungi ${KONTAK}.` : 'Hubungi kontak resmi EventArt. Kontaknya sedang disiapkan dan akan ditulis di sini.'}</p>
+<p class="if-tanggal">Berlaku sejak 17 Desember 2026</p>`;
+
 const privasi = () => `
 <p class="if-buka">Siapa yang bisa melihat datamu</p>
 <dl class="if-siapa">
@@ -90,6 +128,7 @@ const privasi = () => `
 const HALAMAN = {
   tentang: ['Tentang EventArt', () => TENTANG],
   panduan: ['Panduan komunitas', () => PANDUAN],
+  syarat: ['Syarat penggunaan', syarat],
   privasi: ['Kebijakan privasi', privasi]
 };
 

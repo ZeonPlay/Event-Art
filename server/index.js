@@ -85,7 +85,7 @@ app.get(/^\/acara\/[^/]+\/?$/, async (req, res) => {
   if (pratinjau.sepi) res.set('X-Robots-Tag', 'noindex');
   await kirimAplikasi(req, res, pratinjau, tautanAcara(pratinjau.mendatang));
 });
-app.get(/^\/(obrolan|tentang|panduan|privasi)\/?$/, (req, res) => kirimAplikasi(req, res, pratinjauHalaman(req.params[0])));
+app.get(/^\/(obrolan|tentang|panduan|syarat|privasi)\/?$/, (req, res) => kirimAplikasi(req, res, pratinjauHalaman(req.params[0])));
 // Halaman akun: isinya berbeda untuk tiap orang, jadi tidak untuk mesin pencari.
 app.get([/^\/(tickets|profile|settings|blokir)\/?$/, /^\/organizer(\/\d+(\/(pendaftar|cekin|pengaturan))?)?\/?$/], (req, res) => {
   res.set('X-Robots-Tag', 'noindex');
@@ -121,7 +121,7 @@ app.get('/robots.txt', (req, res) => {
 });
 app.get('/sitemap.xml', async (req, res) => {
   const acara = await daftarAcara();
-  const alamat = ['/', '/obrolan', '/tentang', '/panduan', '/privasi', ...kotaRamai(acara).map(alamatKota), ...acara.map(a => a.alamat)];
+  const alamat = ['/', '/obrolan', '/tentang', '/panduan', '/syarat', '/privasi', ...kotaRamai(acara).map(alamatKota), ...acara.map(a => a.alamat)];
   res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${alamat.map(a => `  <url><loc>${situs(req)}${a}</loc></url>`).join('\n')}

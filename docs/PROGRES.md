@@ -18,6 +18,10 @@ Catatan apa saja yang sudah dikerjakan, dari yang terbaru. Tambahkan bagian baru
 
 ## 17 Desember 2026
 
+### Syarat penggunaan
+
+- `/syarat` menjelaskan peran EventArt, pembayaran dan refund, tiket, tanggung jawab penyelenggara, dan batas tanggung jawab. Tautannya ada di Pengaturan dan formulir daftar akun. Kontaknya masih menunggu `KONTAK`.
+
 ### Halaman acara per kota
 
 - `/acara/palembang` berisi acara mendatang di kota itu, supaya pencarian seperti "acara di Palembang" punya halaman yang cocok. Dibuka dari nama kota di halaman acara, dan ikut masuk sitemap.

@@ -112,7 +112,7 @@ const FORM = {
       ${kolom('email', 'Email', 'type="email" maxlength="120" autocomplete="email"')}
       ${kolom('kata_sandi', 'Kata sandi', 'type="password" maxlength="200" autocomplete="new-password"', 'Minimal 8 karakter')}
       ${SALAH_UMUM}<button class="button-primary button-block" type="submit">Buat akun</button>
-      <p class="auth-setuju">Dengan mendaftar, kamu menyetujui <a href="/panduan" target="_blank" rel="noopener">Panduan komunitas</a> dan <a href="/privasi" target="_blank" rel="noopener">Kebijakan privasi</a>.</p>
+      <p class="auth-setuju">Dengan mendaftar, kamu menyetujui <a href="/syarat" target="_blank" rel="noopener">Syarat penggunaan</a>, <a href="/panduan" target="_blank" rel="noopener">Panduan komunitas</a>, dan <a href="/privasi" target="_blank" rel="noopener">Kebijakan privasi</a>.</p>
       <p class="auth-switch">Sudah punya akun? <button type="button" data-switch="masuk">Masuk</button></p>`
   }
 };

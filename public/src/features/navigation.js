@@ -13,12 +13,12 @@ import { alamatKota, alamatProfil, kotaDariAlamat, namaKota, dariAlamatLama, idP
 
 const JUDUL_UTAMA = 'EventArt — Acara kreatif, lomba, dan tiket QR';
 
-const HALAMAN_INFO = ['tentang', 'panduan', 'privasi'];   // ketiganya memakai panel 'info'
+const HALAMAN_INFO = ['tentang', 'panduan', 'syarat', 'privasi'];   // semuanya memakai panel 'info'
 const DI_PENGATURAN = ['settings', 'blokir', ...HALAMAN_INFO];
 const allowedViews = ['home', 'obrolan', 'tickets', 'profile', 'organizer', ...DI_PENGATURAN];
 const pageTitles = {
   home: 'Acara', obrolan: 'Obrolan', tickets: 'Tiket saya', profile: 'Profil', organizer: 'Kelola acara',
-  settings: 'Pengaturan', blokir: 'Akun yang diblokir', tentang: 'Tentang EventArt', panduan: 'Panduan komunitas', privasi: 'Kebijakan privasi'
+  settings: 'Pengaturan', blokir: 'Akun yang diblokir', tentang: 'Tentang EventArt', panduan: 'Panduan komunitas', syarat: 'Syarat penggunaan', privasi: 'Kebijakan privasi'
 };
 
 /** Pindah halaman. `username` diisi untuk membuka profil akun lain (/@username), `kota` untuk halaman Acara satu kota. */
@@ -105,7 +105,7 @@ export function handleRoute() {
     setOrganizerRoute(orgMatch[1], orgMatch[2]);
     return navigate('organizer', false, null, true);
   }
-  const viewMatch = alamat.match(/^\/(obrolan|tickets|profile|organizer|settings|blokir|tentang|panduan|privasi)(?=$|\/)/);
+  const viewMatch = alamat.match(/^\/(obrolan|tickets|profile|organizer|settings|blokir|tentang|panduan|syarat|privasi)(?=$|\/)/);
   navigate(viewMatch?.[1] || 'home', false, null, false, kotaDariAlamat(alamat));
 }
 

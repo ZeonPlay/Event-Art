@@ -51,7 +51,7 @@ export function renderPengaturan() {
     + grup('Bantuan', aksi('tutorial', 'explore', 'Ulangi tutorial')
         + (p?.peran === 'penyelenggara' ? aksi('tutorialAcaraku', 'event', 'Tutorial penyelenggara') : '')
         + (adalahAdmin() ? aksi('tutorialAdmin', 'shield', 'Tutorial admin') : ''))
-    + grup('Tentang', tautan('tentang', 'info', 'Tentang EventArt') + tautan('panduan', 'group', 'Panduan komunitas') + tautan('privasi', 'shield', 'Kebijakan privasi'))
+    + grup('Tentang', tautan('tentang', 'info', 'Tentang EventArt') + tautan('panduan', 'group', 'Panduan komunitas') + tautan('syarat', 'check-circle', 'Syarat penggunaan') + tautan('privasi', 'shield', 'Kebijakan privasi'))
     + (p ? `<div class="st-akhir"><button class="st-keluar" type="button" data-aksi="keluar">${icon('logout')}Keluar</button></div>`
       : '<div class="st-akhir st-tamu"><button class="button-secondary" type="button" data-auth-open="daftar">Daftar</button><button class="button-primary" type="button" data-auth-open="masuk">Masuk</button></div>');
   root.onclick = event => AKSI[event.target.closest('[data-aksi]')?.dataset.aksi]?.();

@@ -83,6 +83,7 @@ const HALAMAN = {
   obrolan: ['Obrolan', 'Tanya jawab dan cerita pengalaman soal acara kreatif di Indonesia: sebelum datang, saat acaranya, dan sesudahnya.'],
   tentang: ['Tentang EventArt', 'Cara kerja EventArt: temukan acara dari penyelenggara terverifikasi, daftar, kirim bukti bayar, dan simpan tiketnya di satu tempat.'],
   panduan: ['Panduan komunitas', 'Aturan posting, komentar, dan membuka pendaftaran acara di EventArt.'],
+  syarat: ['Syarat penggunaan', 'Kesepakatan memakai EventArt: peran EventArt, pembayaran dan refund, tiket, serta tanggung jawab penyelenggara.'],
   privasi: ['Kebijakan privasi', 'Data apa yang disimpan EventArt, dan siapa saja yang bisa melihatnya.']
 };
 export const pratinjauHalaman = nama => Object.hasOwn(HALAMAN, nama)
