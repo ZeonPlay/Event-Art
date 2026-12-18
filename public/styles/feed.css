@@ -165,7 +165,7 @@
 @keyframes aksi-percik { 0% { opacity: 0; transform: scale(.35); } 25% { opacity: 1; } 100% { opacity: 0; transform: scale(1.2); } }
 @media (prefers-reduced-motion: reduce) { .is-burst svg, .is-burst::before, .is-burst::after { animation: none !important; } }
 
-#detail .post { cursor: auto; } .post { cursor: pointer; }
+.post:not(.d-post .post) .post-media { cursor: pointer; }
 .d-head { position: sticky; top: -1px; z-index: 20; display: flex; align-items: center; gap: 12px; padding: 13px 16px 12px; border-bottom: 1px solid var(--line); background: var(--bg); }
 .d-head button { width: 36px; height: 36px; display: grid; place-items: center; border: 0; border-radius: 50%; background: transparent; color: var(--ink); }
 .d-head button:hover { background: var(--surface-soft); }

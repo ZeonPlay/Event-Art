@@ -254,9 +254,7 @@ export function decoratePost(postElement) {
   addAction('mark', '', 'Simpan', post.disimpan, () => toggleFlag(post, 'disimpan'));
   postElement.append(bar);
 
-  postElement.onclick = event => {
-    if (!postElement.closest('.d-post') && !event.target.closest('button,a,input,.report-menu,.post-media,.ev-card')) openPost(post.id);
-  };
+  // Postingan dibuka lewat gambarnya atau tombol komentar. Teksnya bebas diblok dan disalin.
   const media = postElement.querySelector('.post-media');
   if (media && !post.acara && !postElement.closest('.d-post')) media.onclick = () => openPost(post.id);
 }

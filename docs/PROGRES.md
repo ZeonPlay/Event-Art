@@ -24,6 +24,10 @@ Catatan apa saja yang sudah dikerjakan, dari yang terbaru. Tambahkan bagian baru
 - Edit profil lebih ringkas. Baris "Foto profil" dan pratinjau yang mengulang isi formulir dihapus. Foto diganti dengan mengeklik fotonya, dan tidak ada lagi tombol Hapus.
 - Username sekarang 3 sampai 16 karakter, sebelumnya sampai 24. Database yang sudah berisi data disesuaikan dengan `npm run db:perbarui`.
 
+### Obrolan
+
+- Mengeklik tulisan postingan tidak lagi membuka postingannya, jadi tulisannya bisa diblok dan disalin. Postingan dibuka lewat gambarnya atau tombol komentar.
+
 ### Perkenalan EventArt
 
 - Judul, deskripsi di Google, dan `llms.txt` ditulis ulang supaya lebih santai: mulai dari kebutuhan orang, bukan daftar fitur, dan tanpa menyebut QRIS.
